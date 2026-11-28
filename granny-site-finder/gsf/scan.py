@@ -295,8 +295,31 @@ def main(argv=None) -> int:
         rows = [f["properties"] for f in feats if (f["properties"].get("status") or "LIVE").upper() == "LIVE"]
         fact = title_fact_from_linz(rows)
         return pc["OBJECTID"], {"value": fact.value, "status": fact.status, "note": fact.note[:200]}
-    titles = cached(P(f"7_titles{'_lim' if a.limit else ''}.json"), lambda: dict(
-        (str(k), v) for k, v in _pool(linz, t6, a.workers, "linz")))
+    # resumable: each result is appended to a .jsonl file as it arrives
+    tpath = P(f"7_titles{'_lim' if a.limit else ''}.jsonl")
+    titles = {}
+    if os.path.exists(tpath):
+        with open(tpath) as fh:
+            for line in fh:
+                try:
+                    k, v = json.loads(line)
+                    titles[str(k)] = v
+                except ValueError:
+                    pass
+    todo = [pc for pc in t6 if str(pc["OBJECTID"]) not in titles]
+    log(f"  {len(titles):,} titles already done, {len(todo):,} to go")
+    import threading
+    lock = threading.Lock()
+    with open(tpath, "a") as fh:
+        def linz_save(pc):
+            k, v = linz(pc)
+            if v is not None and "error" not in v:
+                with lock:
+                    fh.write(json.dumps([k, v]) + "\n")
+                    fh.flush()
+            return k, v
+        for k, v in _pool(linz_save, todo, a.workers, "linz"):
+            titles[str(k)] = v
     final = []
     for pc in t6:
         t = titles.get(str(pc["OBJECTID"])) or {}
