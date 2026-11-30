@@ -23,12 +23,12 @@ One stage at a time (spec §9): explore -> plan -> **wait for approval** -> impl
 (done / tested / untested / gaps / open questions) -> **wait for "verified"**. Commit after each green stage. Ask before adding scope.
 
 Current status: **Tier 1 niche pilot in review** (`docs/reports/tier1-pilot.md`; Tier 2 waits for "verified"). Stage 7 (USA core 83,503 leads) done.
-49,514 gated leads (`docs/reports/stage7-scale-out.md`). The rest of the crawl (~240k sites) needs the lasting host
-in `docs/DEPLOY.md`. Calling at scale still waits for the pilot1 readout. Stages 0-6 verified (Stage 3
-redirected: no paid phone lookups).
+Stages 0-6 verified (Stage 3 redirected: no paid phone lookups). Calling at scale still waits for the pilot1 readout.
 Reports: `docs/reports/stage1-pilot-*.md`, `explorer-benchmark.md`, `stage2-crawl-pilot.md`, `stage2-precision.md`,
 `stage4-scoring-pilot.md`, `stage5-export.md`, `stage6-pilot-setup.md`, `stage6-readout-pilot1.md`,
-`stage7-scale-out.md`.
+`stage7-scale-out.md`, `tier1-universe.md`, `tier1-pilot.md`.
+Niche batches: `universe load --add --batch <name>`, `crawl run --batch <name>`, `crawl extract --batch <name>`,
+`export merge --base <export> --batch <name>`, `scripts/niche_pilot_report.py <name>`.
 
 ## Commands
 
