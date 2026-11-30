@@ -214,3 +214,10 @@ def test_v17_monitored_lines_promise_live_answer() -> None:
 )  # fmt: skip
 def test_v18_leave_message_reviews_and_competitors(text: str, expected: bool) -> None:
     assert ("leave_message_text" in _sig(text, "garage_door")) is expected
+
+
+def test_v19_negation_reaches_five_words() -> None:
+    text = (
+        "Unfortunately, we are not fully equipped to offer emergency services. Please call ahead."
+    )
+    assert "emergency_247_claim" not in _sig(text, "veterinary")

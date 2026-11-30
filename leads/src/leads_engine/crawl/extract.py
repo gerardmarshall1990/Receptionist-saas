@@ -40,7 +40,7 @@ from leads_engine.universe import normalize as nz
 # v14: electrical sample: "multiple locations" needs serving context (not "Multiple locations? Explore
 #      enterprise" or a 3-way switch "from multiple locations"); "speak with our customer service reps" isn't
 #      a job; a review's "someone call to set up appointment" isn't phone-only booking; "bill went from $320".
-EXTRACTOR_VERSION = "stage2-v18"
+EXTRACTOR_VERSION = "stage2-v19"
 SNIPPET = 300
 
 
@@ -151,7 +151,8 @@ EMERGENCY_NOT = _rx(
     r"\b(?:poison control|aspca|hotline)\b\W+(?:\w+\W+){0,6}$",
     r"\b(?:hands-on|fully staffed|nursing|in-home care)\W+(?:\w+\W+){0,2}$",
     # "While we do not offer 24/7 service calls"; FAQ "Do you offer after-hours or emergency service? No."
-    r"\b(?:not|never|don't|doesn't|cannot|can't)\W+(?:\w+\W+){0,3}$",
+    # v19: "we are not fully equipped to offer emergency services" (5 words in between).
+    r"\b(?:not|never|don't|doesn't|cannot|can't)\W+(?:\w+\W+){0,5}$",
     r"\b(?:do|does|can)\s+(?:you|we|they)\W+(?:\w+\W+){0,4}$",
 )
 # The business already has someone (or something) answering: no 24/7 pain claim then.

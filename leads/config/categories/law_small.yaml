@@ -129,12 +129,13 @@ opener_templates:
     template: "I saw {name} offers urgent help, so when a new client calls at night or while you're in court, who answers?"
   - id: leave_a_message
     requires_signal: leave_message_text
-    template: "Your site asks callers to leave a message, and someone who was just in an accident usually calls the next firm instead."
+    # Practice-neutral (v2, tier1 pilot): the same firm list now holds bankruptcy, estate and immigration.
+    template: "Your site asks callers to leave a message, and someone with an urgent legal problem usually calls the next firm instead."
   - id: hard_to_reach_reviews
     requires_signal: review_hard_to_reach
     template: "A review for {name} mentions calls not being returned, and we make sure every caller gets a live answer."
 
 open_questions:
-  - "Include immigration and estate planning? Currently excluded per spec."
+  - "Immigration, estate/probate and bankruptcy added in the Tier 1 pilot (2026-11, owner approved)."
   - "AI intake for law firms touches attorney-client privilege and unauthorized-practice rules: can the receptionist qualify cases, or only take messages?"
   - "No law niche knowledge file in the main app yet."

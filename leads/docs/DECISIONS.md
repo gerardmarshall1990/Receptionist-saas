@@ -203,3 +203,16 @@ User chose the recommended option on all four ("best, most efficient and purpose
 - The final version pass uses `crawl extract --tiers A,B`. Rule fixes since v13 almost only remove
   false positives, so they can only move leads that are already exportable. Re-extracting every site
   would take ~2.6 h of CPU for a near-identical list; a full pass can still run later.
+
+## 2026-11-30: Tier 1 niche pilot
+- Ten niches, about 5k rows each: locksmith, towing, garage door, pest control, septic, chiropractic,
+  veterinary, and law immigration/estate/bankruptcy. They load as `niche_batch = tier1-pilot` with
+  `universe load --add`, which never deletes, flags or updates existing rows. A later core load can't flag
+  the batch either.
+- Pilot leads pass the same gate checks, but their status is `pending`, never `pass` (compliance
+  `pending_batches`). `export run` never writes them. `export merge` writes the core export's rows unchanged
+  (content hash verified) plus the batch rows with `niche_batch`. Merged and base exports are `protected`
+  from prune.
+- Owner (2026-11-30): no extra DNC check for the existing 83k; include chiropractic.
+- Orthodontics, water heaters and drain cleaning were already covered (dental/plumbing), so they add no rows.
+- Precision grading ran on pilot sites (v16 → v19). `new_patients_welcome` graded 20/20 and gets weight 5.
