@@ -40,7 +40,7 @@ from leads_engine.universe import normalize as nz
 # v14: electrical sample: "multiple locations" needs serving context (not "Multiple locations? Explore
 #      enterprise" or a 3-way switch "from multiple locations"); "speak with our customer service reps" isn't
 #      a job; a review's "someone call to set up appointment" isn't phone-only booking; "bill went from $320".
-EXTRACTOR_VERSION = "stage2-v17"
+EXTRACTOR_VERSION = "stage2-v18"
 SNIPPET = 300
 
 
@@ -82,7 +82,10 @@ LEAVE_MESSAGE = _rx(
 COMPETITOR = _rx(
     r"\b(?:last|other|another|previous|prior|many|several|multiple)\s+(?:company|companies|plumbers?|dentists?|suppliers?|"
     r"contractors?|hvac (?:company|companies)|providers?|offices?|businesses|attorneys?|lawyers?|law firms?|"
-    r"firms?|electricians?|roofers?|roofing companies|mechanics?|shops?|garages?)",
+    r"firms?|electricians?|roofers?|roofing companies|mechanics?|shops?|garages?|locksmiths?|"
+    r"towing companies|exterminators?|vets?|clinics?)",
+    # v18: "A ton of guys advertise 24-hour emergency service ... they have an answering machine".
+    r"\b(?:a ton of|a lot of|lots of|most|many) (?:guys|companies|locksmiths|shops|outfits)\b",
     r"\bunlike\b",
     # Praise for a human answering, set against voicemail in general.
     r"world of (?:automation|answering machines|voice ?mail|robots|phone trees)",
@@ -105,6 +108,8 @@ LEAVE_MESSAGE_NOT = _rx(
     r"\bbelow\b",
     # The business called the customer ("Doctor called next day... he left a voice mail").
     r"\b(?:he|she|they|doctor|dr\.?|office|staff) left (?:me |us )?(?:a )?voice ?mail",
+    # v18: a customer review ("I left a voicemail during off hours", "I would leave a voicemail").
+    r"\bI (?:would |will |had to |just |then )?(?:leave|left) (?:a |him a |them a )?(?:voice ?mail|message)",
     r"\bform\b",
     r"\bsubmit\b",
     r"automatic (?:telephone|phone) dialing",

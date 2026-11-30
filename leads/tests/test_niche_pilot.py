@@ -201,3 +201,16 @@ def test_v17_monitored_lines_promise_live_answer() -> None:
         "promises_live_answer"
         in extract(page, {"name_key": "x", "category": "law_small"}, CFG).flags
     )
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("A ton of guys advertise 24-hour emergency service but rarely deliver. They either have an answering machine or they call back hours later.", False),
+        ("Their customer service is fantastic - I left a voicemail during off hours and they called back.", False),
+        ("I was thinking I would leave a voicemail and get a call back.", False),
+        ("For off hours emergencies please leave a voicemail and we will call you back.", True),
+    ],
+)  # fmt: skip
+def test_v18_leave_message_reviews_and_competitors(text: str, expected: bool) -> None:
+    assert ("leave_message_text" in _sig(text, "garage_door")) is expected
