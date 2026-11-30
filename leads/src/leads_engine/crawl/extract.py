@@ -40,7 +40,7 @@ from leads_engine.universe import normalize as nz
 # v14: electrical sample: "multiple locations" needs serving context (not "Multiple locations? Explore
 #      enterprise" or a 3-way switch "from multiple locations"); "speak with our customer service reps" isn't
 #      a job; a review's "someone call to set up appointment" isn't phone-only booking; "bill went from $320".
-EXTRACTOR_VERSION = "stage2-v16"
+EXTRACTOR_VERSION = "stage2-v17"
 SNIPPET = 300
 
 
@@ -141,6 +141,10 @@ EMERGENCY_NOT = _rx(
     r"\b(?:911|caseworkers?|hotlines?|crisis line)\b\W+(?:\w+\W+){0,12}$",
     r"\b(?:online|computer|website|app)\b\W+(?:\w+\W+){0,3}$",  # "start from your phone or computer, day or night"
     r"\b(?:if|whether)\W+$",  # "determine if emergency repairs are needed"
+    # v17: third-party lines ("ASPCA Animal Poison Control Center available 24 hours") and care
+    # descriptions in reviews ("hands-on, round-the-clock, fully staffed care").
+    r"\b(?:poison control|aspca|hotline)\b\W+(?:\w+\W+){0,6}$",
+    r"\b(?:hands-on|fully staffed|nursing|in-home care)\W+(?:\w+\W+){0,2}$",
     # "While we do not offer 24/7 service calls"; FAQ "Do you offer after-hours or emergency service? No."
     r"\b(?:not|never|don't|doesn't|cannot|can't)\W+(?:\w+\W+){0,3}$",
     r"\b(?:do|does|can)\s+(?:you|we|they)\W+(?:\w+\W+){0,4}$",
@@ -149,6 +153,8 @@ EMERGENCY_NOT = _rx(
 COVERAGE = _rx(
     r"live answer\w*", r"call answering", r"answered 24 ?/ ?7", r"answered 24 hours", r"(?:line|lines|phones?) (?:is|are) answered", r"(?:a )?real (?:person|human|plumber|technician|tech) (?:always )?answers",
     r"live person answers", r"we always answer", r"live operators?", r"live dispatch\w*",
+    # v17 (tier1 pilot): "Calls are monitored 24 hours a day", "Our phone line is available 24 hours".
+    r"calls are monitored", r"phone lines? (?:is|are) (?:available|open|staffed) 24",
     r"dispatchers? (?:are )?available 24", r"answers? (?:all|every|our) (?:phone )?calls", r"person to person",
     r"someone (?:from our team )?(?:always )?answers", r"when you call(?: us)?, we answer",
     r"calls? (?:reach|go (?:straight |directly )?to) (?:a|an|our) (?:technician|tech|plumber|person|human|owner)",
@@ -226,7 +232,8 @@ PRICING_NOT = _rx(
 NEW_PATIENTS = _rx(
     r"(?:accepting|welcom\w*|now taking|taking) new (?:patients|clients)",
     r"new (?:patients|clients) (?:are )?(?:always )?welcome",
-    r"new (?:patient|client) (?:special|offer|exam|appointments?|forms?)",
+    # Not "New Patient Form" / "New Client Forms": a navigation link, not a welcome (v17).
+    r"new (?:patient|client) (?:special|offer|exam|appointments?)",
 )
 NEW_PATIENTS_NOT = _rx(r"\b(?:not|no longer|isn't|aren't|unable to)\b\W+(?:\w+\W+){0,3}$")
 

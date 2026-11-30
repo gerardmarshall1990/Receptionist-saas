@@ -177,3 +177,27 @@ def test_merge_keeps_base_rows_and_marks_batch_pending(fresh_db: str, tmp_path: 
     with psycopg.connect(fresh_db) as c:
         assert c.execute("select count(*) from exports where protected").fetchone() == (2,)
     db.migrate(fresh_db)  # idempotent
+
+
+# v17: tier1 pilot precision sample (emergency 83%, new patients 67% before the fix).
+@pytest.mark.parametrize(
+    ("text", "category", "signal", "expected"),
+    [
+        ("Patient Information New Patient Form Payment Options Financing", "veterinary", "new_patients_welcome", False),
+        ("CLIENT FORMS 866-338-3219 NEW CLIENT FORMS © 2026 All Rights Reserved", "law_small", "new_patients_welcome", False),
+        ("New Client Special - $25 off your first visit", "veterinary", "new_patients_welcome", True),
+        ("Get directions ASPCA Animal Poison Control Center Available 24 hours a day, 365 days a year.", "veterinary", "emergency_247_claim", False),
+        ("my severely disabled mother the hands-on, round-the-clock, fully staffed care she needed", "law_small", "emergency_247_claim", False),
+        ("Family Owned & Operated. 24-Hour Emergency Service. Call 205-559-0100", "septic", "emergency_247_claim", True),
+    ],
+)  # fmt: skip
+def test_v17_tier1_precision(text: str, category: str, signal: str, expected: bool) -> None:
+    assert (signal in _sig(text, category)) is expected
+
+
+def test_v17_monitored_lines_promise_live_answer() -> None:
+    page = _p("Call 978-258-0384. Calls are monitored 24 hours a day, seven days a week.")
+    assert (
+        "promises_live_answer"
+        in extract(page, {"name_key": "x", "category": "law_small"}, CFG).flags
+    )

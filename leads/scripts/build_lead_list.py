@@ -71,7 +71,7 @@ def main() -> None:
     rows = [
         r
         for r in pq.read_table(src / "leads.parquet").to_pylist()
-        if r["compliance_status"] == "pass"
+        if r["compliance_status"] in ("pass", "pending")  # pending: new niche batch (merge export)
     ]
     rows.sort(key=lambda r: -r["score"])
     for d in out.iterdir():  # one export folder at a time locally
@@ -83,7 +83,14 @@ def main() -> None:
         {
             "id": r["business_id"],
             "n": clean(r["name"]),
-            "c": r["category"],
+            # Page niche key: law rows from a niche batch are split by practice area.
+            "c": f"law_{r['subcategory']}"
+            if r.get("niche_batch") not in (None, "core-7")
+            and r["category"] == "law_small"
+            and r.get("subcategory")
+            else r["category"],
+            "b": r.get("niche_batch") or "core-7",
+            "cs": r["compliance_status"],
             "ci": clean(r["city"]),
             "st": r["state"],
             "ph": r["phone_e164"],

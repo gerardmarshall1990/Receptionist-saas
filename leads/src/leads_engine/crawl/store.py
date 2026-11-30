@@ -170,13 +170,15 @@ def run_extract(
     workers: int | None = None,
     new_only: bool = False,
     tiers: list[str] | None = None,
+    niche_batch: str | None = None,
 ) -> dict[str, int]:
     """Extract signals for finished sites. Incremental by default: only sites crawled since
     their last extraction, or extracted by an older EXTRACTOR_VERSION. Batches of `batch`
     domains keep memory flat however many sites have been crawled. `new_only`: skip the
     re-extraction a version bump would trigger (used while crawling; a later full pass catches up).
     `tiers`: limit version re-extraction to sites of businesses in these tiers (rule fixes mostly
-    remove false positives, so they can only move exportable leads); new sites are always extracted."""
+    remove false positives, so they can only move exportable leads); new sites are always extracted.
+    `niche_batch`: limit version re-extraction to that batch's sites."""
     counts: dict[str, int] = defaultdict(int)
     with psycopg.connect(url, row_factory=dict_row) as conn:
         sites = conn.execute(
@@ -184,7 +186,9 @@ def run_extract(
             " and not (status = 'error' and attempts < %s)"
             " and (%s or (not %s and extracted_version is distinct from %s"
             "      and (%s::text[] is null or domain in"
-            "           (select domain from businesses where tier = any(%s::text[]))))"
+            "           (select domain from businesses where tier = any(%s::text[])))"
+            "      and (%s::text is null or domain in"
+            "           (select domain from businesses where niche_batch = %s)))"
             "      or extracted_at is null or extracted_at < updated_at)"
             " order by domain",
             (
@@ -195,6 +199,8 @@ def run_extract(
                 EXTRACTOR_VERSION,
                 tiers,
                 tiers,
+                niche_batch,
+                niche_batch,
             ),
         ).fetchall()
         counts["sites_to_extract"] = len(sites)

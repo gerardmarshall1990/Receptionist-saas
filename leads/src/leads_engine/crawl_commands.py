@@ -64,6 +64,7 @@ def cmd_extract(args: argparse.Namespace) -> int:
             full=args.full,
             new_only=args.new_only,
             tiers=[t for t in (args.tiers or "").split(",") if t] or None,
+            niche_batch=args.batch,
         )
     print(f"extract: {json.dumps(run.counts, indent=1)}")
     return 0
@@ -144,6 +145,7 @@ def add_parser(groups: Any) -> None:
         help="only newly crawled sites (skip version-bump re-extraction)",
     )
     ex.add_argument("--tiers", help="comma-separated tiers: limit version re-extraction to them")
+    ex.add_argument("--batch", help="limit version re-extraction to this niche_batch's sites")
     c.add_parser("status", help="queue counts")
     c.add_parser("compact", help="compact saved pages in place (keeps what extraction reads)")
     c.add_parser("report", help="write docs/reports/stage2-crawl-pilot.md")
