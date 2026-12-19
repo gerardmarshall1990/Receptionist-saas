@@ -4,6 +4,7 @@
   python -m gsf.grannyflat.run rules                        # M2 (prints pass/fail/review by reason)
   python -m gsf.grannyflat.run place                        # M3 placement solver + metrics
   python -m gsf.grannyflat.run handcheck                    # sample 50 passes + 20 fails with GeoMaps links
+  python -m gsf.grannyflat.run handcheck --passes 10 --fails 10 --include "23 Farwood"
 """
 from __future__ import annotations
 
@@ -20,6 +21,10 @@ def main(argv=None) -> int:
     ap.add_argument("stage", choices=["ingest", "rules", "place", "handcheck", "all"])
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--passes", type=int, default=50, help="handcheck: random passes")
+    ap.add_argument("--fails", type=int, default=20, help="handcheck: random fails")
+    ap.add_argument("--include", action="append", default=[], help="handcheck: address prefix to always include")
+    ap.add_argument("--name", default=None, help="handcheck: output file name")
     a = ap.parse_args(argv)
     cfg = load()
     if a.stage in ("ingest", "all"):
@@ -33,7 +38,7 @@ def main(argv=None) -> int:
         run_place(cfg, workers=a.workers, limit=a.limit)
     if a.stage in ("handcheck", "all"):
         from .pipeline import handcheck
-        handcheck(cfg)
+        handcheck(cfg, a.passes, a.fails, include=a.include, name=a.name)
     return 0
 
 

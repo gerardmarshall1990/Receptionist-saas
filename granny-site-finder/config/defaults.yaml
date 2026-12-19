@@ -41,19 +41,27 @@ rules:
   review_zone_prefixes: ["Rural - "]  # rural zones -> review
   review_zones:
     - "Residential - Rural and Coastal Settlement Zone"
-  principal_dwelling_min_m2: 40       # outline >= this = a dwelling
-  shed_max_m2: 15                     # outline < this = shed / garage (ignored for dwelling count)
+  # Building outline classes (hand-check 1). Main house = the largest outline, if it is >= main_house_min_m2.
+  # Every other outline: < shed_max = shed; shed_max..accessory_max = accessory (garage/sleepout);
+  # accessory_max..second_dwelling_min = possible second dwelling (review); >= second_dwelling_min = fail.
+  # All outlines count towards coverage and are obstacles for placement.
+  shed_max_m2: 15
+  accessory_max_m2: 60
+  second_dwelling_min_m2: 90
+  main_house_min_m2: 60               # largest outline below this -> NO_MAIN_OUTLINE (review)
   max_coverage: 0.50                  # building coverage after adding the flat
   review_overlays: [heritage, special_character, sea, onf, onl]
   sea_types: [1, 4]                   # SEA TYPE codes on land (Terrestrial, Land); marine types ignored
 
 placement:
   boundary_setback_m: 2.0
-  dwelling_separation_m: 2.0
+  dwelling_separation_m: 2.0          # from the main house and any possible second dwelling (>= 60 m²)
+  accessory_clearance_m: 1.0          # from accessory outlines (15-60 m²); sheds (< 15 m²) unbuffered
   eave_allowance_m: 0.6               # added to each side of the footprint
   rotation_step_deg: 5
   grid_step_m: 0.5                    # candidate centre spacing
   olfp_half_width_m: 1.0              # overland flow path lines are buffered by this each side
+  olfp_near_m: 3.0                    # placed footprint within this of a flow path line -> review (OLFP_NEAR)
   hazard_layers: [flood_plain, flood_prone, coastal_inundation, overland_flow_path]
   hazard_search_m: 200                # beyond this, hazard distance is reported as ">200"
   road_frontage_tolerance_m: 1.5

@@ -39,19 +39,28 @@ Every judgement call made while building the scanner. Values marked *config* liv
   `zone_share` records how much of the site that zone covers; split-zoned sites are not flagged separately.
 - Zones that are neither residential (pass list) nor rural/settlement (review) **fail**, e.g. business, open
   space, special purpose, Future Urban.
-- **Dwelling count:** outlines ≥ 40 m² are dwellings (*config*); 1 = pass, ≥ 2 = fail
-  (`EXISTING_SECOND_DWELLING`), 0 = review (`NO_PRINCIPAL_DWELLING`: vacant or outline missing). Large detached
-  garages ≥ 40 m² will read as a second dwelling — a known false-fail source to watch in the hand-check.
-  Outlines 15–40 m² are treated as accessory buildings (garage/sleepout), < 15 m² as sheds.
+- **Dwelling count (revised after hand-check 1, user decision):** main house = the largest outline. Every
+  other outline: < 15 m² shed; 15–60 m² accessory (garage/sleepout, not a dwelling); 60–90 m² possible second
+  dwelling → review (`SECOND_OUTLINE_REVIEW`); ≥ 90 m² existing second dwelling → fail
+  (`EXISTING_SECOND_DWELLING`). All thresholds in *config*. Boundaries: 60 m² counts as a possible second
+  dwelling, 90 m² as a second dwelling.
+- **Main house minimum (my assumption):** the largest outline must be ≥ 60 m² (`main_house_min_m2`, *config*)
+  to count as the main house, i.e. bigger than the accessory band. No outline, or largest < 60 m² →
+  review (`NO_MAIN_OUTLINE`: vacant, new build not yet in LINZ, or outline missing). Previously this was 40 m²
+  and could fail; it is now always review.
 - **Coverage after the flat** = (all building outlines, sheds included + roof allowance) ÷ site area; limit 50 %
   (*config*). The rule passes if at least one product is within the limit. Outlines are roof plan, which
   slightly overstates footprint where eaves overhang.
 - **Overlays:** any intersection with the site triggers review (not just the building area).
 
 ## M3 placement
-- Buildable area = site eroded 2.0 m (*config*, mitred corners) − dwellings grown 2.0 m − **all other building
-  outlines unbuffered** (a flat can't sit on a garage or shed; the spec only mentions dwellings) − hazard
-  polygons − overland flow path lines grown 1.0 m each side (*config*; lines have no width in the data).
+- Buildable area = site eroded 2.0 m (*config*, mitred corners) − main house and any 60 m²+ second outline
+  grown 2.0 m − accessory outlines (15–60 m²) grown 1.0 m (*config*, user decision) − sheds (< 15 m²)
+  unbuffered − hazard polygons − overland flow path lines grown 1.0 m each side (*config*; lines have no width
+  in the data).
+- **OLFP_NEAR:** if any placed footprint (with eaves) is within 3.0 m (*config* `olfp_near_m`) of an overland
+  flow path line, the site goes to review. Conservative: flagged even if the other product sits further away.
+  `status_m2` keeps the pre-placement status; `status` is the final one.
 - Footprints get 0.6 m eave allowance on every side (*config*).
 - **Rotation 0–175° in 5° steps, not 0–90°**: a rectangle repeats every 180°, so 0–90° misses half the
   orientations (a 7 × 10 at 100° is not any 0–90° rotation of itself).

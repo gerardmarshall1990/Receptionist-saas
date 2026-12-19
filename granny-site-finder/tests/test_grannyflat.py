@@ -8,7 +8,8 @@ from shapely.geometry import LineString, Point, Polygon, box
 
 from gsf.grannyflat.config import load
 from gsf.grannyflat.placement import access_width, buildable_area, place, rear_yard, slope_under
-from gsf.grannyflat.rules import (FAIL, PASS, REVIEW, coverage_rule, dwelling_rule, overlay_rule, site_status,
+from gsf.grannyflat.pipeline import apply_olfp_near
+from gsf.grannyflat.rules import (FAIL, PASS, REVIEW, classify_outlines, coverage_rule, dwelling_rule, overlay_rule, site_status,
                                   title_rule, zone_rule)
 
 CFG = load()
@@ -45,9 +46,34 @@ def test_title_rule(t, s, status, code):
 
 def test_dwelling_rule():
     assert dwelling_rule([150, 12, 30], CFG).code == "ONE_DWELLING"        # house + shed + garage
-    assert dwelling_rule([150, 60], CFG).code == "EXISTING_SECOND_DWELLING"
-    assert dwelling_rule([150, 60], CFG).status == FAIL
-    assert dwelling_rule([10], CFG).status == REVIEW
+    assert dwelling_rule([150, 59.9], CFG).code == "ONE_DWELLING"          # big garage = accessory
+    r = dwelling_rule([194, 82], CFG)                                      # 60-90 m2 second outline
+    assert (r.status, r.code) == (REVIEW, "SECOND_OUTLINE_REVIEW")
+    r = dwelling_rule([163, 108], CFG)                                     # >= 90 m2 second outline
+    assert (r.status, r.code) == (FAIL, "EXISTING_SECOND_DWELLING")
+    assert dwelling_rule([150, 90], CFG).status == FAIL                    # boundary: 90 is a dwelling
+    assert dwelling_rule([150, 60], CFG).code == "SECOND_OUTLINE_REVIEW"   # boundary: 60 is possible 2nd
+    assert dwelling_rule([], CFG).code == "NO_MAIN_OUTLINE"
+    assert dwelling_rule([45, 10], CFG).code == "NO_MAIN_OUTLINE"          # largest too small for a house
+    assert dwelling_rule([45], CFG).status == REVIEW
+
+
+def test_classify_outlines():
+    assert classify_outlines([10, 200, 30, 75, 95], CFG) == ["shed", "main", "accessory", "possible_second", "second"]
+    assert classify_outlines([50], CFG) == ["accessory"]
+
+
+def test_olfp_near_flags_pass_sites():
+    import pandas as pd
+    df = pd.DataFrame([
+        {"status": "pass", "reason_codes": "", "reasons": "", "fits_3bed": True, "olfp_dist_3bed": 2.5, "fits_2bed": True, "olfp_dist_2bed": 4.0},
+        {"status": "pass", "reason_codes": "", "reasons": "", "fits_3bed": True, "olfp_dist_3bed": 3.5, "fits_2bed": False, "olfp_dist_2bed": None},
+        {"status": "fail", "reason_codes": "COVERAGE_OVER", "reasons": "x", "fits_3bed": True, "olfp_dist_3bed": 0.5, "fits_2bed": False, "olfp_dist_2bed": None},
+    ])
+    out = apply_olfp_near(df, CFG)
+    assert list(out["status"]) == ["review", "pass", "fail"]
+    assert out.loc[0, "reason_codes"] == "OLFP_NEAR"
+    assert list(out["status_m2"]) == ["pass", "pass", "fail"]
 
 
 def test_coverage_rule():
@@ -137,3 +163,16 @@ def test_slope_under_plane():
     t = from_origin(0, 60, 1, 1)
     mean, mx = slope_under(box(20, 20, 30, 30), dem, t)
     assert mean == pytest.approx(0.1, abs=1e-3) and mx == pytest.approx(0.1, abs=1e-3)
+
+
+def test_accessory_clearance_is_1m_not_2m():
+    # 16 m wide lot: 2 m setbacks -> x in [2, 14]. Garage at x 2..5 leaves 14-(5+c) of width for the flat.
+    # 2-bed 5.5x10 + 0.6 eaves = 6.7 wide: fits with 1 m clearance (8 m free), not with 2 m dwelling separation (7 m free).
+    site = lot(16, 30)
+    garage = box(2, 10, 5, 22)                      # 36 m2 -> accessory
+    b_acc = buildable_area(site, [], [], [], CFG, accessories=[garage])
+    b_dw = buildable_area(site, [garage], [], [], CFG)
+    assert b_acc.area > b_dw.area
+    strip = box(6, 10, 14, 22)                      # free strip beside garage with 1 m clearance
+    assert b_acc.contains(strip.buffer(-0.01))
+    assert not b_dw.contains(strip.buffer(-0.01))

@@ -42,16 +42,51 @@ def title_rule(title_type: str | None, title_status: str | None) -> RuleResult:
     return RuleResult("title", REVIEW, "TITLE_UNVERIFIED", "Title type not confirmed by LINZ")
 
 
+def classify_outlines(outline_areas: list[float], cfg: dict) -> list[str]:
+    """Class per outline, same order as the input: main | shed | accessory | possible_second | second.
+
+    Main house = the largest outline if it is >= main_house_min_m2. Every other outline is classed by size.
+    """
+    r = cfg["rules"]
+    classes = []
+    main_i = max(range(len(outline_areas)), key=lambda i: outline_areas[i]) if outline_areas else None
+    if main_i is not None and outline_areas[main_i] < r["main_house_min_m2"]:
+        main_i = None
+    for i, a in enumerate(outline_areas):
+        if i == main_i:
+            classes.append("main")
+        elif a < r["shed_max_m2"]:
+            classes.append("shed")
+        elif a < r["accessory_max_m2"]:
+            classes.append("accessory")
+        elif a < r["second_dwelling_min_m2"]:
+            classes.append("possible_second")
+        else:
+            classes.append("second")
+    return classes
+
+
+def describe_outlines(outline_areas: list[float], cfg: dict) -> str:
+    names = {"main": "house", "shed": "shed", "accessory": "accessory", "possible_second": "possible 2nd dwelling",
+             "second": "2nd dwelling"}
+    pairs = sorted(zip(outline_areas, classify_outlines(outline_areas, cfg)), reverse=True)
+    return "; ".join(f"{names[c]} {a:.0f} m²" for a, c in pairs) or "no outlines"
+
+
 def dwelling_rule(outline_areas: list[float], cfg: dict) -> RuleResult:
     r = cfg["rules"]
-    big = [a for a in outline_areas if a >= r["principal_dwelling_min_m2"]]
-    if len(big) == 1:
-        return RuleResult("dwelling", PASS, "ONE_DWELLING", f"One principal dwelling ({big[0]:.0f} m² outline)")
-    if len(big) >= 2:
+    cls = classify_outlines(outline_areas, cfg)
+    desc = describe_outlines(outline_areas, cfg)
+    if "main" not in cls:
+        return RuleResult("dwelling", REVIEW, "NO_MAIN_OUTLINE",
+                          f"No outline ≥ {r['main_house_min_m2']} m² to be the main house (vacant or outline missing): {desc}")
+    if "second" in cls:
         return RuleResult("dwelling", FAIL, "EXISTING_SECOND_DWELLING",
-                          f"{len(big)} outlines ≥ {r['principal_dwelling_min_m2']} m² ({', '.join(f'{a:.0f}' for a in sorted(big, reverse=True))} m²)")
-    return RuleResult("dwelling", REVIEW, "NO_PRINCIPAL_DWELLING",
-                      f"No building outline ≥ {r['principal_dwelling_min_m2']} m² (vacant or outline missing)")
+                          f"Second outline ≥ {r['second_dwelling_min_m2']} m²: {desc}")
+    if "possible_second" in cls:
+        return RuleResult("dwelling", REVIEW, "SECOND_OUTLINE_REVIEW",
+                          f"Second outline {r['accessory_max_m2']}–{r['second_dwelling_min_m2']} m² could be a dwelling: {desc}")
+    return RuleResult("dwelling", PASS, "ONE_DWELLING", f"One main house: {desc}")
 
 
 def coverage_after(outline_areas: list[float], site_area: float, roof_m2: float, shed_max_m2: float = 0) -> float:

@@ -1,8 +1,9 @@
 """M3 placement solver: can a granny-flat footprint fit on the site, and how well? Pure geometry (NZTM metres).
 
 buildable = site eroded by the boundary setback
-            − each existing dwelling grown by the separation distance
-            − every other building outline (can't build on top of a garage or shed)
+            − the main house and any possible second dwelling grown by the separation distance (2 m)
+            − accessory outlines (garage/sleepout, 15–60 m²) grown by the accessory clearance (1 m)
+            − sheds (< 15 m²) unbuffered (can't build on top of them)
             − hazard polygons (overland flow path lines are grown into strips)
 Each footprint (plus eave allowance on every side) is tried at rotations 0–175° (a rectangle repeats every
 180°, so 0–90° alone would miss half the orientations) over a grid of candidate centres. The placement
@@ -31,10 +32,12 @@ class Placement:
     tried: list = field(default_factory=list)
 
 
-def buildable_area(site: Polygon, dwellings: list, others: list, hazards: list, cfg: dict):
+def buildable_area(site: Polygon, dwellings: list, others: list, hazards: list, cfg: dict, accessories: list = ()):
+    """dwellings: grown by dwelling_separation_m; accessories: grown by accessory_clearance_m; others: unbuffered."""
     p = cfg["placement"]
     b = site.buffer(-p["boundary_setback_m"], join_style="mitre")
-    cut = [d.buffer(p["dwelling_separation_m"]) for d in dwellings] + list(others)
+    cut = ([d.buffer(p["dwelling_separation_m"]) for d in dwellings]
+           + [a.buffer(p["accessory_clearance_m"]) for a in accessories] + list(others))
     for h in hazards:
         if isinstance(h, (LineString, MultiLineString)):
             cut.append(h.buffer(p["olfp_half_width_m"], cap_style="flat"))
