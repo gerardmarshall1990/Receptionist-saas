@@ -1,0 +1,113 @@
+# Granny-flat scanner (gsf.grannyflat) defaults. Every rule threshold and financial value lives here;
+# the Streamlit app pre-fills its sidebar from this file and lets you override anything.
+# Separate from ../config.yaml, which drives the house + 2 units tool and is unchanged.
+
+area:
+  name: Henderson                     # LINZ NZ Suburbs and Localities name
+  seed_point: [174.6305, -36.8792]    # lon, lat inside the area (used to fetch the suburb polygon)
+
+sources:
+  council_base: "https://services1.arcgis.com/n4yPwebTjJCmXB6W/arcgis/rest/services"
+  council_layers:
+    property: AC_Property_Query
+    zone: Unitary_Plan_Base_Zone
+    flood_plain: Flood_Plains
+    flood_prone: Flood_Prone_Areas
+    overland_flow_path: Overland_Flow_Paths
+    coastal_inundation: Coastal_Inundation_1_per_cent_AEP_Plus_1m_Control
+    heritage: Historic_Heritage_Overlay_Extent_of_Place
+    special_character: Special_Character_Areas_Overlay_Residential_and_Business
+    sea: Significant_Ecological_Areas_Overlay
+    onf: Outstanding_Natural_Features_Overlay
+    onl: Outstanding_Natural_Landscapes_Overlay
+  linz_query: "https://data.linz.govt.nz/services/query/v1/vector.json"
+  linz_layers:
+    suburbs: 113764
+    parcels: 50772
+    titles: 50804
+    buildings: 101290
+  dem_collections:                    # newest first; first collection covering the area wins
+    - "https://nz-elevation.s3.ap-southeast-2.amazonaws.com/auckland/auckland-part-1_2024/dem_1m/2193/collection.json"
+    - "https://nz-elevation.s3.ap-southeast-2.amazonaws.com/auckland/auckland-part-2_2024/dem_1m/2193/collection.json"
+    - "https://nz-elevation.s3.ap-southeast-2.amazonaws.com/auckland/auckland-north_2016-2018/dem_1m/2193/collection.json"
+
+rules:
+  pass_zones:
+    - "Residential - Single House Zone"
+    - "Residential - Mixed Housing Suburban Zone"
+    - "Residential - Mixed Housing Urban Zone"
+    - "Residential - Large Lot Zone"
+    - "Residential - Terrace Housing and Apartment Building Zone"
+  review_zone_prefixes: ["Rural - "]  # rural zones -> review
+  review_zones:
+    - "Residential - Rural and Coastal Settlement Zone"
+  principal_dwelling_min_m2: 40       # outline >= this = a dwelling
+  shed_max_m2: 15                     # outline < this = shed / garage (ignored for dwelling count)
+  max_coverage: 0.50                  # building coverage after adding the flat
+  review_overlays: [heritage, special_character, sea, onf, onl]
+  sea_types: [1, 4]                   # SEA TYPE codes on land (Terrestrial, Land); marine types ignored
+
+placement:
+  boundary_setback_m: 2.0
+  dwelling_separation_m: 2.0
+  eave_allowance_m: 0.6               # added to each side of the footprint
+  rotation_step_deg: 5
+  grid_step_m: 0.5                    # candidate centre spacing
+  olfp_half_width_m: 1.0              # overland flow path lines are buffered by this each side
+  hazard_layers: [flood_plain, flood_prone, coastal_inundation, overland_flow_path]
+  hazard_search_m: 200                # beyond this, hazard distance is reported as ">200"
+  road_frontage_tolerance_m: 1.5
+  access_max_m: 8.0
+
+products:
+  3bed:
+    label: "70m² 3-bed"
+    floor_m2: 70
+    roof_allowance_m2: 80
+    footprints: [[7.0, 10.0], [8.0, 8.75], [6.0, 11.7]]
+    unit_price: 200000
+    site_costs: 45000
+  2bed:
+    label: "55m² 2-bed"
+    floor_m2: 55
+    roof_allowance_m2: 64
+    footprints: [[6.0, 9.0], [7.0, 8.0], [5.5, 10.0]]
+    unit_price: 160000
+    site_costs: 30000
+
+finance:
+  interest_rate: 0.08
+  term_years: 30
+  rent_basis: lower_quartile          # lower_quartile | median | upper_quartile
+  rent_adjustment: 0.0
+  min_bonds: 30
+  operating_cost_ratio: 0.0
+  use_dscr: true
+  min_dscr: 1.30
+  use_weekly_profit: true
+  min_weekly_profit: 150
+
+filters:
+  status: pass_only                   # pass_only | include_review
+  min_clearance_m: 0
+  rear_yard_only: false
+  max_coverage: 0.50
+  min_parcel_m2: 0
+  max_mean_slope: 1.0                 # rise/run
+  min_access_m: 0
+  min_hazard_distance_m: 0
+
+presets:
+  tier1:
+    label: "Tier 1 — fits very well"
+    min_clearance_m: 1.0
+    rear_yard_only: true
+    max_coverage: 0.40
+    min_parcel_m2: 600
+    max_mean_slope: 0.0833            # 1:12
+    min_access_m: 3.5
+    min_hazard_distance_m: 5
+    status: pass_only
+
+storage:
+  dir: data/grannyflat
