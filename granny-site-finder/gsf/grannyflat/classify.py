@@ -261,10 +261,14 @@ def fetch_addresses(cfg: dict, workers: int = 12) -> gpd.GeoDataFrame:
         for i, f in enumerate(as_completed(futs)):
             try:
                 rows += f.result()
-            except Exception:  # noqa: BLE001
+            except Exception as e:  # noqa: BLE001
                 errors += 1
+                if errors == 1:
+                    log(f"    first address lookup error: {str(e)[:150]}")
             if i % 2000 == 0:
                 log(f"    addresses {i:,}/{len(sites):,}")
+    if errors > max(10, 0.01 * len(sites)):
+        raise RuntimeError(f"LINZ addresses: {errors:,}/{len(sites):,} lookups failed (LINZ_API_KEY set?); layer not written")
     df = pd.DataFrame(rows, columns=["site_id", "address_id", "full_address", "unit", "suffix", "x", "y"]).drop_duplicates(
         ["site_id", "address_id"])
     out = gpd.GeoDataFrame(df.drop(columns=["x", "y"]), geometry=gpd.points_from_xy(df.x, df.y), crs=2193)
