@@ -286,12 +286,18 @@ def esri_polygon(rings):
         return None
 
 
+def _s(v) -> str:
+    """Text or '' (pandas gives NaN for missing strings)."""
+    return v if isinstance(v, str) else ""
+
+
 def owned_parcels(linz_parcels: list[dict], description: str | None, title_refs: str | None, council_geom):
     """Union of LINZ primary parcels the owner holds outright; shares in common/access lots excluded.
     Falls back to the council boundary when no parcel can be matched."""
-    refs = {t.strip().upper() for t in (title_refs or "").split(",") if t.strip()}
-    shared = {norm_appellation(m.group(1)) for m in _SHARE_SEG.finditer(description or "")}
-    own = own_lots(description or "")
+    description, title_refs = _s(description), _s(title_refs)
+    refs = {t.strip().upper() for t in title_refs.split(",") if t.strip()}
+    shared = {norm_appellation(m.group(1)) for m in _SHARE_SEG.finditer(description)}
+    own = own_lots(description)
     picked, apps = [], []
     for f in linz_parcels:
         p = f["properties"]

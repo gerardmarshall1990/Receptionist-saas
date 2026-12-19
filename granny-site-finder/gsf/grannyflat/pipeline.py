@@ -188,13 +188,30 @@ def run_place(cfg: dict, workers: int = 4, limit: int = 0) -> gpd.GeoDataFrame:
     if limit:
         todo = todo.head(limit)
     recs = [{"site_id": r.site_id, "wkt": r.geometry.wkt, "council_wkt": r.council_wkt} for r in todo.itertuples()]
-    log(f"  {len(recs):,} pass/review sites to place ({len(rules) - len(todo):,} already failed M2)")
-    results, polys = [], []
+    # resumable: every placed site is appended to a .jsonl checkpoint
+    ckpt = os.path.join(cfg["storage"]["dir"], f"{area_slug(cfg)}_place{'_lim' if limit else ''}.jsonl")
+    results, polys, done = [], [], set()
+    if os.path.exists(ckpt):
+        with open(ckpt) as fh:
+            for line in fh:
+                try:
+                    res_, pl_ = json.loads(line)
+                except ValueError:
+                    continue
+                results.append(res_)
+                polys.extend(pl_)
+                done.add(res_["site_id"])
+    recs = [r for r in recs if r["site_id"] not in done]
+    log(f"  {len(todo):,} pass/review sites ({len(rules) - len(rules[rules['status'] != 'fail']):,} failed M2); "
+        f"{len(done):,} already placed, {len(recs):,} to go")
     ctx = get_context("fork")
-    with ctx.Pool(min(workers, os.cpu_count() or 1), initializer=_init, initargs=(cfg,)) as pool:
-        for i, (res, pl) in enumerate(pool.imap_unordered(_place_one, recs, chunksize=20)):
-            results.append(res)
-            polys.extend(pl)
+    with open(ckpt, "a") as fh, ctx.Pool(min(workers, os.cpu_count() or 1), initializer=_init, initargs=(cfg,)) as pool:
+        for i, (res_, pl_) in enumerate(pool.imap_unordered(_place_one, recs, chunksize=20)):
+            res_ = {k: (v.item() if hasattr(v, "item") else v) for k, v in res_.items()}
+            fh.write(json.dumps([res_, pl_]) + "\n")
+            fh.flush()
+            results.append(res_)
+            polys.extend(pl_)
             if i % 500 == 0:
                 log(f"  placed {i:,}/{len(recs):,}")
     res = pd.DataFrame(results)
