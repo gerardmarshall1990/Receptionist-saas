@@ -18,7 +18,8 @@ from shapely.ops import nearest_points, unary_union
 from ..scan import log
 from .config import area_slug
 from .placement import access_width, buildable_area, place, rear_yard, slope_under
-from .rules import classify_outlines, coverage_rule, describe_outlines, dwelling_rule, overlay_rule, site_status, title_rule, zone_rule
+from .classify import road_frontage
+from .rules import coverage_rule, describe_classes, dwelling_rule, overlay_rule, site_status, title_rule, zone_rule
 
 ROAD, WATER = 27, 25
 
@@ -61,6 +62,12 @@ def run_rules(cfg: dict) -> gpd.GeoDataFrame:
     share = (inter.groupby(["site_id", "zone_name"])["a"].sum() / inter.groupby("site_id")["a"].sum()).groupby("site_id").max()
 
     areas_by_site = bld.groupby("site_id")["area_m2"].apply(list).to_dict()
+    bc = _read(cfg, "building_class")
+    classes_by_site = {sid: list(zip(g["cls"], g["area_m2"])) for sid, g in bc.groupby("site_id")}
+    try:
+        n_addr = _read(cfg, "addresses").groupby("site_id")["address_id"].nunique().to_dict()
+    except Exception:  # noqa: BLE001
+        n_addr = {}
 
     overlay_hits = {}
     for key in cfg["rules"]["review_overlays"]:
@@ -79,7 +86,7 @@ def run_rules(cfg: dict) -> gpd.GeoDataFrame:
         outl = areas_by_site.get(s.site_id, [])
         rz = zone_rule(zone_of.get(s.site_id), cfg)
         rt = title_rule(s.title_type, s.title_status)
-        rd = dwelling_rule(outl, cfg)
+        rd = dwelling_rule(classes_by_site.get(s.site_id, []), int(n_addr.get(s.site_id, 0)), cfg)
         rc, cov = coverage_rule(outl, s.site_area_m2, cfg)
         ro = overlay_rule(overlay_hits.get(s.site_id, {}), cfg)
         res = [rz, rt, rd, rc, ro]
@@ -90,6 +97,8 @@ def run_rules(cfg: dict) -> gpd.GeoDataFrame:
                      "rules_json": json.dumps([r.to_dict() for r in res]),
                      **{f"rule_{r.rule}": r.status for r in res},
                      "outlines_n": len(outl), "outlines_m2": round(sum(outl), 1),
+                     "n_addresses": int(n_addr.get(s.site_id, 0)),
+                     "outline_classes": describe_classes(classes_by_site.get(s.site_id, [])),
                      **{f"coverage_{k}": round(v, 4) for k, v in cov.items()}})
     out = sites.merge(pd.DataFrame(rows), on="site_id")
     out.to_file(_gpkg(cfg), layer="rules", driver="GPKG")
@@ -130,8 +139,8 @@ def _init(cfg):
     zones = _read(cfg, "zone")
     roads = [g for g in zones[zones["ZONE"] == ROAD].geometry]
     _G["roads"], _G["road_tree"] = roads, STRtree(roads)
-    bld = _read(cfg, "buildings")
-    _G["bld"] = {sid: list(grp.geometry) for sid, grp in bld.groupby("site_id")}
+    bc = _read(cfg, "building_class")
+    _G["bld"] = {sid: list(zip(grp.geometry, grp["cls"])) for sid, grp in bc.groupby("site_id")}
     dem = os.path.join(cfg["storage"]["dir"], f"{area_slug(cfg)}_dem.tif")
     with rasterio.open(dem) as ds:
         _G["dem"], _G["dem_t"], _G["dem_nd"] = ds.read(1), ds.transform, ds.nodata
@@ -142,23 +151,25 @@ def _place_one(rec):
     pc, r = cfg["placement"], cfg["rules"]
     site = shp_wkt.loads(rec["wkt"])
     council = shp_wkt.loads(rec["council_wkt"])
-    blds = _G["bld"].get(rec["site_id"], [])
-    cls = classify_outlines([b.area for b in blds], cfg)
-    dwellings = [b for b, c in zip(blds, cls) if c in ("main", "possible_second", "second")]
-    accessories = [b for b, c in zip(blds, cls) if c == "accessory"]
-    sheds = [b for b, c in zip(blds, cls) if c == "shed"]
-    house = next((b for b, c in zip(blds, cls) if c == "main"), None)
+    blds_c = _G["bld"].get(rec["site_id"], [])
+    blds = [g for g, _ in blds_c]
+    dwellings = [g for g, c in blds_c if c in ("main_house", "second_dwelling")]           # 2 m separation
+    accessories = [g for g, c in blds_c if c in ("garage", "sleepout", "unknown")]         # 1 m clearance
+    removable = [g for g, c in blds_c if c in ("garage", "sleepout")]
+    sheds = [g for g, c in blds_c if c == "shed"]                                          # unbuffered
+    house = next((g for g, c in blds_c if c == "main_house"), None)
     haz_near = []
     if _G["haz_tree"] is not None:
         haz_near = [_G["haz"][i] for i in _G["haz_tree"].query(site.buffer(5))]
     b = buildable_area(site, dwellings, sheds, haz_near, cfg, accessories=accessories)
+    b_nogarage = None
+    if removable:
+        keep = [g for g, c in blds_c if c in ("unknown",)]
+        b_nogarage = buildable_area(site, dwellings, sheds, haz_near, cfg, accessories=keep)
 
     # road frontage: council boundary (includes shared driveways) next to a Road-zone polygon
     lot = council.union(site)
-    near_roads = [_G["roads"][i] for i in _G["road_tree"].query(lot.buffer(pc["road_frontage_tolerance_m"]))]
-    frontage = lot.boundary.intersection(unary_union(near_roads).buffer(pc["road_frontage_tolerance_m"])) if near_roads else None
-    if frontage is not None and frontage.is_empty:
-        frontage = None
+    frontage = road_frontage(site, council, _G["roads"], _G["road_tree"], pc["road_frontage_tolerance_m"])
     front_pt = nearest_points(frontage, site.representative_point())[0] if frontage is not None else None
     free = lot.difference(unary_union(blds)) if blds else lot
 
@@ -167,7 +178,9 @@ def _place_one(rec):
     polys = []
     for key, prod in cfg["products"].items():
         pl = place(b, prod["footprints"], cfg)
-        d = {f"fits_{key}": pl.fits}
+        d = {f"fits_{key}": pl.fits, f"fits_nogarage_{key}": pl.fits}
+        if not pl.fits and b_nogarage is not None:
+            d[f"fits_nogarage_{key}"] = place(b_nogarage, prod["footprints"], cfg).fits
         if pl.fits:
             fp = pl.polygon
             ms, mx = slope_under(fp, _G["dem"], _G["dem_t"], _G["dem_nd"])
@@ -230,9 +243,10 @@ def run_place(cfg: dict, workers: int = 4, limit: int = 0) -> gpd.GeoDataFrame:
     res = pd.DataFrame(results)
     out = rules.merge(res, on="site_id", how="left")
     for key in cfg["products"]:
-        col = f"fits_{key}"
-        out[col] = out[col].fillna(False).astype(bool)
+        for col in (f"fits_{key}", f"fits_nogarage_{key}"):
+            out[col] = out[col].fillna(False).astype(bool) if col in out else False
     out = apply_olfp_near(out, cfg)
+    out = apply_lead_type(out, cfg)
     out.to_file(_gpkg(cfg), layer="results", driver="GPKG")
     if polys:
         pg = gpd.GeoDataFrame(polys, geometry=gpd.GeoSeries.from_wkt([p["wkt"] for p in polys]), crs=2193).drop(columns="wkt")
@@ -247,7 +261,25 @@ def run_place(cfg: dict, workers: int = 4, limit: int = 0) -> gpd.GeoDataFrame:
             f"{cfg['products'][k]['label']} fits {int(sub[f'fits_{k}'].sum()):,}" for k in cfg["products"]))
     either = out[(out["status"] == "pass") & out[[f"fits_{k}" for k in cfg["products"]]].any(axis=1)]
     print(f"  PASS + at least one product fits: {len(either):,}")
+    print("  lead type (pass/review sites): " + ", ".join(
+        f"{k} {v:,}" for k, v in out.loc[out["status"] != "fail", "lead_type"].value_counts().items()))
     log(f"  wrote layer 'results', 'placements', {csv}")
+    return out
+
+
+def apply_lead_type(out: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """lead_type: FITS (a product fits as the site stands) | FITS_IF_GARAGE_REMOVED (fits only once garage /
+    sleepout outlines are removed; a separate lead type, not a fail) | NO_FIT. Failed sites: blank."""
+    out = out.copy()
+    keys = list(cfg["products"])
+    fits = out[[f"fits_{k}" for k in keys]].any(axis=1)
+    nog = out[[f"fits_nogarage_{k}" for k in keys]].any(axis=1)
+    out["lead_type"] = np.where(out["status"] == "fail", "",
+                                np.where(fits, "FITS", np.where(nog, "FITS_IF_GARAGE_REMOVED", "NO_FIT")))
+    m = out["lead_type"] == "FITS_IF_GARAGE_REMOVED"
+    out.loc[m, "reason_codes"] = out.loc[m, "reason_codes"].fillna("").map(lambda c: "|".join(filter(None, [c, "FITS_IF_GARAGE_REMOVED"])))
+    out.loc[m, "reasons"] = out.loc[m, "reasons"].fillna("").map(
+        lambda r: "; ".join(filter(None, [r, "placement: fits only if the garage/sleepout is removed"])))
     return out
 
 
@@ -282,12 +314,14 @@ def handcheck(cfg: dict, n_pass: int = 50, n_fail: int = 20, seed: int = 7, incl
     from pyproj import Transformer
     to_wgs = Transformer.from_crs(2193, 4326, always_xy=True).transform
     res = _read(cfg, "results")
-    bld = _read(cfg, "buildings")
-    areas = bld.groupby("site_id")["area_m2"].apply(list).to_dict()
+    bc = _read(cfg, "building_class")
+    evidence = {sid: " | ".join(f"{r.cls} {r.area_m2:.0f} m² [{r.decided_by}: {r.evidence}]"
+                                for r in g.sort_values("area_m2", ascending=False).itertuples())
+                for sid, g in bc.groupby("site_id")}
     fits = [f"fits_{k}" for k in cfg["products"]]
-    anyfit = res[fits].any(axis=1)
-    res["check"] = np.where((res["status"] == "pass") & anyfit, "PASS",
-                            np.where((res["status"] == "fail") | ((res["status"] == "pass") & ~anyfit), "FAIL", "REVIEW"))
+    res["check"] = np.where((res["status"] == "pass") & (res["lead_type"] == "FITS"), "PASS",
+                            np.where((res["status"] == "fail") | ((res["status"] == "pass") & (res["lead_type"] == "NO_FIT")),
+                                     "FAIL", "REVIEW"))
     forced = pd.concat([res[res["address"].str.lower().str.startswith(a.lower())].head(1) for a in include]) if include else res.head(0)
     pool = res[~res["site_id"].isin(forced["site_id"])]
     parts = [forced]
@@ -305,16 +339,17 @@ def handcheck(cfg: dict, n_pass: int = 50, n_fail: int = 20, seed: int = 7, incl
                           for k in cfg["products"] if getattr(r, f"fits_{k}", False))
         if r.status == "fail":
             why = r.reasons
-        elif not any(getattr(r, f) for f in fits):
+        elif r.lead_type == "NO_FIT":
             why = "no product fits" + (f"; {r.reasons}" if r.reasons else "")
         else:
             why = r.reasons or ""
         rows.append({"check": r.check, "address": r.address, "zone": r.zone, "title": r.title_type,
-                     "site_m2": r.site_area_m2, "outlines": describe_outlines(areas.get(r.site_id, []), cfg),
-                     "placement": prods, "reasons": why, "reason_codes": r.reason_codes,
+                     "site_m2": r.site_area_m2, "addresses": r.n_addresses, "outlines": r.outline_classes,
+                     "lead_type": r.lead_type, "placement": prods, "reasons": why, "reason_codes": r.reason_codes,
                      "geomaps": "https://geomapspublic.aucklandcouncil.govt.nz/viewer/index.html",
                      "geomaps_search": r.address, "nztm_xy": f"{pt.x:.0f}, {pt.y:.0f}",
                      "satellite": f"https://www.google.com/maps/@{lat:.6f},{lon:.6f},40m/data=!3m1!1e3",
+                     "building_evidence": evidence.get(r.site_id, ""),
                      "your_verdict": "", "notes": ""})
     path = os.path.join(cfg["storage"]["dir"], name or f"{area_slug(cfg)}_handcheck.csv")
     pd.DataFrame(rows).to_csv(path, index=False)

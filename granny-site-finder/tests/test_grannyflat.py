@@ -8,8 +8,10 @@ from shapely.geometry import LineString, Point, Polygon, box
 
 from gsf.grannyflat.config import load
 from gsf.grannyflat.placement import access_width, buildable_area, place, rear_yard, slope_under
-from gsf.grannyflat.pipeline import apply_olfp_near
-from gsf.grannyflat.rules import (FAIL, PASS, REVIEW, classify_outlines, coverage_rule, dwelling_rule, overlay_rule, site_status,
+from gsf.grannyflat.aerial import tile_name
+from gsf.grannyflat.classify import apply_vision, classify_geometry
+from gsf.grannyflat.pipeline import apply_lead_type, apply_olfp_near
+from gsf.grannyflat.rules import (FAIL, PASS, REVIEW, coverage_rule, dwelling_rule, overlay_rule, site_status,
                                   title_rule, zone_rule)
 
 CFG = load()
@@ -45,22 +47,76 @@ def test_title_rule(t, s, status, code):
 
 
 def test_dwelling_rule():
-    assert dwelling_rule([150, 12, 30], CFG).code == "ONE_DWELLING"        # house + shed + garage
-    assert dwelling_rule([150, 59.9], CFG).code == "ONE_DWELLING"          # big garage = accessory
-    r = dwelling_rule([194, 82], CFG)                                      # 60-90 m2 second outline
-    assert (r.status, r.code) == (REVIEW, "SECOND_OUTLINE_REVIEW")
-    r = dwelling_rule([163, 108], CFG)                                     # >= 90 m2 second outline
+    H = ("main_house", 150)
+    assert dwelling_rule([H, ("shed", 12), ("garage", 30)], 1, CFG).code == "ONE_DWELLING"
+    assert dwelling_rule([H, ("sleepout", 40)], 1, CFG).status == PASS
+    r = dwelling_rule([H, ("second_dwelling", 108)], 1, CFG)
     assert (r.status, r.code) == (FAIL, "EXISTING_SECOND_DWELLING")
-    assert dwelling_rule([150, 90], CFG).status == FAIL                    # boundary: 90 is a dwelling
-    assert dwelling_rule([150, 60], CFG).code == "SECOND_OUTLINE_REVIEW"   # boundary: 60 is possible 2nd
-    assert dwelling_rule([], CFG).code == "NO_MAIN_OUTLINE"
-    assert dwelling_rule([45, 10], CFG).code == "NO_MAIN_OUTLINE"          # largest too small for a house
-    assert dwelling_rule([45], CFG).status == REVIEW
+    r = dwelling_rule([H, ("unknown", 82)], 1, CFG)
+    assert (r.status, r.code) == (REVIEW, "SECOND_OUTLINE_REVIEW")
+    assert dwelling_rule([], 0, CFG).code == "NO_MAIN_OUTLINE"
+    assert dwelling_rule([("unknown", 45)], 1, CFG).code == "NO_MAIN_OUTLINE"
+    assert dwelling_rule([H], 2, CFG).code == "MULTI_ADDRESS"
+    assert dwelling_rule([H, ("second_dwelling", 95)], 2, CFG).status == FAIL
 
 
-def test_classify_outlines():
-    assert classify_outlines([10, 200, 30, 75, 95], CFG) == ["shed", "main", "accessory", "possible_second", "second"]
-    assert classify_outlines([50], CFG) == ["accessory"]
+def _o(i, w, h, x=0, y=0, use="Unknown"):
+    g = box(x, y, x + w, y + h)
+    return {"building_id": i, "area_m2": g.area, "geometry": g, "use": use}
+
+
+def test_classify_geometry():
+    front = LineString([(0, 0), (40, 0)])                  # road frontage along y = 0
+    outl = [_o(1, 12, 15, 10, 15),                          # 180 m2 house
+            _o(2, 3, 4, 30, 40),                            # 12 m2 shed
+            _o(3, 6, 6, 2, 1),                              # 36 m2 compact, 1 m from frontage -> garage
+            _o(4, 6, 6, 2, 40),                             # 36 m2 compact, far from frontage -> ambiguous
+            _o(5, 10, 9.5, 25, 30),                         # 95 m2 -> second_dwelling
+            _o(6, 8, 8, 25, 10)]                            # 64 m2, single address -> ambiguous
+    c = {e["building_id"]: e for e in classify_geometry(outl, 1, front, None, CFG)}
+    assert [c[i]["cls"] for i in range(1, 7)] == ["main_house", "shed", "garage", "ambiguous", "second_dwelling", "ambiguous"]
+    assert c[3]["decided_by"] == "geometry" and "frontage 1.0 m" in c[3]["evidence"]
+    # two addresses: the 64 m2 outline becomes a second dwelling on address evidence
+    c2 = {e["building_id"]: e for e in classify_geometry(outl, 2, front, None, CFG)}
+    assert (c2[6]["cls"], c2[6]["decided_by"]) == ("second_dwelling", "address")
+    # long thin 36 m2 outline near the frontage is not "compact" -> ambiguous
+    thin = [_o(1, 12, 15, 10, 15), _o(2, 2, 18, 0, 1)]
+    assert {e["building_id"]: e["cls"] for e in classify_geometry(thin, 1, front, None, CFG)}[2] == "ambiguous"
+    # largest outline below the main-house minimum -> no main house
+    assert all(e["cls"] != "main_house" for e in classify_geometry([_o(1, 5, 8)], 1, front, None, CFG))
+
+
+def test_apply_vision():
+    amb = {"building_id": 1, "area_m2": 60, "cls": "ambiguous", "decided_by": "pending", "evidence": "x",
+           "vision_label": None, "vision_confidence": None}
+    assert apply_vision(amb, None, CFG)["cls"] == "unknown"
+    assert "no API key" in apply_vision(amb, None, CFG)["evidence"]
+    assert apply_vision(amb, {"label": "garage", "confidence": 0.9, "rationale": ""}, CFG)["cls"] == "garage"
+    assert apply_vision(amb, {"label": "sleepout", "confidence": 0.8, "rationale": ""}, CFG)["cls"] == "sleepout"
+    assert apply_vision(amb, {"label": "dwelling", "confidence": 0.95, "rationale": ""}, CFG)["cls"] == "second_dwelling"
+    low = apply_vision(amb, {"label": "dwelling", "confidence": 0.5, "rationale": ""}, CFG)
+    assert (low["cls"], low["decided_by"]) == ("unknown", "vision")
+    assert apply_vision(amb, {"label": "unsure", "confidence": 0.9, "rationale": ""}, CFG)["cls"] == "unknown"
+
+
+def test_aerial_tile_names():
+    assert tile_name(1714250, 5981990) == "AZ30_1000_0114"
+    assert tile_name(1730085, 6018000 - 43 * 720 - 5) == "AY30_1000_4447"
+    assert tile_name(1732005, 5945995) == "BA31_1000_0101"
+
+
+def test_lead_type():
+    import pandas as pd
+    df = pd.DataFrame([
+        {"status": "pass", "reason_codes": "", "reasons": "", "fits_3bed": True, "fits_2bed": True, "fits_nogarage_3bed": True, "fits_nogarage_2bed": True},
+        {"status": "pass", "reason_codes": "", "reasons": "", "fits_3bed": False, "fits_2bed": False, "fits_nogarage_3bed": False, "fits_nogarage_2bed": True},
+        {"status": "review", "reason_codes": "X", "reasons": "x", "fits_3bed": False, "fits_2bed": False, "fits_nogarage_3bed": False, "fits_nogarage_2bed": False},
+        {"status": "fail", "reason_codes": "Y", "reasons": "y", "fits_3bed": False, "fits_2bed": False, "fits_nogarage_3bed": True, "fits_nogarage_2bed": True},
+    ])
+    out = apply_lead_type(df, CFG)
+    assert list(out["lead_type"]) == ["FITS", "FITS_IF_GARAGE_REMOVED", "NO_FIT", ""]
+    assert list(out["status"]) == ["pass", "pass", "review", "fail"]       # a lead type, not a fail
+    assert out.loc[1, "reason_codes"] == "FITS_IF_GARAGE_REMOVED"
 
 
 def test_olfp_near_flags_pass_sites():
@@ -176,3 +232,29 @@ def test_accessory_clearance_is_1m_not_2m():
     strip = box(6, 10, 14, 22)                      # free strip beside garage with 1 m clearance
     assert b_acc.contains(strip.buffer(-0.01))
     assert not b_dw.contains(strip.buffer(-0.01))
+
+
+def test_vision_parses_and_caches(tmp_path, monkeypatch):
+    import copy
+    from types import SimpleNamespace
+    from gsf.grannyflat.classify import Vision
+    cfg = copy.deepcopy(CFG)
+    cfg["storage"]["dir"] = str(tmp_path)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    v = Vision(cfg)
+    assert not v.enabled and v.classify("b1", None, 60) is None          # no key -> unavailable
+    png = tmp_path / "c.png"
+    png.write_bytes(b"\x89PNG fake")
+    calls = []
+
+    def create(**kw):
+        calls.append(kw)
+        return SimpleNamespace(stop_reason="end_turn", content=[
+            SimpleNamespace(type="text", text='{"label": "garage", "confidence": 0.86, "rationale": "door to driveway"}')])
+
+    v.enabled = True
+    v.client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    r = v.classify("b1", str(png), 60)
+    assert r == {"label": "garage", "confidence": 0.86, "rationale": "door to driveway"}
+    assert calls[0]["output_config"]["format"]["type"] == "json_schema"
+    assert v.classify("b1", str(png), 60)["label"] == "garage" and len(calls) == 1    # cached

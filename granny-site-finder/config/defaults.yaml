@@ -26,6 +26,7 @@ sources:
     parcels: 50772
     titles: 50804
     buildings: 101290
+    addresses: 123113
   dem_collections:                    # newest first; first collection covering the area wins
     - "https://nz-elevation.s3.ap-southeast-2.amazonaws.com/auckland/auckland-part-1_2024/dem_1m/2193/collection.json"
     - "https://nz-elevation.s3.ap-southeast-2.amazonaws.com/auckland/auckland-part-2_2024/dem_1m/2193/collection.json"
@@ -41,22 +42,14 @@ rules:
   review_zone_prefixes: ["Rural - "]  # rural zones -> review
   review_zones:
     - "Residential - Rural and Coastal Settlement Zone"
-  # Building outline classes (hand-check 1). Main house = the largest outline, if it is >= main_house_min_m2.
-  # Every other outline: < shed_max = shed; shed_max..accessory_max = accessory (garage/sleepout);
-  # accessory_max..second_dwelling_min = possible second dwelling (review); >= second_dwelling_min = fail.
-  # All outlines count towards coverage and are obstacles for placement.
-  shed_max_m2: 15
-  accessory_max_m2: 60
-  second_dwelling_min_m2: 90
-  main_house_min_m2: 60               # largest outline below this -> NO_MAIN_OUTLINE (review)
   max_coverage: 0.50                  # building coverage after adding the flat
   review_overlays: [heritage, special_character, sea, onf, onl]
   sea_types: [1, 4]                   # SEA TYPE codes on land (Terrestrial, Land); marine types ignored
 
 placement:
   boundary_setback_m: 2.0
-  dwelling_separation_m: 2.0          # from the main house and any possible second dwelling (>= 60 m²)
-  accessory_clearance_m: 1.0          # from accessory outlines (15-60 m²); sheds (< 15 m²) unbuffered
+  dwelling_separation_m: 2.0          # from main_house and second_dwelling outlines only
+  accessory_clearance_m: 1.0          # from garage / sleepout / unknown outlines; sheds unbuffered
   eave_allowance_m: 0.6               # added to each side of the footprint
   rotation_step_deg: 5
   grid_step_m: 0.5                    # candidate centre spacing
@@ -116,6 +109,32 @@ presets:
     min_access_m: 3.5
     min_hazard_distance_m: 5
     status: pass_only
+
+# Building classification (hand-check 1). Every outline gets a class + the evidence used:
+# main_house | garage | sleepout | second_dwelling | shed | unknown.
+buildings:
+  main_house_min_m2: 60               # largest outline must be at least this to be the main house, else NO_MAIN_OUTLINE
+  shed_max_m2: 15                     # < this = shed
+  garage_max_m2: 45                   # 15..45 m², compact, near frontage/driveway = garage
+  garage_max_aspect: 2.5              # "compact": long side / short side of the minimum rotated rectangle
+  garage_min_rectangularity: 0.85     # "compact": outline area / minimum rotated rectangle area
+  garage_frontage_max_m: 8.0          # within this of the road frontage
+  garage_driveway_max_m: 3.0          # or within this of a shared access lot / right-of-way
+  second_dwelling_min_m2: 90          # second outline >= this = second_dwelling
+  multi_address_min_addresses: 2      # LINZ NZ Addresses points on the parcel; 12 + 12A = strong 2nd-dwelling signal
+  multi_address_second_min_m2: 45     # with 2+ addresses, a second outline >= this = second_dwelling
+  address_buffer_m: 1.0               # address points within this of the parcel count
+  vision:
+    enabled: true                     # needs ANTHROPIC_API_KEY; without it ambiguous outlines -> review
+    model: claude-opus-5-5
+    effort: low
+    min_confidence: 0.70              # below this -> unsure -> review (SECOND_OUTLINE_REVIEW)
+    api_base_url: "https://api.anthropic.com"
+    workers: 4
+    crop_padding_m: 15
+    crop_max_px: 768
+    imagery: "https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193"
+    imagery_label: "LINZ Auckland 0.075m Urban Aerial Photos (2024-2025), CC BY 4.0"
 
 storage:
   dir: data/grannyflat

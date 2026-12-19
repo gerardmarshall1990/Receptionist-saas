@@ -39,25 +39,45 @@ Every judgement call made while building the scanner. Values marked *config* liv
   `zone_share` records how much of the site that zone covers; split-zoned sites are not flagged separately.
 - Zones that are neither residential (pass list) nor rural/settlement (review) **fail**, e.g. business, open
   space, special purpose, Future Urban.
-- **Dwelling count (revised after hand-check 1, user decision):** main house = the largest outline. Every
-  other outline: < 15 m² shed; 15–60 m² accessory (garage/sleepout, not a dwelling); 60–90 m² possible second
-  dwelling → review (`SECOND_OUTLINE_REVIEW`); ≥ 90 m² existing second dwelling → fail
-  (`EXISTING_SECOND_DWELLING`). All thresholds in *config*. Boundaries: 60 m² counts as a possible second
-  dwelling, 90 m² as a second dwelling.
-- **Main house minimum (my assumption):** the largest outline must be ≥ 60 m² (`main_house_min_m2`, *config*)
-  to count as the main house, i.e. bigger than the accessory band. No outline, or largest < 60 m² →
-  review (`NO_MAIN_OUTLINE`: vacant, new build not yet in LINZ, or outline missing). Previously this was 40 m²
-  and could fail; it is now always review.
+- **Building classification (hand-check 1, user decision; `gsf/grannyflat/classify.py`, thresholds in *config*
+  `buildings`).** Every outline gets a class (main_house / garage / sleepout / second_dwelling / shed / unknown),
+  the evidence text and `decided_by` (geometry / address / vision / none), stored in the `building_class` layer.
+  - Main house = largest outline, if ≥ 60 m² (**my assumption** for "big enough to be a main house"). Otherwise
+    the site has no main house → review `NO_MAIN_OUTLINE` (never fail).
+  - < 15 m² shed; ≥ 90 m² second outline = second_dwelling (fail).
+  - LINZ NZ Addresses (layer 123113, current land addresses within 1 m of the parcel): 2+ addresses and a second
+    outline ≥ 45 m² = second_dwelling on address evidence (**my threshold**: below 45 m² it is more likely a garage
+    with a stray address). 2+ addresses but no separate second outline → review `MULTI_ADDRESS` (**my addition**:
+    attached unit or duplex under one roof outline; the user's rules did not cover this case).
+  - LINZ outline `use` attribute: checked; in Henderson it is "Unknown" for 99 % of outlines and otherwise only
+    School / Hospital / supermarket, so it is recorded as evidence but never decides garage vs dwelling.
+  - Garage by geometry: 15–45 m², compact (min-rectangle aspect ≤ 2.5 and outline fills ≥ 85 % of it — **my
+    definition of compact**), and within 8 m of the road frontage or 3 m of a shared access lot (council lot minus
+    the owned lots) — **my distances**; a private access leg inside the site is not detected as a driveway.
+  - Everything else (45–90 m², and any second outline that is not clearly a garage) → aerial crop → Claude vision
+    (garage / sleepout / dwelling / unsure + confidence; `claude-opus-5-5`, effort low, structured JSON output,
+    server-side refusal fallback on). Confidence < 0.70 (*config*) or unsure → unknown → review
+    `SECOND_OUTLINE_REVIEW`. Results cached in `state.sqlite` table `vision`, crops in `data/grannyflat/crops/`.
+  - **No `ANTHROPIC_API_KEY` in this container**: vision is skipped and every ambiguous outline is `unknown` →
+    review, as instructed. Re-running `classify` with a key fills them in (cached results are reused).
+  - Aerial imagery: LINZ "Auckland 0.075m Urban Aerial Photos (2024-2025)" from the open nz-imagery S3 bucket
+    (CC BY 4.0, no key), not LINZ Basemaps (which needs a key). Tile names are computed from NZTM coordinates on
+    the NZ 1:1000 grid (480 × 720 m tiles in 24 × 36 km Topo50 sheets, letters skip I and O), calibrated against
+    three published tiles. Crops: outline bounds + 15 m, target outline red, other outlines on the site yellow.
 - **Coverage after the flat** = (all building outlines, sheds included + roof allowance) ÷ site area; limit 50 %
   (*config*). The rule passes if at least one product is within the limit. Outlines are roof plan, which
   slightly overstates footprint where eaves overhang.
 - **Overlays:** any intersection with the site triggers review (not just the building area).
 
 ## M3 placement
-- Buildable area = site eroded 2.0 m (*config*, mitred corners) − main house and any 60 m²+ second outline
-  grown 2.0 m − accessory outlines (15–60 m²) grown 1.0 m (*config*, user decision) − sheds (< 15 m²)
-  unbuffered − hazard polygons − overland flow path lines grown 1.0 m each side (*config*; lines have no width
+- Buildable area = site eroded 2.0 m (*config*, mitred corners) − main_house and second_dwelling outlines grown
+  2.0 m − garage / sleepout / unknown outlines grown 1.0 m (*config*, user decision; unknown gets 1 m because if it
+  turns out to be a dwelling the site fails anyway) − sheds unbuffered − hazard polygons − overland flow path lines grown 1.0 m each side (*config*; lines have no width
   in the data).
+- **FITS_IF_GARAGE_REMOVED:** for each product that does not fit, placement is re-run with garage and sleepout
+  outlines removed (unknown outlines stay). If nothing fits as the site stands but something fits without them,
+  `lead_type` = FITS_IF_GARAGE_REMOVED (a separate lead type; status unchanged). Coverage is not recomputed
+  without the garage (sites already failing coverage were not placed).
 - **OLFP_NEAR:** if any placed footprint (with eaves) is within 3.0 m (*config* `olfp_near_m`) of an overland
   flow path line, the site goes to review. Conservative: flagged even if the other product sits further away.
   `status_m2` keeps the pre-placement status; `status` is the final one.
