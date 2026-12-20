@@ -59,35 +59,13 @@ def _read(gpkg: str, layer: str, cols=None):
 
 
 def _tiers(rules: pd.DataFrame, placed: pd.DataFrame, cfg: dict) -> tuple[int, int]:
-    """Tier 1 = presets.tier1; Tier 2 = presets.tier2 and not Tier 1. Pass sites with a fit only; a fit within
-    olfp_near_m of a flow path would become review (OLFP_NEAR), so it is not counted."""
+    """Tier 1 / Tier 2 counts via gsf.grannyflat.tiers (same logic as the leads export)."""
+    from .tiers import tiers
     m = rules[rules["status"] == "pass"].merge(placed, on="site_id")
     if m.empty:
         return 0, 0
-    near = cfg["placement"]["olfp_near_m"]
-
-    def ok(t):
-        hit = pd.Series(False, index=m.index)
-        for k in cfg["products"]:
-            if f"fits_{k}" not in m:
-                continue
-            g = lambda c, d=float("nan"): m[c] if c in m else pd.Series(d, index=m.index)  # noqa: E731
-            cond = (g(f"fits_{k}", False).fillna(False).astype(bool)
-                    & (g(f"olfp_dist_{k}", 1e9).fillna(1e9) >= near)
-                    & (g(f"clearance_{k}").fillna(-1) >= t["min_clearance_m"])
-                    & (g(f"coverage_{k}").fillna(9) <= t["max_coverage"])
-                    & (m["site_area_m2"] >= t["min_parcel_m2"])
-                    & (g(f"slope_mean_{k}").fillna(9) <= t["max_mean_slope"])
-                    & (g(f"access_{k}").fillna(-1) >= t["min_access_m"])
-                    & (g(f"hazard_dist_{k}").fillna(-1) >= t["min_hazard_distance_m"]))
-            if t.get("rear_yard_only"):
-                cond &= g(f"rear_yard_{k}", False).fillna(False).astype(bool)
-            hit |= cond
-        return hit
-
-    t1 = ok(cfg["presets"]["tier1"])
-    t2 = ok(cfg["presets"]["tier2"]) & ~t1
-    return int(t1.sum()), int(t2.sum())
+    t = tiers(m, cfg)["tier"]
+    return int((t == "tier1").sum()), int((t == "tier2").sum())
 
 
 def area_status(key: str, log_path: str, state: dict) -> dict:
@@ -149,6 +127,14 @@ def area_status(key: str, log_path: str, state: dict) -> dict:
             row["tier1"], row["tier2"] = _tiers(rules, placed, cfg)
         frac = (n_placed, todo)
         frac_t = now
+        if n_placed >= todo:      # placement finished: the results layer is final (includes OLFP_NEAR reviews)
+            res = _read(gpkg, "results")
+            if res is not None and len(res) == len(rules):
+                from .tiers import tiers
+                c = res["status"].value_counts()
+                row.update(likely=int(c.get("likely", 0)), review=int(c.get("review", 0)), fail=int(c.get("fail", 0)))
+                t = tiers(res, cfg)["tier"]
+                row["tier1"], row["tier2"] = int((t == "tier1").sum()), int((t == "tier2").sum())
 
     # % done and ETA
     order = STAGES.index(stage) if stage else -1
@@ -200,8 +186,9 @@ def render(rows: list[dict]) -> str:
                      f"{r['likely']:,} | {r['review']:,} | {r['fail']:,} | {r['pct']:.1f}% | {eta} | {nz(now)} |")
     lines += ["", "Current stage: " + "; ".join(f"{r['area']}: {r['stage']}" for r in rows), "",
               "- *Processed* = sites with a final answer: failed at the rules stage, or run through placement.",
-              "- *Tier 1* = `presets.tier1`; *Tier 2* = `presets.tier2` (pass + a flat fits within the standard "
-              "filters) minus Tier 1. Both count pass sites only, excluding fits within 3 m of an overland flow path.",
+              "- *Tier 1* = `presets.tier1` (clearance ≥ 0.5 m, rear yard, coverage ≤ 45%, parcel ≥ 500 m², mean slope "
+              "≤ 1:8, hazard ≥ 3 m, narrow access OK with a crane); *Tier 2* = `presets.tier2` (pass + a flat fits within "
+              "the standard filters) minus Tier 1. Pass sites only, excluding fits within 3 m of an overland flow path.",
               "- Likely / review / fail come from the rules stage (blank until it has run for that area).",
               "- Finish times are estimates from the current stage's rate; % done is weighted by stage.",
               "- Updated automatically every 30 minutes while the runs are going."]

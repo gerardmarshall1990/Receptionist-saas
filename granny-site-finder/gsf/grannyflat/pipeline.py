@@ -415,7 +415,7 @@ def handcheck(cfg: dict, n_pass: int = 50, n_fail: int = 20, seed: int = 7, incl
 
 # ----------------------------------------------------------------------------------------------- export ---
 def export_leads(cfg: dict, path: str | None = None) -> str:
-    """All sites, passes first. Sort: status (pass, likely, review, fail), then lead type (FITS, FITS_IF_GARAGE_REMOVED,
+    """All sites, passes first. Sort: status (pass, likely, review, fail), then tier (1, 2, none), then lead type (FITS, FITS_IF_GARAGE_REMOVED,
     NO_FIT), then best spare clearance (largest first). Addresses and parcels only: no owner data."""
     from pyproj import Transformer
     to_wgs = Transformer.from_crs(2193, 4326, always_xy=True).transform
@@ -426,15 +426,18 @@ def export_leads(cfg: dict, path: str | None = None) -> str:
     except Exception:  # noqa: BLE001  (rents stage not run yet)
         rents = None
     keys = list(cfg["products"])
+    from .tiers import tiers
+    res = pd.concat([res, tiers(res, cfg)], axis=1)
+    res["_t"] = res["tier"].map({"tier1": 0, "tier2": 1}).fillna(2)
     res["_s"] = res["status"].map({"pass": 0, "likely": 1, "review": 2, "fail": 3})
     res["_l"] = res["lead_type"].fillna("").map({"FITS": 0, "FITS_IF_GARAGE_REMOVED": 1, "NO_FIT": 2}).fillna(3)
     res["best_clearance_m"] = res[[f"clearance_{k}" for k in keys if f"clearance_{k}" in res]].max(axis=1)
-    res = res.sort_values(["_s", "_l", "best_clearance_m"], ascending=[True, True, False])
+    res = res.sort_values(["_s", "_t", "_l", "best_clearance_m"], ascending=[True, True, True, False])
     rows = []
     for r in res.itertuples():
         pt = r.geometry.representative_point()
         lon, lat = to_wgs(pt.x, pt.y)
-        row = {"rank": len(rows) + 1, "address": r.address, "suburb": r.suburb, "status": r.status,
+        row = {"rank": len(rows) + 1, "address": r.address, "suburb": r.suburb, "status": r.status, "tier": r.tier,
                "lead_type": r.lead_type or "", "reason_codes": r.reason_codes or "", "reasons": r.reasons or "",
                "zone": r.zone, "title_type": r.title_type, "legal_description": r.legal_description,
                "site_m2": r.site_area_m2, "n_addresses": r.n_addresses, "outline_classes": r.outline_classes,
@@ -446,7 +449,10 @@ def export_leads(cfg: dict, path: str | None = None) -> str:
                         f"{lbl}_clearance_m": getattr(r, f"clearance_{k}", None), f"{lbl}_rear_yard": getattr(r, f"rear_yard_{k}", None),
                         f"{lbl}_slope_mean": getattr(r, f"slope_mean_{k}", None), f"{lbl}_access_m": getattr(r, f"access_{k}", None),
                         f"{lbl}_hazard_m": getattr(r, f"hazard_dist_{k}", None), f"{lbl}_flowpath_m": getattr(r, f"olfp_dist_{k}", None),
-                        f"{lbl}_coverage": getattr(r, f"coverage_{k}", None)})
+                        f"{lbl}_coverage": getattr(r, f"coverage_{k}", None),
+                        f"{lbl}_crane_needed": (None if pd.isna(getattr(r, f"crane_needed_{k}")) else bool(getattr(r, f"crane_needed_{k}"))),
+                        f"{lbl}_all_in_cost": int(getattr(r, f"all_in_cost_{k}")),
+                        f"{lbl}_tier1": bool(getattr(r, f"tier1_{k}"))})
         if rents is not None:
             row.update({"sa2": f"{r.sa2_code} {r.sa2_name}" if isinstance(r.sa2_code, str) else ""})
             for k in keys:

@@ -159,3 +159,12 @@ Every judgement call made while building the scanner. Values marked *config* liv
   exhaustive search. 7.7 s → 0.3 s per site on average.
 - **Tier 2** (not in the spec; added for the progress counter): `presets.tier2` = pass + a flat fits within the
   standard filters (coverage ≤ 50%), minus Tier 1. Edit the preset to change it.
+
+## Tier 1 (revised by the user, 2026-12-20)
+- `presets.tier1`: clearance ≥ 0.5 m, rear yard, coverage ≤ 45%, parcel ≥ 500 m², **mean** slope under the
+  footprint ≤ 1:8, hazard distance ≥ 3 m, narrow access allowed (crane). The same preset applies to every area.
+- **Crane:** `crane_needed_<product>` = clear access narrower than `finance.crane_below_access_m` (3.5 m);
+  `finance.crane_cost` ($4,000) is added to `all_in_cost_<product>` (= unit price + site costs). A site with no
+  road frontage on record has no access figure: it is neither Tier 1 nor Tier 2 (a crane needs a road too).
+- Leads CSV: `tier` column (tier1 / tier2 / blank), per product `_tier1`, `_crane_needed`, `_all_in_cost`;
+  sorted status → tier → lead type → clearance.

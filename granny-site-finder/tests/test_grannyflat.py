@@ -327,3 +327,28 @@ def test_tile_bounds_round_trip():
     assert (x1 - x0, y1 - y0) == (480, 720)
     b = _tile_bounds("BA31_10000_0403")
     assert tiles_for_bounds(b[0] + 1, b[1] + 1, b[2] - 1, b[3] - 1, scale=10000) == ["BA31_10000_0403"]
+
+
+def test_tiers_crane_and_criteria():
+    import pandas as pd
+    from gsf.grannyflat.config import load
+    from gsf.grannyflat.tiers import tiers
+    cfg = load()
+    base = {"status": "pass", "site_area_m2": 650, "fits_3bed": True, "clearance_3bed": 0.6, "rear_yard_3bed": True,
+            "coverage_3bed": 0.30, "slope_mean_3bed": 0.10, "access_3bed": 4.0, "hazard_dist_3bed": 200,
+            "olfp_dist_3bed": 200, "fits_2bed": False}
+    rows = [base,
+            {**base, "access_3bed": 2.0},                 # narrow: still Tier 1, crane needed, +crane cost
+            {**base, "access_3bed": None},                # no frontage: not Tier 1
+            {**base, "slope_mean_3bed": 0.13},            # steeper than 1:8
+            {**base, "clearance_3bed": 0.4},
+            {**base, "status": "likely"},
+            {**base, "rear_yard_3bed": "False"},          # text from GeoPackage must not read as True
+            {**base, "rear_yard_3bed": "True"}]
+    t = tiers(pd.DataFrame(rows), cfg)
+    assert list(t["tier"]) == ["tier1", "tier1", "", "tier2", "tier2", "", "tier2", "tier1"]   # no frontage: no tier at all
+    c = t["crane_needed_3bed"]
+    assert (not c.iloc[0]) and c.iloc[1] and pd.isna(c.iloc[2])
+    p = cfg["products"]["3bed"]
+    assert t["all_in_cost_3bed"].iloc[0] == p["unit_price"] + p["site_costs"]
+    assert t["all_in_cost_3bed"].iloc[1] == p["unit_price"] + p["site_costs"] + cfg["finance"]["crane_cost"]

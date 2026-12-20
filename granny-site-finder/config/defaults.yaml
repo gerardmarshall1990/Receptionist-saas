@@ -110,6 +110,8 @@ finance:
   min_dscr: 1.30
   use_weekly_profit: true
   min_weekly_profit: 150
+  crane_cost: 4000                    # added to the all-in cost (unit + site costs) when crane_needed
+  crane_below_access_m: 3.5           # clear access narrower than this -> crane_needed (no truck to the site)
 
 filters:
   status: pass_only                   # pass_only | include_review
@@ -122,15 +124,18 @@ filters:
   min_hazard_distance_m: 0
 
 presets:
-  tier1:
+  tier1:                              # same settings for every area (Henderson, West Auckland, all Auckland)
     label: "Tier 1 — fits very well"
-    min_clearance_m: 1.0
+    min_clearance_m: 0.5
     rear_yard_only: true
-    max_coverage: 0.40
-    min_parcel_m2: 600
-    max_mean_slope: 0.0833            # 1:12
-    min_access_m: 3.5
-    min_hazard_distance_m: 5
+    max_coverage: 0.45
+    min_parcel_m2: 500
+    max_mean_slope: 0.125             # 1:8, mean gradient of the 1 m LiDAR under the footprint
+    min_access_m: 3.5                 # applies only when crane_ok is false
+    crane_ok: true                    # narrow access is not a fail: the site is flagged crane_needed
+                                      # (finance.crane_below_access_m) and finance.crane_cost is added to the
+                                      # all-in cost. Sites with no road frontage still fail.
+    min_hazard_distance_m: 3
     status: pass_only
   tier2:                              # pass + a flat fits within the standard filters (= `filters`), not Tier 1
     label: "Tier 2 — fits"
@@ -141,6 +146,7 @@ presets:
     max_mean_slope: 1.0
     min_access_m: 0
     min_hazard_distance_m: 0
+    crane_ok: true
     status: pass_only
 
 # Building classification (hand-check 1). Every outline gets a class + the evidence used:
