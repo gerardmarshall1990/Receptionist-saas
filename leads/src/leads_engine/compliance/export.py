@@ -146,6 +146,7 @@ def gate_input(row: dict[str, Any], suppression: dict[str, set[str]]) -> GateInp
         email=row["email"],
         email_origin=row["email_origin"],
         niche_batch=row.get("niche_batch"),
+        reason_signals=tuple(r["signal"] for r in row["reasons"]),
         suppression=suppression,
     )
 

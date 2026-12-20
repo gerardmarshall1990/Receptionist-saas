@@ -503,6 +503,10 @@ class ExportRules(Strict):
     # Niche batches whose leads are "pending", never "pass", until DNC / line type / country
     # rules are checked for them.
     pending_batches: list[str] = []
+    # Stage 8 (owner: "very high conversion probability"): a lead needs at least one evidence
+    # reason from this list. Weak signals (one phone line, no online booking) still add to the
+    # score but can't carry a lead alone. Empty = no requirement.
+    required_pain_signals: list[str] = []
 
     @model_validator(mode="after")
     def _reasons(self) -> Self:

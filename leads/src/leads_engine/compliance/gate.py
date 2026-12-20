@@ -31,6 +31,7 @@ class GateInput:
     email_origin: str | None = None
     dnc_checked: bool = False
     niche_batch: str | None = None
+    reason_signals: tuple[str, ...] = ()
     # Suppression values as stored: {"business_id": {...}, "phone_e164": {...}, ...}
     suppression: dict[str, set[str]] = field(default_factory=dict)
 
@@ -81,6 +82,10 @@ def evaluate(
             blocks.append(f"tier_below_{ex.min_tier}")
         if inp.n_reasons < ex.min_reasons:
             blocks.append("no_evidence_reasons")
+        elif ex.required_pain_signals and not set(inp.reason_signals) & set(
+            ex.required_pain_signals
+        ):
+            blocks.append("no_pain_evidence")
 
     # Phone: present, clean, and at least as verified as the country requires.
     if not inp.phone_e164:

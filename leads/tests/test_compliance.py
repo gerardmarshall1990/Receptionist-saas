@@ -47,6 +47,7 @@ GOOD = GateInput(
     domain="joesplumbing.com",
     email="office@joesplumbing.com",
     email_origin="business_site",
+    reason_signals=("leave_message_text",),
 )
 
 

@@ -169,3 +169,15 @@ def test_v20_site_phone_needs_a_strong_name_match(
     biz = {"name_key": name_key, "category": "law_small", "country": "CA", "phone": None}
     ex = extract([pg], biz, CFG)
     assert (ex.site_main_phone is not None) is adopt
+
+
+def test_gate_requires_pain_evidence() -> None:
+    from dataclasses import replace
+
+    from leads_engine.compliance.gate import evaluate
+    from tests.test_compliance import GOOD
+
+    weak = replace(GOOD, reason_signals=("single_phone_number", "no_online_booking"))
+    assert "no_pain_evidence" in evaluate(weak, CFG.compliance).blocks
+    pain = replace(GOOD, reason_signals=("limited_hours_text", "single_phone_number"))
+    assert evaluate(pain, CFG.compliance).status == "pass"

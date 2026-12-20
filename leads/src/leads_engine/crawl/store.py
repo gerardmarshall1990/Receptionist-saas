@@ -114,6 +114,19 @@ def _write(
             ),
         )
     region = b.get("country") or "US"
+    # An earlier run may have adopted a website number that this extractor no longer adopts:
+    # undo it, so the listing number (or nothing) is what the gate sees again.
+    cur.execute(
+        "update phones set status = case when agree_count >= 2 then 'likely' else 'unverified' end,"
+        " sources = array_remove(sources, 'website_main')"
+        " where business_id = %s and 'website_main' = any(sources) and e164 is distinct from %s",
+        (bid, ex.site_main_phone),
+    )
+    listing = cur.execute(
+        "select e164 from phones where business_id = %s and 'overture' = any(sources)"
+        " and status <> 'invalid' order by e164 = %s desc, e164 limit 1",
+        (bid, b.get("phone")),
+    ).fetchone()
     # Phone corroboration: the website is an independent source (spec section 6).
     for e164 in ex.phones:
         ph = nz.normalize_phone(e164, region)
@@ -156,8 +169,15 @@ def _write(
     )
     cur.execute(
         "update businesses set flags = %s, is_chain = %s, crawled_at = now(), updated_at = now(),"
-        " phone = coalesce(%s, phone, %s) where id = %s",
-        (sorted(set(flags)), is_chain, ex.site_main_phone, first_usable, bid),
+        " phone = coalesce(%s, %s, %s) where id = %s",
+        (
+            sorted(set(flags)),
+            is_chain,
+            ex.site_main_phone,
+            listing["e164"] if listing else None,
+            first_usable,
+            bid,
+        ),
     )
     cur.execute(
         "update businesses b set"
