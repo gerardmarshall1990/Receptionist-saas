@@ -8,6 +8,8 @@
 ## Where the lead list is (tell the user when they ask)
 - USA lead list page (private to the owner; share it from the page's Share menu):
   https://claude.ai/artifact/JvbTF3fXVsjukmnZmMDYZG ("Frontdesk Lead List", pinned in the claude.ai sidebar).
-  Now 90,037 leads (export a5f7a83c, 2026-11-30): the 83,503 USA core leads (export abee15fb, unchanged) plus
-  6,534 Tier 1 pilot leads (new niches, "compliance pending"); filter by Batch on the page.
+  Now 98,305 leads in two data sets (2026-12-20): US 90,037 (export a5f7a83c = 83,503 core + 6,534 Tier 1 pilot,
+  "compliance pending") and Canada 8,268 (export cfe08328). Filter by Country and Batch on the page.
+- Add a country/batch without rebuilding the others: `build_lead_list.py <export> <out> --append-to <published
+  index.json>`, then publish only the new folder + index.json.
 - Rebuild it with `leads/scripts/build_lead_list.py` from a gated export, then publish to the same URL.
