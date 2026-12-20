@@ -15,6 +15,7 @@ from leads_engine import (
     crawl_commands,
     db,
     experiment_commands,
+    jobs_commands,
     universe_commands,
 )
 from leads_engine.config_loader import AppConfig, load_config, resolve_model
@@ -138,6 +139,7 @@ COMMANDS: dict[tuple[str, str], Callable[[argparse.Namespace], int]] = {
     **crawl_commands.COMMANDS,
     **compliance_commands.COMMANDS,
     **experiment_commands.COMMANDS,
+    **jobs_commands.COMMANDS,
 }
 
 
@@ -153,6 +155,7 @@ def build_parser() -> argparse.ArgumentParser:
     crawl_commands.add_parser(groups)
     compliance_commands.add_parser(groups)
     experiment_commands.add_parser(groups)
+    jobs_commands.add_parser(groups)
     sp = groups.add_parser("score", help="Stage 4: rule-based pre-score").add_subparsers(
         dest="command", required=True
     )

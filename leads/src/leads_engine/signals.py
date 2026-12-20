@@ -61,6 +61,11 @@ _SIGNALS: tuple[Signal, ...] = (
         "Job post for receptionist / front desk / dispatcher.",
     ),
     Signal(
+        "hiring_job_post",
+        Dimension.PAIN,
+        "Receptionist / front-desk ad on a job board (Adzuna), matched to this business.",
+    ),
+    Signal(
         "review_hard_to_reach",
         Dimension.PAIN,
         "Reviews mention not answering, voicemail, or not getting through.",

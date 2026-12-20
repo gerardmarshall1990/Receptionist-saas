@@ -159,15 +159,20 @@ def _earliest(cfg: AppConfig, country: str | None) -> time | None:
 
 
 # Dial bands (owner, 2026-12-20), tagged on every exported record and stamped on call outcomes.
-STRONG_PAIN = frozenset({"leave_message_text", "hiring_receptionist", "phone_only_booking"})
+STRONG_PAIN = frozenset(
+    {"leave_message_text", "hiring_receptionist", "hiring_job_post", "phone_only_booking"}
+)
 BAND2_STATUS = "band2_test_arm"
 BAND2_FILES = ("band2_weak_signals.parquet", "band2_weak_signals.csv")
 # A row is band 2 when these are its only blocks: clean, reachable and evidenced, but no pain signal.
 _BAND2_BLOCKS = frozenset({"tier_below_B", "no_pain_evidence"})
 
 
-def dial_band(signals: Iterable[str]) -> str:
-    """1-strong: voicemail / hiring / phone-only. 1-hours: limited hours is the only pain signal."""
+def dial_band(signals: Iterable[str], flags: Iterable[str] = ()) -> str:
+    """1-hiring-fresh: a matched receptionist ad posted within 14 days (top priority).
+    1-strong: voicemail / hiring / phone-only. 1-hours: limited hours is the only pain signal."""
+    if "hiring_fresh" in set(flags):
+        return "1-hiring-fresh"
     return "1-strong" if STRONG_PAIN & set(signals) else "1-hours"
 
 
@@ -231,7 +236,7 @@ def contract_record(row: dict[str, Any], cfg: AppConfig) -> dict[str, Any]:
         "crawled_at": _iso(row["crawled_at"]),
         "verified_at": _iso(row["verified_at"]),
         "compliance_status": "pass",
-        "dial_band": dial_band(r["signal"] for r in row["reasons"]),
+        "dial_band": dial_band((r["signal"] for r in row["reasons"]), row["flags"] or ()),
     }
 
 
@@ -355,7 +360,10 @@ def run_export(
     export_id = str(uuid.uuid4())
     tiers = tiers_at_or_above(cfg.compliance.export.min_tier)
     full_where = sql.SQL("({})").format(where)
-    tail = " order by s.total desc, b.id" + (" limit %s" if limit else "")
+    # Top priority first: a fresh (<= 14 days) receptionist ad, then score.
+    tail = " order by ('hiring_fresh' = any(b.flags)) desc, s.total desc, b.id" + (
+        " limit %s" if limit else ""
+    )
     qparams = [*params, *([limit] if limit else [])]
     counts: Counter[str] = Counter()
     blocked_by: Counter[str] = Counter()

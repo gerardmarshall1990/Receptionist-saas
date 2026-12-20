@@ -1,0 +1,14 @@
+{"count": 4, "results": [
+ {"id": "4001", "title": "Front Desk Receptionist", "created": "2099-01-05T12:00:00Z",
+  "company": {"display_name": "Alpha Plumbing LLC"}, "location": {"area": ["US", "Texas", "Travis County", "Austin"]},
+  "redirect_url": "https://www.adzuna.com/details/4001"},
+ {"id": "4002", "title": "Receptionist", "created": "2098-12-01T12:00:00Z",
+  "company": {"display_name": "Bravo Plumbing"}, "location": {"area": ["US", "Texas", "Dallas County", "Dallas"]},
+  "redirect_url": "https://www.adzuna.com/details/4002"},
+ {"id": "4003", "title": "Medical Receptionist", "created": "2099-01-05T12:00:00Z",
+  "company": {"display_name": "Robert Half"}, "location": {"area": ["US", "Florida", "Miami"]},
+  "redirect_url": "https://www.adzuna.com/details/4003"},
+ {"id": "4004", "title": "Plumber Apprentice", "created": "2099-01-05T12:00:00Z",
+  "company": {"display_name": "Charlie Plumbing"}, "location": {"area": ["US", "Florida", "Tampa"]},
+  "redirect_url": "https://www.adzuna.com/details/4004"}
+]}

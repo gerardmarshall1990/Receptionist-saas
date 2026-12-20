@@ -289,3 +289,51 @@ def test_alphacall_dialer_import(fresh_db: str, tmp_path: Path) -> None:
     bad.write_text(f"lead_id,called_at,result\n{alpha},2099-01-02T10:00:00,connected\n")
     with pytest.raises(ValueError, match="time zone"):
         import_dialer(fresh_db, bad, "alphacall")
+
+
+def test_adzuna_parse_filters_titles_and_agencies() -> None:
+    import json as _json
+
+    from leads_engine.jobs import adzuna
+
+    payload = _json.loads((Path(__file__).parent / "fixtures/adzuna/us_page1.json").read_text())
+    got = adzuna.parse(payload, "us")
+    assert [p.company for p in got] == ["Alpha Plumbing LLC", "Bravo Plumbing"]
+    assert got[0].state == "TX"
+    assert got[0].city == "Austin"
+
+
+@pytest.mark.db
+@needs_db
+def test_adzuna_match_apply_and_survives_re_extraction(fresh_db: str, tmp_path: Path) -> None:
+    import json as _json
+    from datetime import UTC, datetime
+
+    from leads_engine.compliance.export import dial_band
+    from leads_engine.jobs import adzuna
+
+    ids = _seed(fresh_db, tmp_path)
+    payload = _json.loads((Path(__file__).parent / "fixtures/adzuna/us_page1.json").read_text())
+    assert adzuna.store(fresh_db, adzuna.parse(payload, "us")) == 2
+    m = adzuna.match(fresh_db)
+    assert m["matched_state"] == 2
+    res = adzuna.apply_signals(fresh_db, 8, now=datetime(2099, 1, 10, tzinfo=UTC))
+    # Alpha's ad is 5 days old (fresh); Bravo's is 40 days old (active, not fresh).
+    assert res == {"businesses_with_active_ad": 2, "fresh_within_14_days": 1}
+    with psycopg.connect(fresh_db) as c:
+        flags = c.execute(
+            "select flags from businesses where id = %s", (ids["Alpha Plumbing LLC"],)
+        ).fetchone()
+        assert flags is not None
+        assert "hiring_fresh" in flags[0]
+        ev = c.execute(
+            "select evidence, source_url from reasons where stage = 'jobs' and business_id = %s",
+            (ids["Alpha Plumbing LLC"],),
+        ).fetchone()
+        assert ev == ('Job ad (Jobs by Adzuna): "Front Desk Receptionist", posted 2099-01-05',
+                      "https://www.adzuna.com/details/4001")  # fmt: skip
+    assert dial_band(["limited_hours_text"], ["hiring_fresh"]) == "1-hiring-fresh"
+    # A month later both ads aged out of "fresh"; after 45 days the signal is gone.
+    assert adzuna.apply_signals(fresh_db, 8, now=datetime(2099, 3, 1, tzinfo=UTC)) == {
+        "businesses_with_active_ad": 0, "fresh_within_14_days": 0,
+    }  # fmt: skip

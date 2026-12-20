@@ -44,6 +44,8 @@ def pick_opener(
     if cat is None:
         return None
     have = set(reason_signals)
+    if "hiring_job_post" in have:  # a job-board ad is the same story as a careers-page ad
+        have.add("hiring_receptionist")
     usable = [
         t
         for t in cat.opener_templates

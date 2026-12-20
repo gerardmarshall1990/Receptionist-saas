@@ -75,7 +75,10 @@ def _write(
     cur: psycopg.Cursor[Any], b: dict[str, Any], ex: Extraction, cfg: AppConfig, status: str
 ) -> None:
     bid = b["id"]
-    cur.execute("delete from signals where business_id = %s", (bid,))
+    # Job-board signals (Adzuna) are owned by `leads jobs apply`, not by the website crawl.
+    cur.execute(
+        "delete from signals where business_id = %s and signal <> 'hiring_job_post'", (bid,)
+    )
     cur.execute("delete from reasons where business_id = %s and stage = 'stage2'", (bid,))
     cur.execute("delete from emails where business_id = %s and origin = 'business_site'", (bid,))
     weights = cfg.scoring.signal_weights

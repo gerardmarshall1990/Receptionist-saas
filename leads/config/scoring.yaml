@@ -1,6 +1,6 @@
 # Scoring rules (spec section 5). These are STARTING GUESSES; Stage 8 refits
 # them from outcomes. Bump `version` on any change.
-version: 6
+version: 7
 
 # Total = 0.35*pain + 0.25*value + 0.25*reachability + 0.15*fit (each 0-100).
 weights:
@@ -17,7 +17,7 @@ tiers:
   B: 60
   C: 40
 # v6 (owner, 2026-12-20): tier A also needs strong pain evidence; limited hours alone caps at B.
-tier_a_requires_any: [leave_message_text, hiring_receptionist, phone_only_booking]
+tier_a_requires_any: [leave_message_text, hiring_receptionist, hiring_job_post, phone_only_booking]
 
 # Zero in either of these means the lead is dead regardless of pain.
 zero_kills: [reachability, fit]
@@ -37,6 +37,7 @@ signal_weights:
   leave_message_text: 10     # their own site says callers reach voicemail (98% precise)
   review_hard_to_reach: 10   # reserved: review complaints (not collected; see DECISIONS)
   hiring_receptionist: 8     # paying for a human to answer phones
+  hiring_job_post: 8         # receptionist/front-desk ad on a job board (Adzuna), matched to the business
   phone_only_booking: 6
   limited_hours_text: 3
   single_phone_number: 2
