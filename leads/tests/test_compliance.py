@@ -177,7 +177,7 @@ def test_contract_matches_spec_section_10() -> None:
         "business_id", "name", "category", "country", "state", "city", "tz", "phone_e164",
         "phone_status", "line_type", "email", "email_status", "website", "owner_name", "score",
         "tier", "why_reasons", "opener", "best_call_window", "source", "license", "crawled_at",
-        "verified_at", "compliance_status",
+        "verified_at", "compliance_status", "dial_band",
     )  # fmt: skip
     assert SCHEMA.names == list(CONTRACT_FIELDS)
 
@@ -271,8 +271,8 @@ def test_export_writes_only_passing_records(fresh_db: str, tmp_path: Path) -> No
         "leads.parquet",
         "leads.csv",
         "manifest.json",
-        "tier_c_no_pain.parquet",
-        "tier_c_no_pain.csv",
+        "band2_weak_signals.parquet",
+        "band2_weak_signals.csv",
     }
     table = pq.read_table(res.path / "leads.parquet")
     assert table.schema.names == list(CONTRACT_FIELDS)

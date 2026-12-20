@@ -13,6 +13,7 @@ import io
 import json
 import uuid
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, time
 from pathlib import Path
@@ -33,7 +34,7 @@ CONTRACT_FIELDS: tuple[str, ...] = (
     "business_id", "name", "category", "country", "state", "city", "tz",
     "phone_e164", "phone_status", "line_type", "email", "email_status", "website",
     "owner_name", "score", "tier", "why_reasons", "opener", "best_call_window",
-    "source", "license", "crawled_at", "verified_at", "compliance_status",
+    "source", "license", "crawled_at", "verified_at", "compliance_status", "dial_band",
 )  # fmt: skip
 
 _REASON = pa.struct(
@@ -157,9 +158,28 @@ def _earliest(cfg: AppConfig, country: str | None) -> time | None:
     return rules.calling_earliest if rules else None
 
 
-# Rows that pass every check except required_pain_signals: written beside the export as
-# tier_c_no_pain.{parquet,csv}, never mixed into leads.*.
-TIER_C_STATUS = "tier_c_no_pain"
+# Dial bands (owner, 2026-12-20), tagged on every exported record and stamped on call outcomes.
+STRONG_PAIN = frozenset({"leave_message_text", "hiring_receptionist", "phone_only_booking"})
+BAND2_STATUS = "band2_test_arm"
+BAND2_FILES = ("band2_weak_signals.parquet", "band2_weak_signals.csv")
+# A row is band 2 when these are its only blocks: clean, reachable and evidenced, but no pain signal.
+_BAND2_BLOCKS = frozenset({"tier_below_B", "no_pain_evidence"})
+
+
+def dial_band(signals: Iterable[str]) -> str:
+    """1-strong: voicemail / hiring / phone-only. 1-hours: limited hours is the only pain signal."""
+    return "1-strong" if STRONG_PAIN & set(signals) else "1-hours"
+
+
+def is_band2(res: GateResult, inp: GateInput, cfg: AppConfig) -> bool:
+    pain = set(cfg.compliance.export.required_pain_signals)
+    return (
+        res.status == "blocked"
+        and bool(res.blocks)
+        and set(res.blocks) <= _BAND2_BLOCKS
+        and inp.n_reasons >= 1
+        and not (pain & set(inp.reason_signals))
+    )
 
 
 def _iso(v: datetime | None) -> str | None:
@@ -211,6 +231,7 @@ def contract_record(row: dict[str, Any], cfg: AppConfig) -> dict[str, Any]:
         "crawled_at": _iso(row["crawled_at"]),
         "verified_at": _iso(row["verified_at"]),
         "compliance_status": "pass",
+        "dial_band": dial_band(r["signal"] for r in row["reasons"]),
     }
 
 
@@ -327,19 +348,21 @@ def run_export(
 ) -> ExportResult:
     """Gate the candidates matched by `where` (alias `b` = businesses) and export the passes.
 
-    Candidates are limited to tiers >= compliance min_tier; the gate checks the tier again.
+    Every scored tier is read: passes (tier >= min_tier with pain evidence) go to leads.*, and band 2
+    (clean and evidenced but no pain signal, any tier) to band2_weak_signals.*. Only tier >= min_tier
+    rows and band 2 rows are audited in export_items, so the audit doesn't grow with the universe.
     """
     export_id = str(uuid.uuid4())
     tiers = tiers_at_or_above(cfg.compliance.export.min_tier)
-    full_where = sql.SQL("({}) and s.tier = any(%s)").format(where)
+    full_where = sql.SQL("({})").format(where)
     tail = " order by s.total desc, b.id" + (" limit %s" if limit else "")
-    qparams = [*params, tiers, *([limit] if limit else [])]
+    qparams = [*params, *([limit] if limit else [])]
     counts: Counter[str] = Counter()
     blocked_by: Counter[str] = Counter()
     warned: Counter[str] = Counter()
     attributions: set[str] = set()
     items: list[tuple[GateInput, GateResult, dict[str, Any] | None]] = []
-    tier_c: list[dict[str, Any]] = []
+    band2: dict[str, dict[str, Any]] = {}
 
     with psycopg.connect(url) as rconn, psycopg.connect(url) as conn:
         supp = load_suppression(conn)
@@ -351,16 +374,17 @@ def run_export(
             if res.status == "pass":
                 rec = contract_record(row, cfg)
                 attributions.update(row["source_datasets"] or ())
-            elif res.blocks == ("no_pain_evidence",):
-                # Passes everything but the pain-evidence rule: kept as a separate, labelled set.
-                tier_c.append(
-                    {
-                        **contract_record(row, cfg),
-                        "tier": "C",
-                        "opener": None,
-                        "compliance_status": TIER_C_STATUS,
-                    }
-                )
+            elif is_band2(res, inp, cfg):
+                band2[inp.business_id] = {
+                    **contract_record(row, cfg),
+                    "compliance_status": BAND2_STATUS,
+                    "dial_band": "2",
+                }
+                attributions.update(row["source_datasets"] or ())
+                counts["band2_candidates"] += 1
+                continue  # audited once, as band2 (not also as a blocked candidate)
+            elif row["tier"] not in tiers:
+                continue  # below the export tiers and not band 2: not a candidate, not audited
             items.append((inp, res, rec))
         cur.close()
 
@@ -384,9 +408,20 @@ def run_export(
                 if rec is not None:
                     warned.update(res.warnings)
             records = [rec for _, _, rec in final if rec is not None]
+            # Band 2 is dialled too (test arm): suppression wins there as well.
+            band2_final: list[tuple[str, dict[str, Any]]] = []
+            for bid, b2 in band2.items():
+                probe = GateInput(
+                    business_id=bid, country=b2["country"], tier=b2["tier"], dead_reason=None,
+                    phone_e164=b2["phone_e164"], phone_status=b2["phone_status"], phone_flags=(),
+                    line_type=None, business_flags=(), source=b2["source"], licenses=(),
+                    n_reasons=0, email=b2["email"], suppression=fresh,
+                )  # fmt: skip
+                if not suppression_hits(probe):
+                    band2_final.append((bid, b2))
+            counts["band2"] = len(band2_final)
             path: Path | None = None
             if not dry_run:
-                counts["tier_c_no_pain"] = len(tier_c)
                 path = _write_files(
                     out_root,
                     export_id,
@@ -398,10 +433,9 @@ def run_export(
                     attributions,
                     request or {},
                 )
-                pq.write_table(
-                    pa.Table.from_pylist(tier_c, schema=SCHEMA), path / "tier_c_no_pain.parquet"
-                )
-                (path / "tier_c_no_pain.csv").write_text(to_csv(tier_c), encoding="utf-8")
+                b2_rows = [r for _, r in band2_final]
+                pq.write_table(pa.Table.from_pylist(b2_rows, schema=SCHEMA), path / BAND2_FILES[0])
+                (path / BAND2_FILES[1]).write_text(to_csv(b2_rows), encoding="utf-8")
                 conn.execute(
                     "insert into exports (id, run_id, origin, params, config_hash, compliance_version,"
                     " n_candidates, n_passed, n_blocked, path) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
@@ -415,6 +449,8 @@ def run_export(
                     for bid, res, rec in final:
                         cp.write_row([export_id, bid, res.status, list(res.blocks), list(res.warnings),
                                       json.dumps(rec) if rec else None])  # fmt: skip
+                    for bid, b2 in band2_final:
+                        cp.write_row([export_id, bid, "band2", [], [], json.dumps(b2)])
     counts.update({f"warning:{k}": v for k, v in warned.items()})
     return ExportResult(export_id, dict(counts), dict(blocked_by), path, records)
 
@@ -477,8 +513,7 @@ def prune_exports(url: str, keep: int) -> dict[str, int]:
             for name in (
                 "leads.parquet",
                 "leads.csv",
-                "tier_c_no_pain.parquet",
-                "tier_c_no_pain.csv",
+                *BAND2_FILES,
             ):
                 f = Path(path) / name if path else None
                 if f and f.exists():
@@ -558,7 +593,10 @@ def merge_export(
                 if suppressed(r):
                     counts["base_dropped_suppressed"] += 1
                     continue
-                records.append({**r, "niche_batch": BASE_BATCH, "subcategory": None})
+                band = r.get("dial_band") or dial_band(x["signal"] for x in r["why_reasons"])
+                records.append(
+                    {**r, "niche_batch": BASE_BATCH, "subcategory": None, "dial_band": band}
+                )
                 counts["base_rows"] += 1
             final: list[tuple[str, GateResult, dict[str, Any] | None]] = []
             for bid, res, rec in batch_items:

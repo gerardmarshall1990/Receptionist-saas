@@ -221,3 +221,30 @@ def test_v19_negation_reaches_five_words() -> None:
         "Unfortunately, we are not fully equipped to offer emergency services. Please call ahead."
     )
     assert "emergency_247_claim" not in _sig(text, "veterinary")
+
+
+@pytest.mark.db
+@needs_db
+def test_band2_file_holds_weak_signal_leads(fresh_db: str, tmp_path: Path) -> None:
+    ids = _seed(fresh_db, tmp_path)
+    delta = ids["Delta Plumbing"]  # tier C, phone confirmed on site
+    with psycopg.connect(fresh_db, autocommit=True) as c:
+        c.execute("delete from reasons where business_id = %s", (delta,))
+        c.execute(
+            "insert into reasons (business_id, signal, dimension, evidence, source_url, weight, stage)"
+            " values (%s, 'single_phone_number', 'pain', 'Phone numbers on site: one',"
+            " 'https://deltaplumbing.com/', 2, 'stage2')",
+            (delta,),
+        )
+    res = _export(fresh_db, tmp_path)
+    band2 = pq.read_table(res.path / "band2_weak_signals.parquet").to_pylist()
+    assert [r["business_id"] for r in band2] == [delta]
+    assert band2[0]["dial_band"] == "2"
+    assert band2[0]["compliance_status"] == "band2_test_arm"
+    assert {r["dial_band"] for r in res.records} <= {"1-strong", "1-hours"}
+    assert delta not in {r["business_id"] for r in res.records}
+    with psycopg.connect(fresh_db) as c:
+        assert c.execute(
+            "select count(*) from export_items where status = 'band2' and business_id = %s",
+            (delta,),
+        ).fetchone() == (1,)

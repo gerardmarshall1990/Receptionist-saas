@@ -97,6 +97,19 @@ def import_csv(
                  r["demo_booked"], r["trial_started"], r["paid"], r["notes"], source),
             )  # fmt: skip
             counts["inserted" if cur.rowcount else "already_imported"] += 1
+        # Stamp each call with the dial band its lead was exported under (the newest export at or
+        # before the call), so conversion is measured per band: 1-strong / 1-hours / 2.
+        conn.execute(
+            "update outcomes o set dial_band = coalesce("
+            " (select x.row->>'dial_band' from export_items x join exports e on e.id = x.export_id"
+            "  where x.business_id = o.business_id and x.row is not null and e.created_at <= o.called_at"
+            "  order by e.created_at desc limit 1),"
+            " (select x.row->>'dial_band' from export_items x join exports e on e.id = x.export_id"
+            "  where x.business_id = o.business_id and x.row is not null"
+            "  order by e.created_at desc limit 1))"
+            " where o.experiment_id = %s and o.dial_band is null",
+            (exp[0],),
+        )
         # Protocol check: more unanswered attempts than allowed means the arms weren't dialled alike.
         over = conn.execute(
             "select count(*) from (select business_id from outcomes where experiment_id = %s"

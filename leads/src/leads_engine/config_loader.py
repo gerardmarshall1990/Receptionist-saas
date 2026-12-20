@@ -552,6 +552,15 @@ class ExperimentConfig(Strict):
     alpha: Annotated[float, Field(gt=0, lt=0.5)]
     power: Annotated[float, Field(gt=0.5, lt=1)]
     min_dialed_per_arm: Annotated[int, Field(ge=1)]
+    dial_plan: DialPlan | None = None
+
+
+class DialPlan(Strict):
+    """Daily call-list mix by band (owner, 2026-12-20). Band 2 is a test arm until its verdict."""
+
+    band2_share: Annotated[float, Field(ge=0, le=0.5)]
+    verdict_min_connects_per_arm: Annotated[int, Field(ge=30)]
+    note: str = ""
 
 
 class AppConfig(Strict):

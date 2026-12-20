@@ -204,3 +204,13 @@ def test_quebec_is_never_dialled() -> None:
     assert "do_not_dial:language" in evaluate(qc, CFG.compliance).blocks
     on = replace(GOOD, country="CA", state="ON")
     assert evaluate(on, CFG.compliance).status == "pass"
+
+
+def test_dial_band_tags() -> None:
+    from leads_engine.compliance.export import dial_band
+
+    assert dial_band(["leave_message_text", "limited_hours_text"]) == "1-strong"
+    assert dial_band(["phone_only_booking"]) == "1-strong"
+    assert dial_band(["limited_hours_text", "single_phone_number"]) == "1-hours"
+    assert CFG.experiment.dial_plan is not None
+    assert CFG.experiment.dial_plan.band2_share == 0.10

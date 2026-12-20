@@ -1,6 +1,6 @@
 # Stage 6 pilot experiment defaults (spec section 9: top tier vs random unscored list).
 # Bump `version` on any change; each experiment stores the values it was created with.
-version: 1
+version: 2
 
 per_arm: 1000            # 2 arms x 1,000 leads to dial
 scored_tiers: [A, B]     # scored arm = leads passing the Stage 5 export gate in these tiers
@@ -12,3 +12,14 @@ primary_metric: demo     # demo booked per lead dialed
 alpha: 0.05              # two-sided
 power: 0.80
 min_dialed_per_arm: 300  # below this the readout reports "not enough data yet", never a winner
+
+# Daily dial mix (owner, 2026-12-20). Exports tag each lead with dial_band:
+#   1-strong = voicemail text / hiring a receptionist / phone-only booking
+#   1-hours  = limited hours is the only pain signal
+#   2        = weak signals only (one line, no booking/chat, emergency claim): the test arm
+# Band 2 gets ~10% of daily dials until it has ~300 connects (decision-maker conversations) per arm;
+# then the readout compares conversion per band and decides whether band 2 scales.
+dial_plan:
+  band2_share: 0.10
+  verdict_min_connects_per_arm: 300
+  note: "Band 2 stays a test arm until its verdict; 1-strong and 1-hours are measured separately."
