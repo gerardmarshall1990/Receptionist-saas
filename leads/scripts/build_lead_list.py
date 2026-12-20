@@ -100,7 +100,8 @@ def main() -> None:
             and r["category"] == "law_small"
             and r.get("subcategory")
             else r["category"],
-            "b": r.get("niche_batch") or "core-7",
+            "b": r.get("niche_batch")
+            or ("core-7" if r["country"] == "US" else r["country"].lower()),
             "cs": r["compliance_status"],
             "ci": clean(r["city"]),
             "st": r["state"],

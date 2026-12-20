@@ -104,6 +104,7 @@ footer { color: var(--muted); font-size: 12px; padding-block: 0 30px; display: g
       <label class="chk"><input type="checkbox" id="hasEmail"> Has email</label>
       <label class="chk"><input type="checkbox" id="hasOpener"> Has opener</label>
       <label class="chk" title="Voicemail on their own site, hiring someone for the phones, or booking by phone only"><input type="checkbox" id="strong"> Strong evidence only</label>
+      <button class="btn" type="button" id="exportCsv" title="Download every lead as a CSV file (private: contains phone numbers)">Export all as CSV</button>
     </div>
   </div>
 </header>
@@ -193,7 +194,7 @@ function render() {
     el("span", {}, el("b", {}, fmt.format(rows.filter((d) => d.e).length)), " with email"),
     el("span", {}, el("b", {}, fmt.format(rows.filter((d) => d.o).length)), " with an opener"),
     el("span", {}, el("b", {}, fmt.format(rows.filter(isStrong).length)), " with strong evidence"),
-    rows.some(isPending) ? el("span", {}, el("b", {}, fmt.format(rows.filter(isPending).length)), " compliance pending") : null);
+    ...(rows.some(isPending) ? [el("span", {}, el("b", {}, fmt.format(rows.filter(isPending).length)), " compliance pending")] : []));
   const list = $("#list");
   const head = el("div", { class: "row head" }, el("span", {}, "Score"), el("span", {}, "Business"), el("span", {}, "Phone"), el("span", {}, "Where"), el("span", {}, "Top reasons"));
   if (!rows.length) { list.replaceChildren(head, el("div", { class: "empty" }, "No leads match. Clear a filter or the search.")); $("#more").hidden = true; return; }
@@ -299,5 +300,28 @@ async function init() {
     ...[...new Set(DATA.sets.map((s) => s.attribution))].map((a) => el("div", {}, a)));
   apply();
 }
+// Merged from the live page (added 2026-12-15 in another session): CSV export of every lead.
+function exportCsv() {
+  const esc = (v) => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s; };
+  const head = ["id", "name", "country", "category", "tier", "score", "state", "city", "phone", "has_email", "batch", "compliance_status", "signals"];
+  const lines = [head.join(",")];
+  for (const d of DATA.leads) {
+    lines.push([d.id, d.n, d.co || "US", d.c, d.t, d.s, d.st, d.ci, d.ph, d.e ? 1 : 0, d.b || "core-7", d.cs || "", (d.g || []).join(";")].map(esc).join(","));
+  }
+  return lines.join("\n");
+}
+async function saveCsv(btn) {
+  const t = btn.textContent;
+  try {
+    const downloads = await claude.use("downloads");
+    if (!downloads) { btn.textContent = "Export unavailable"; return; }
+    btn.textContent = "Preparing…";
+    const csv = exportCsv();
+    await downloads.save({ filename: "frontdesk_lead_list_full.csv", data: new Blob([csv], { type: "text/csv;charset=utf-8" }) });
+    btn.textContent = "Saved " + fmt.format(DATA.leads.length) + " rows";
+  } catch (err) { btn.textContent = "Export cancelled or failed"; }
+  setTimeout(() => (btn.textContent = t), 3000);
+}
+document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("#exportCsv"); if (b && DATA) saveCsv(b); });
 init();
 </script>
