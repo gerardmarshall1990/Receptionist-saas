@@ -22,43 +22,45 @@ Written 2026-12-20. The question: which countries can deliver the most **high-qu
 
 ## Results
 
-| Country | Raw rows | Site + phone | Expected A/B leads | Product vs a receptionist's monthly cost | Cold-calling businesses | Language work |
-|---|---:|---:|---:|---|---|---|
-| **US** | 2,845,738 | 929,939 | ~186k (90k built) | ~10% (≈$3,100/mo, $17.85/h) | Allowed for human callers. AI voice to mobiles needs consent | none |
-| **UK** | 516,533 | 208,783 | ~42k | ~11% (≈£2,100/mo) | Allowed; screen numbers against CTPS (companies) and TPS (sole traders) | none |
-| **Canada** | 220,839 | 48,884 | ~10k | ~11-13% | Calls to businesses are exempt from the DNCL; telemarketing rules apply; automated/ADAD sales calls need express consent | some French (Quebec) |
-| **Australia** | 168,427 | 42,227 | ~8k | ~9% (≈A$4,900/mo) | Business numbers can't be on the Do Not Call Register; telemarketing standard (hours, ID) still applies | none |
-| **New Zealand** | 23,278 | 2,353 | ~0.5k | ~13% | No DNC register for businesses | none |
-| **Ireland** | 15,479 | 1,437 | ~0.3k | ~11% | Allowed with conditions (verify) | none |
-| **Germany** | 621,681 | 333,688 | ~67k | ~11% | **Hardest:** business calls need "presumed consent" (UWG §7), interpreted narrowly | German rules |
-| **France** | 493,329 | 154,777 | ~31k | ~11% | Business calls about their trade allowed; 2026 consumer opt-in reform (sole traders may count as consumers) | French rules |
-| **Netherlands** | 134,327 | 67,377 | ~13k | ~11% | Verify | Dutch rules |
-| **Spain** | 338,234 | 100,832 | ~20k | ~15% | Grey: since 2023 calls need consent or legitimate interest (AEPD); autónomos are risky | Spanish rules |
-| **Italy** | 478,877 | 107,598 | ~22k | ~15-17% | Verify (Registro delle Opposizioni) | Italian rules |
-| Belgium / Austria / Switzerland | 103k / 54k / 85k | 32k / 25k / 31k | ~6k / 5k / 6k | ~9-11% | Verify | FR/NL/DE |
-| Nordics (SE, DK, NO, FI) | 173k | 60k | ~12k | ~8-10% | Verify | 4 languages |
-| India | 192,642 | 12,917 | - | **>100%**: a receptionist (≈$180-240/mo) costs less than the product | - | - |
-| Brazil | 816,386 | 6,601 | - | ~60-70% | - | - |
-| Mexico | 349,154 | 3,054 | - | ~70% | - | - |
+> **Correction (2026-12-20):** the first version of this table used a "site + phone + no brand" count.
+> Overture fills the brand field for many independent businesses (most Canadian rows, for example), so that
+> column undercounted badly. Phones are present on 88-98% of listings everywhere. The real constraint is
+> **websites**, so the table now uses rows with a website. The expected-leads figure (~13% of website rows,
+> the US core + Tier 1 yield) and the 1M projection were already based on websites and are unchanged.
+
+Counts cover core + Tier 1 + Tier 2 niches.
+
+| Country | Raw rows | With website | With phone | Expected A/B leads (13% of website rows) | Product vs a receptionist's monthly cost | Cold-calling businesses | Language work |
+|---|---:|---:|---:|---:|---|---|---|
+| **US** | 2,845,738 | 2,206,846 | 95% | ~287k (90k built) | ~10% | Allowed for human callers; AI voice to mobiles needs consent | none |
+| **UK** | 516,533 | 331,989 | 93% | ~43k | ~11% | Allowed; CTPS/TPS screening | none |
+| **Canada** | 220,839 | 172,601 | 98% | ~22k | ~11-13% | Business calls exempt from the DNCL; telemarketing rules; ADAD needs consent | French (Quebec) |
+| **Australia** | 168,427 | 127,543 | 97% | ~17k | ~9% | Business numbers can't be on the DNCR; telemarketing standard applies | none |
+| **New Zealand** | 23,278 | 17,413 | 96% | ~2k | ~13% | No DNC register for businesses | none |
+| **Ireland** | 15,479 | 9,159 | 95% | ~1k | ~11% | Verify | none |
+| **Germany** | 621,681 | 423,110 | 96% | ~55k | ~11% | **Hardest:** presumed consent (UWG §7) | German rules |
+| **France** | 493,329 | 272,239 | 90% | ~35k | ~11% | Business calls about their trade allowed (verify the 2026 reform) | French rules |
+| **Italy** | 478,877 | 178,107 | 94% | ~23k | ~15-17% | Verify | Italian rules |
+| **Spain** | 338,234 | 152,068 | 92% | ~20k | ~15% | Grey (AEPD 2023) | Spanish rules |
+| **Netherlands** | 134,327 | 94,461 | 93% | ~12k | ~11% | Verify | Dutch rules |
+| Belgium / Austria / Switzerland | 103k / 54k / 85k | 51k / 35k / 45k | ~90% | ~7k / 5k / 6k | ~9-11% | Verify | FR/NL/DE |
+| Nordics (SE, DK, NO, FI) | 173k | 108k | ~92% | ~14k | ~8-10% | Verify | 4 languages |
+| India | 192,642 | 67,886 | 88% | - | **>100%** | - | - |
+| Brazil | 816,386 | 273,896 | 93% | - | ~60-70% | - | - |
+| Mexico | 349,154 | 73,266 | 92% | - | ~70% | - | - |
 
 ## What the numbers say
 
-1. **The US is still the biggest prize by far.** 930k site+phone rows, of which our 90k list covers the core
-   and a Tier 1 sample. US Tier 2 alone is 449k site+phone rows (~90k leads). Keep going here first.
-2. **The UK is the best second country.** 209k site+phone rows: more than Canada, Australia, New Zealand and
-   Ireland combined. English (no rule rewrite), affordable, and live calls to businesses are allowed after
-   CTPS/TPS screening.
-3. **Canada and Australia are worth doing, but smaller than they look** (49k and 42k site+phone). Overture
-   lists websites and phones for only 22-25% of their places, versus 33% in the US. Both are cheap to add,
-   being English with business-friendly calling rules.
-4. **New Zealand and Ireland are too thin in Overture** (2.4k and 1.4k site+phone). They'd need another data
-   source, such as an official business register (but those rarely publish phone numbers). They're nice to
-   have, not a priority.
-5. **Germany has the biggest non-US supply (334k), but is the riskiest to cold-call.** France, the Netherlands
-   and Spain come next. All need the signal rules rebuilt and graded in the local language before the list can
-   be trusted, plus a counsel review.
-6. **India, Brazil, Mexico and similar are out at this price.** A human receptionist costs about the same as or
-   less than $299, and Overture has almost no website/phone data there (1-7% of places).
+1. **The US is still the biggest prize by far:** 2.2M website rows. US Tier 2 alone is roughly 160k leads.
+2. **The UK is the best second country** (332k website rows): English, affordable, and live business calls are
+   allowed after CTPS/TPS screening.
+3. **Canada (173k) and Australia (128k) have good coverage.** Their smaller yield comes from smaller
+   economies, not thin data.
+4. **New Zealand and Ireland are small countries,** not thin data: about 2k and 1k leads. Cheap to add with the
+   English batch.
+5. **Germany has the biggest non-US supply but is the riskiest to cold-call.** France and the Netherlands come
+   next. All need local-language signal rules plus counsel.
+6. **India, Brazil and Mexico fail on affordability,** not on data.
 
 ## Recommended order
 
