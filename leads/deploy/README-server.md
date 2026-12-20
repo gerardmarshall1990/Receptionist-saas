@@ -61,7 +61,7 @@ deploy/rebuild.sh     # US + Canada from Overture (~30-60 min), then starts the 
 ```
 
 The rules in config/ apply from the first run:
-- **pain evidence required:** others go to `tier_c_no_pain.*` beside each export;
+- **pain evidence required:** weak-signal leads go to `band2_weak_signals.*` (the 10% test arm) beside each export;
 - **tier A needs voicemail text, hiring a receptionist or phone-only booking;**
 - **Quebec is never dialled** (`do_not_dial:language`).
 

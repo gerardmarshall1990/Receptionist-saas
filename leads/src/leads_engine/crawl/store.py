@@ -198,7 +198,7 @@ def run_extract(
     cfg: AppConfig,
     data_dir: Path,
     full: bool = False,
-    batch: int = 8_000,
+    batch: int = int(os.environ.get("LEADS_EXTRACT_BATCH", "8000") or 8000),
     workers: int | None = None,
     new_only: bool = False,
     tiers: list[str] | None = None,
@@ -302,7 +302,8 @@ def _extract_chunk(
         by_domain[b["domain"]].append(b)
     status_of = {s["domain"]: s["status"] for s in sites}
     tasks = [(d, status_of[d], pages.get(d, []), by_domain.get(d, []), cfg) for d in status_of]
-    n = workers if workers is not None else max(1, (os.cpu_count() or 2))
+    env_workers = int(os.environ.get("LEADS_EXTRACT_WORKERS", "0") or 0)
+    n = workers if workers is not None else (env_workers or max(1, (os.cpu_count() or 2)))
     failed: set[str] = set()
 
     def results() -> Iterator[tuple[str, Any]]:

@@ -15,11 +15,12 @@ $build = [int]$os.BuildNumber
 Check "Windows version" ($build -ge 19045) "$($os.Caption) build $build (need Windows 10 22H2 / 19045+ or Windows 11)"
 
 $ramGB = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
-Check "RAM" ($ramGB -ge 15.5) "$ramGB GB (minimum 16 GB; 32 GB recommended)"
+Check "RAM" ($ramGB -ge 7.5) "$ramGB GB (8 GB works with the low-memory mode: LOWMEM=1)"
+Check "RAM for full mode" ($ramGB -ge 15.5) "16 GB+ runs 3 workers and parallel extraction; under 16 GB use LOWMEM=1" $true
 
 $cpu = Get-CimInstance Win32_Processor
 $cores = ($cpu | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
-Check "CPU threads" ($cores -ge 4) "$cores logical processors (minimum 4; 8+ recommended)"
+Check "CPU threads" ($cores -ge 4) "$cores logical processors (minimum 4)"
 Check "CPU virtualization" ([bool]($cpu | Select-Object -First 1).VirtualizationFirmwareEnabled -or (Get-CimInstance Win32_ComputerSystem).HypervisorPresent) `
   "must be enabled in BIOS/UEFI (Task Manager > Performance > CPU shows 'Virtualization: Enabled')"
 

@@ -13,6 +13,10 @@ cd "$(dirname "$0")/.."
 MINUTES="${1:-20}"
 MIN_FREE_GB="${2:-6}"
 WORKERS="${CRAWL_WORKERS:-2}"
+# PIPELINE_MODE=serial (8 GB PCs): crawl workers pause while a refresh (extract/score/gate/export)
+# runs, so the two never compete for memory. Default: both run at the same time.
+MODE="${PIPELINE_MODE:-parallel}"
+CRAWL_MINUTES="${CRAWL_MINUTES:-30}"
 # Optional hard stop for the crawl (epoch seconds): the rest of the queue is the low-value tail.
 CRAWL_UNTIL="${CRAWL_UNTIL:-9999999999}"
 
@@ -27,14 +31,22 @@ pending() {
 }
 
 crawl_worker() {
+  local w=$1
   while (( $(free_gb) >= MIN_FREE_GB )) && (( $(pending) > 0 )) && (( $(date +%s) < CRAWL_UNTIL - 60 )); do
+    while [[ $MODE == serial && -e "$DATA_DIR/.refreshing" ]]; do sleep 20; done
     left=$(( (CRAWL_UNTIL - $(date +%s)) / 60 ))
-    $LEADS crawl run --max-sites 100000 --minutes $(( left < 30 ? left : 30 )) || sleep 30
+    touch "$DATA_DIR/.crawling-$w"
+    $LEADS crawl run --max-sites 100000 --minutes $(( left < CRAWL_MINUTES ? left : CRAWL_MINUTES )) || sleep 30
+    rm -f "$DATA_DIR/.crawling-$w"
   done
   echo "crawl worker stopping: $(pending) sites left, $(free_gb) GB free"
 }
 
 refresh() {
+  if [[ $MODE == serial ]]; then
+    touch "$DATA_DIR/.refreshing"   # workers finish their current round, then wait
+    while compgen -G "$DATA_DIR/.crawling-*" >/dev/null; do sleep 20; done
+  fi
   echo "refresh at $(date -u +%H:%M): $(pending) sites left, $(free_gb) GB free"
   # While crawling: only newly crawled sites. The final refresh (after the crawl) also re-extracts
   # sites done with an older extractor version, so a rule fix costs one full pass, not one per refresh.
@@ -43,11 +55,13 @@ refresh() {
   $LEADS compliance check
   $LEADS export run | grep -E '^(export|files:|  (pass|blocked|candidates) )' || true
   $LEADS export prune --keep 2           # each refresh writes a full export; keep the newest whole
+  rm -f "$DATA_DIR/.refreshing"
 }
 
 pg_isready -q || { echo "postgres is down; start it and re-run"; exit 1; }
 pids=()
-for ((w = 1; w <= WORKERS; w++)); do crawl_worker & pids+=($!); done
+rm -f "$DATA_DIR"/.refreshing "$DATA_DIR"/.crawling-*
+for ((w = 1; w <= WORKERS; w++)); do crawl_worker "$w" & pids+=($!); done
 trap 'kill "${pids[@]}" 2>/dev/null || true' EXIT
 
 running() { for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && return 0; done; return 1; }

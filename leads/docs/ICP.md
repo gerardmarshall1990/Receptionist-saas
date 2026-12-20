@@ -64,6 +64,26 @@ line type and country rules are checked (`config/compliance.yaml: export.pending
 by existing categories: orthodontics (dental), water heater installation (plumbing), drain cleaning (no
 Overture code; under plumbing). Census and per-state counts: `docs/reports/tier1-universe.md`.
 
+### 2a. Tier 2 order (owner, 2026-12-20)
+
+Only high-ticket, phone-driven niches, in this order:
+1. **Physiotherapy** (`physical_therapy`)
+2. **Property management** (`property_management`)
+3. **Med spa** (`medical_spa`)
+4. **Landscaping** (`landscaping`, `lawn_service`)
+5. **Insurance agencies**: a **small pilot first**, to measure how many listings are captive agents (State
+   Farm, Allstate, Farmers...) lost to the chain rules before the full build.
+
+Dropped:
+- **movers**;
+- **salons/barbers** and **accounting/tax** (low ticket or seasonal);
+- **orthodontics/cosmetic dentistry**, which are already in the dental niche.
+
+Alongside: a **fresh-hiring signal from the Adzuna jobs API**.
+- Receptionist / front desk / front office postings in the US, CA, GB and AU, with the posting date stored.
+- A posting within 14 days = top priority.
+- It needs an Adzuna API key (free tier), added when that stage starts.
+
 ### 2b. Planned Tier 2 and Tier 3 (mapped, not configured)
 
 Overture codes from the 2026-11-18.0 census (US, primary, raw rows). Configs are written when each tier starts.

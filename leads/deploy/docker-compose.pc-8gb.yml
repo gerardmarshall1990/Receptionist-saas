@@ -1,0 +1,19 @@
+# Low-memory overrides for an 8 GB Windows PC (WSL capped at ~5 GB). Used with:
+#   LOWMEM=1 deploy/rebuild.sh     or
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.pc-8gb.yml --env-file deploy/.env ...
+services:
+  db:
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "work_mem=16MB",
+              "-c", "maintenance_work_mem=128MB", "-c", "effective_cache_size=1GB", "-c", "max_connections=40"]
+  crawler:
+    command: ["20", "20"]
+    environment:
+      CRAWL_WORKERS: "2"            # 2 workers x 32 sites in parallel
+      PIPELINE_MODE: "serial"       # crawl pauses while extract/score/gate/export run
+      CRAWL_MINUTES: "15"           # shorter rounds, so a refresh never waits long
+      LEADS_EXTRACT_WORKERS: "2"    # 2 parse processes
+      LEADS_EXTRACT_BATCH: "2000"   # sites held in memory per extraction batch
+  migrate:
+    environment:
+      LEADS_EXTRACT_WORKERS: "2"
+      LEADS_EXTRACT_BATCH: "2000"

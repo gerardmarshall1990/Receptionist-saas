@@ -1,7 +1,7 @@
 # AlphaCall leads engine on a Windows PC (until the Hetzner server)
 
 The same Docker stack as the server, run with Docker Desktop on WSL 2:
-- The same rules: pain evidence required, tier A needs a strong signal, Quebec never dialled.
+- The same rules: pain evidence required, tier A needs a strong signal, Quebec never dialled, band tags.
 - The same security model: nothing reachable from outside your PC.
 - The same daily backups, but to a local folder.
 
@@ -12,7 +12,7 @@ Moving to Hetzner later is a backup and restore; see the end of this guide.
 | | Minimum | Recommended |
 |---|---|---|
 | Windows | 10 22H2 (build 19045) or 11 | 11 |
-| RAM | 16 GB | 32 GB |
+| RAM | **8 GB** (low-memory mode, below) | 16 GB+ (full mode) |
 | CPU | 4 threads | 8+ |
 | Free disk (one drive) | 200 GB | 300 GB SSD |
 | Virtualization | enabled in BIOS/UEFI | |
@@ -39,9 +39,9 @@ Limit how much of the PC WSL may use: create `%UserProfile%\.wslconfig` with
 
 ```ini
 [wsl2]
-memory=12GB        # on a 16 GB PC; use 20GB on a 32 GB PC
-processors=6       # leave at least 2 threads for Windows
-swap=8GB
+memory=5GB         # 8 GB PC: leaves ~3 GB for Windows (12GB on a 16 GB PC)
+processors=4       # leave at least 2 threads for Windows on a 6-8 thread CPU
+swap=8GB           # put it on the SSD: it absorbs short peaks
 ```
 
 Then run `wsl --shutdown` once.
@@ -84,13 +84,22 @@ grep LEADS_UI_TOKEN deploy/.env    # save it in your password manager
 
 ## 6. Build and start
 
+On an **8 GB PC** use the low-memory mode. It:
+- builds the US one niche at a time;
+- runs 2 crawl workers;
+- pauses the crawl while extraction runs;
+- extracts with 2 workers in batches of 2,000 sites;
+- gives Postgres a small memory budget.
+
 ```bash
-deploy/rebuild.sh                  # US + Canada from Overture, then the explorer + 24/7 crawl loop
-docker compose -f deploy/docker-compose.yml logs -f crawler     # follow it (Ctrl+C stops following only)
+LOWMEM=1 deploy/rebuild.sh         # US + Canada from Overture, then the explorer + 24/7 crawl loop
+# (16 GB+ PCs: plain deploy/rebuild.sh)
+alias dc='docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.pc-8gb.yml --env-file deploy/.env'
+dc logs -f crawler                 # follow it (Ctrl+C stops following only); use `dc` for every compose command
 ```
 
-Expect roughly the same times as the server, depending on your CPU and connection: about an hour to build, then
-about 12-16 hours for the US crawl. Your home internet carries the crawl: a few hundred GB downloaded over
+Expect about 1-2 hours to build. In low-memory mode the US crawl takes about **1.5-2 days** (2 workers, with
+pauses for extraction), versus 12-16 hours on the server. Your home internet carries the crawl: a few hundred GB downloaded over
 several days. If you have a data cap, check it first.
 
 ## 7. Explorer (this PC only)
@@ -141,7 +150,8 @@ session can then ask to use this folder; you approve each connection.
 1. On the PC, take a fresh backup: `deploy/backup.sh`.
 2. On the server, run `deploy/README-server.md` steps 1-3 (create, harden, code + `.env`). **Skip** step 4
    (`rebuild.sh`).
-3. Copy the dump to the server and restore it:
+3. Copy the dump to the server and restore it. The server uses the normal compose file; leave out the 8 GB
+   override there:
 
    ```bash
    scp /mnt/c/AlphaCallBackups/leads-<latest>.dump alpha@<server-ip>:~/

@@ -216,3 +216,24 @@ User chose the recommended option on all four ("best, most efficient and purpose
 - Owner (2026-11-30): no extra DNC check for the existing 83k; include chiropractic.
 - Orthodontics, water heaters and drain cleaning were already covered (dental/plumbing), so they add no rows.
 - Precision grading ran on pilot sites (v16 → v19). `new_patients_welcome` graded 20/20 and gets weight 5.
+
+## 2026-12-20: Dial bands, 8 GB PC mode, Tier 2 order
+- Exports tag every lead with `dial_band`:
+  - `1-strong` = voicemail text, hiring a receptionist or phone-only booking;
+  - `1-hours` = limited hours is the only pain signal;
+  - `2` = weak signals only. These go to `band2_weak_signals.*`, any tier, clean and with a confirmed phone.
+- Call outcomes are stamped with the band of the newest export at or before the call, so conversion is
+  measured per signal.
+- Band 2 is a test arm: about 10% of daily dials, with a verdict after about 300 connects per arm
+  (`config/experiment.yaml: dial_plan`).
+- Directory and locator domains (yp.ca, pj.ca, pagesjaunes.ca, banner-network locators) mean "no own
+  website", not "chain". Canada gained 1,334 kept businesses.
+- The engine runs on the owner's 8 GB Windows PC until the server is ready, in low-memory mode
+  (`deploy/docker-compose.pc-8gb.yml`, `LOWMEM=1`):
+  - the US is built one niche at a time;
+  - 2 crawl workers;
+  - the crawl pauses during refreshes (`PIPELINE_MODE=serial`);
+  - extraction uses 2 workers in batches of 2,000 sites;
+  - Postgres gets a small memory budget.
+- Tier 2 order: physio, property management, med spa, landscaping; then insurance as a small captive-agent
+  pilot. Movers dropped. The Adzuna fresh-hiring feed stays in the plan.

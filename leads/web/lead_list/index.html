@@ -138,7 +138,7 @@ const SIGNAL = {
   multiple_locations: "More than one location", owner_operated: "Owner / family operated", review_hard_to_reach: "Review says hard to reach",
   new_patients_welcome: "Accepting new patients",
 };
-const BATCH = { "core-7": "Original 7 niches", "tier1-pilot": "Tier 1 pilot (new niches)", ca: "Canada" };
+const BATCH = { "core-7": "Original 7 niches", "tier1-pilot": "Tier 1 pilot (new niches)", ca: "Canada", us: "United States" };
 const label = (g) => SIGNAL[g] || g.replaceAll("_", " ");
 const STRONG = new Set(["leave_message_text", "hiring_receptionist", "phone_only_booking"]);
 const isStrong = (d) => d.g.some((g) => STRONG.has(g));
