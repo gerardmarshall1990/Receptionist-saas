@@ -1,0 +1,856 @@
+building_id,site_id,area_m2,label,confidence,note,sheet,slot
+3653094,11117484,39.8,other,0.55,"translucent glazed roof panels, likely glasshouse/conservatory",sheet_001.png,1
+3690445,11117497,70.7,unsure,0.4,"outline mostly over lawn and tree, no clear roof",sheet_001.png,2
+3653095,11117498,18.4,garage,0.6,small shed beside driveway fence,sheet_001.png,3
+3653087,11117525,76.4,other,0.92,tennis court,sheet_001.png,4
+3696643,11117531,33.8,sleepout,0.55,"small backyard building, no vehicle access",sheet_001.png,5
+3696659,11117589,22.7,garage,0.5,small structure beside driveway next to house,sheet_001.png,6
+3696665,11117606,56.4,other,0.5,"patterned translucent roof, likely shade structure/greenhouse",sheet_001.png,7
+3689336,11117638,57.9,garage,0.6,at end of driveway with cars parked nearby,sheet_001.png,8
+3689332,11117653,65.9,dwelling,0.5,"hip roof, own deck and parking; could be garage",sheet_001.png,9
+3689406,11117653,15.6,other,0.45,"outline over paved/garden patch beside house, no clear roof",sheet_002.png,1
+3689944,11117670,28.2,sleepout,0.45,"small backyard building near fence, no vehicle door visible",sheet_002.png,2
+3653062,11117679,56.8,dwelling,0.6,part of separate solar-panelled house behind main house,sheet_002.png,3
+3653063,11117679,46.3,dwelling,0.55,part of separate rear house with solar panels,sheet_002.png,4
+3731426,11117803,72.4,dwelling,0.65,L-shaped rear building with own yard and deck area,sheet_002.png,5
+3737459,11117818,31.9,garage,0.5,beside paved driveway area next to house,sheet_002.png,6
+3737468,11117818,32.5,garage,0.7,"at end of driveway, car parked nearby",sheet_002.png,7
+3737710,11117827,19.0,other,0.5,"open frame/translucent roof, likely pergola",sheet_002.png,8
+3730302,11117831,15.4,garage,0.55,small storage shed in back corner,sheet_002.png,9
+3737148,11117845,33.7,other,0.85,"cleared site, bare ground, no building present",sheet_003.png,1
+3730301,11117858,37.9,garage,0.65,at end of driveway beside house,sheet_003.png,2
+3730660,11117870,16.5,garage,0.45,small shed by street fence,sheet_003.png,3
+3689497,11117958,39.7,garage,0.55,beside house at driveway side,sheet_003.png,4
+3689431,11117986,22.3,unsure,0.4,"small roof between house wings, under trees",sheet_003.png,5
+3689499,11117986,37.5,other,0.55,"outline over driveway/shade, no building visible",sheet_003.png,6
+3672874,11118058,43.7,garage,0.5,plain roof adjoining house near work clutter,sheet_003.png,7
+3689878,11118135,52.3,garage,0.5,rusty plain-roofed shed at rear by driveway,sheet_003.png,8
+3689886,11118165,74.3,dwelling,0.5,large separate gabled building in back yard,sheet_003.png,9
+3689347,11118183,22.2,garage,0.45,small plain shed among garden beds,sheet_004.png,1
+3689349,11118183,28.6,garage,0.5,"rusty corrugated shed, campervan parked alongside",sheet_004.png,2
+3689350,11118183,23.7,garage,0.5,"rusty corrugated shed, campervan parked alongside",sheet_004.png,3
+3730673,11118238,31.9,garage,0.75,at end of driveway with cars parked,sheet_004.png,4
+3714595,11118268,16.2,other,0.8,glasshouse with glazed frame,sheet_004.png,5
+3689348,11118501,76.7,unsure,0.4,large rusty gabled building by driveway; workshop or old dwelling,sheet_004.png,6
+3689338,11118568,36.0,garage,0.55,plain roof near parked cars,sheet_004.png,7
+3710575,11118573,17.3,garage,0.65,"small shed beside driveway, car next to it",sheet_004.png,8
+3710577,11118586,60.9,other,0.6,"outline over driveway with car, no roof visible",sheet_004.png,9
+3714429,11118648,35.6,sleepout,0.5,"small backyard building, no vehicle access visible",sheet_005.png,1
+3714437,11118670,39.4,garage,0.65,at end of driveway behind house,sheet_005.png,2
+3703232,11118842,49.9,garage,0.6,beside house fronting driveway turning area,sheet_005.png,3
+3710578,11118971,21.9,garage,0.45,small translucent-roofed garden shed,sheet_005.png,4
+3714641,11119000,69.1,unsure,0.4,rusty roof largely under tree canopy,sheet_005.png,5
+3714923,11119042,40.4,garage,0.8,"at end of driveway, car parked in front",sheet_005.png,6
+3714927,11119090,48.6,garage,0.65,beside paved driveway with cars,sheet_005.png,7
+3766883,11119201,17.6,other,0.5,"translucent roof between buildings, likely lean-to/pergola",sheet_005.png,8
+3715081,11119334,57.6,unsure,0.4,separate building with translucent/tarp roof beside house,sheet_005.png,9
+3715083,11119334,17.6,garage,0.45,blue tarp-covered lean-to storage behind house,sheet_006.png,1
+3714895,11119381,42.6,dwelling,0.45,"separate gabled backyard building, house-like roof",sheet_006.png,2
+3715372,11119391,56.5,dwelling,0.5,"separate rear building with gardens, house-like form",sheet_006.png,3
+3672872,11119512,17.1,garage,0.6,small shed on driveway,sheet_006.png,4
+3710842,11119525,52.1,dwelling,0.5,"separate building on lawn, clothesline nearby, no vehicle access",sheet_006.png,5
+3674526,11119527,44.2,garage,0.5,beside large paved yard/driveway,sheet_006.png,6
+3674531,11119549,55.7,dwelling,0.45,L-shaped building with adjacent parking; could be garage,sheet_006.png,7
+3674533,11119576,35.5,garage,0.65,at end of driveway with car parked,sheet_006.png,8
+3710602,11119578,51.0,other,0.6,"outline over tree/lawn, no building visible",sheet_006.png,9
+3670841,11120078,34.1,other,0.75,"demolition site, outline over timber rubble",sheet_007.png,1
+3696044,11120080,40.5,unsure,0.45,fully under tree canopy,sheet_007.png,2
+3736537,11120100,53.4,garage,0.45,"plain roof beside house, no domestic features seen",sheet_007.png,3
+3736510,11120115,45.2,garage,0.65,"workshop shed in yard with boats, cars, clutter",sheet_007.png,4
+3736509,11120130,69.0,garage,0.6,workshop/storage shed in cluttered yard,sheet_007.png,5
+3674705,11120409,32.2,other,0.55,"outline over dirt/garden, no clear roof",sheet_007.png,6
+3674706,11120409,58.0,dwelling,0.45,solar-panelled separate building off driveway; could be garage,sheet_007.png,7
+3674544,11120452,35.2,other,0.55,"translucent framed roof, likely pergola/shade structure",sheet_007.png,8
+3696014,11120472,19.7,garage,0.45,small shed/structure off driveway,sheet_007.png,9
+3674543,11120480,36.6,garage,0.7,at end of driveway facing paved area,sheet_008.png,1
+3672883,11120488,22.2,garage,0.5,small shed on large paved yard,sheet_008.png,2
+3736309,11120611,46.4,garage,0.65,"plain rusty roof, car parked at front",sheet_008.png,3
+3660047,11120664,26.0,garage,0.5,rusty corrugated shed on lawn,sheet_008.png,4
+3714668,11120696,21.0,sleepout,0.4,small backyard building among trees,sheet_008.png,5
+3672889,11120835,33.8,sleepout,0.45,hip roof with outdoor seating; parking adjacent,sheet_008.png,6
+3674711,11120856,23.9,garage,0.55,plain roof beside house on driveway side,sheet_008.png,7
+3671090,11120863,45.6,dwelling,0.45,"separate backyard building near house, small deck; could be sleepout",sheet_008.png,8
+3674709,11120873,43.2,other,0.75,looks like swimming pool or pool cover,sheet_008.png,9
+3671087,11120888,40.1,garage,0.5,long narrow shed alongside driveway,sheet_009.png,1
+3714445,11121028,48.9,unsure,0.4,"L-shaped hip roof behind house, car parked at it",sheet_009.png,2
+3660650,11121052,64.9,garage,0.5,"plain flat roof, car parked alongside",sheet_009.png,3
+3674839,11121302,30.3,other,0.65,"outline over driveway, no building",sheet_009.png,4
+3671083,11121359,36.3,other,0.55,"translucent roof beside driveway, likely carport/conservatory",sheet_009.png,5
+3714877,11121418,54.0,garage,0.5,rusty plain roof beside parking yard,sheet_009.png,6
+3660662,11121422,18.9,other,0.45,small glazed-roof structure in courtyard,sheet_009.png,7
+3660664,11121422,53.8,other,0.5,"translucent glazed roof by driveway, likely carport/lean-to",sheet_009.png,8
+3737430,11121467,89.7,dwelling,0.7,large hip-roofed house-form building,sheet_009.png,9
+3737431,11121467,23.0,garage,0.6,"narrow carport/garage along driveway, car in front",sheet_010.png,1
+3714869,11121480,52.1,dwelling,0.5,separate hip-roofed building with own parking,sheet_010.png,2
+3737429,11121482,39.9,garage,0.5,at head of driveway in back yard; hip roof,sheet_010.png,3
+3670871,11121734,45.5,other,0.5,"outline over parked vehicles/open carport, no roof",sheet_010.png,4
+3673151,11121766,36.2,garage,0.6,at end of paved driveway in back yard,sheet_010.png,5
+3653357,11121769,45.7,unsure,0.5,under tree canopy,sheet_010.png,6
+3715306,11121791,25.9,unsure,0.4,narrow lean-to structure behind house,sheet_010.png,7
+3673154,11121793,33.3,other,0.8,"vacant lot, no building present",sheet_010.png,8
+3653407,11121799,50.6,unsure,0.4,rear building in heavy shadow behind house,sheet_010.png,9
+3714861,11121810,53.6,dwelling,0.5,"separate gabled building in back yard, no vehicle access",sheet_011.png,1
+3715418,11121852,36.2,sleepout,0.45,"small backyard building near trampoline, no vehicle access",sheet_011.png,2
+3715424,11121865,74.2,other,0.7,"green surfaced court, not a building",sheet_011.png,3
+3714771,11121869,17.8,garage,0.5,narrow lean-to shed beside house,sheet_011.png,4
+3715067,11121894,55.9,unsure,0.4,small box structure with pergola in back yard,sheet_011.png,5
+3714851,11121897,42.9,garage,0.6,"beside house, car parked at front on driveway",sheet_011.png,6
+3672882,11121998,25.7,other,0.55,"translucent roof at driveway end, likely open carport",sheet_011.png,7
+3695715,11122518,40.2,garage,0.5,plain roof at boundary with car alongside,sheet_011.png,8
+3695717,11122518,17.8,garage,0.5,small storage shed on lawn,sheet_011.png,9
+3674824,11122530,53.1,dwelling,0.5,separate gabled building in treed back yard,sheet_012.png,1
+3714501,11122703,50.2,garage,0.55,"plain roof at back, car parked at its door",sheet_012.png,2
+3672959,11122716,19.4,other,0.45,"small glazed roof on house corner, likely conservatory",sheet_012.png,3
+3714837,11122719,34.8,garage,0.5,flat-roofed annex beside house at driveway,sheet_012.png,4
+3731108,11122735,42.8,garage,0.55,"between houses, beside parking area with cars",sheet_012.png,5
+3736470,11122790,51.9,garage,0.5,"at end of driveway, car parked in front",sheet_012.png,6
+3731106,11122798,35.0,sleepout,0.45,"small backyard building, no vehicle access visible",sheet_012.png,7
+3748632,11122844,37.0,garage,0.45,"beside paved driveway, roof partly under tree debris",sheet_012.png,8
+3748633,11122844,43.6,garage,0.5,"at end of paved driveway, paired with adjacent shed",sheet_012.png,9
+3748629,11122892,38.1,unsure,0.4,rusty lean-to attached to rear of house,sheet_013.png,1
+3695592,11123070,24.2,other,0.5,"outline over lawn/shadow, no clear roof",sheet_013.png,2
+3737338,11123461,67.4,garage,0.5,"annex on driveway side of house, plain roof",sheet_013.png,3
+3695598,11123507,29.9,other,0.5,"open framed roof, likely pergola",sheet_013.png,4
+3695673,11123577,18.9,other,0.55,"light roof over driveway between cars, likely carport",sheet_013.png,5
+3695681,11123577,15.6,garage,0.5,narrow shed along fence,sheet_013.png,6
+3748627,11123653,78.9,dwelling,0.5,"long separate unit parallel to main building, driveway access",sheet_013.png,7
+3737331,11123843,32.6,garage,0.45,rusty corrugated shed on lawn,sheet_013.png,8
+3660754,11123867,70.5,other,0.65,"outline over bare ground, no building",sheet_013.png,9
+3660477,11123887,60.7,dwelling,0.45,separate long building behind house with garden,sheet_014.png,1
+3673066,11123987,65.5,unsure,0.4,rusty/white roofed building mid back yard,sheet_014.png,2
+3762089,11123996,62.8,garage,0.55,beside driveway turning area with cars,sheet_014.png,3
+3660479,11124233,34.3,garage,0.45,dark roof beside house near driveway,sheet_014.png,4
+3696360,11124290,25.6,sleepout,0.4,"small backyard building, no vehicle access",sheet_014.png,5
+3696362,11124290,26.1,sleepout,0.4,"small backyard building, no vehicle access",sheet_014.png,6
+3660484,11124292,64.9,garage,0.6,"at end of driveway, car parked in front",sheet_014.png,7
+3673063,11124300,19.3,other,0.65,"outline over paddling pool/deck, no building",sheet_014.png,8
+3673065,11124300,50.6,garage,0.5,beside driveway with cars parked at front,sheet_014.png,9
+3673010,11124314,41.3,garage,0.45,rusty shed in cluttered yard,sheet_015.png,1
+3673011,11124314,34.6,garage,0.45,plain shed in cluttered yard,sheet_015.png,2
+3761830,11124377,78.8,dwelling,0.45,large separate building with fenced yard; could be garage,sheet_015.png,3
+3748623,11124409,16.8,other,0.5,"narrow glazed structure, likely glasshouse",sheet_015.png,4
+3748625,11124409,40.6,unsure,0.4,"backyard building behind trees, roof unclear",sheet_015.png,5
+3749834,11124712,74.6,dwelling,0.5,"large separate building with annex, own lawn",sheet_015.png,6
+3762167,11124725,46.0,other,0.45,"translucent roof on lawn near driveway, likely carport/pergola",sheet_015.png,7
+3749874,11124732,67.9,unsure,0.4,"mixed roof annex on large building, paved yard",sheet_015.png,8
+3696168,11124789,55.6,garage,0.45,"long building beside driveway, car alongside",sheet_015.png,9
+3660235,11125006,35.7,sleepout,0.45,"backyard building by lawn and clothesline, no vehicle access",sheet_016.png,1
+3660240,11125023,77.1,dwelling,0.55,"large rear building with own yard, clothesline, parking",sheet_016.png,2
+3660238,11125038,26.1,sleepout,0.4,small building beside house on lawn side,sheet_016.png,3
+3673312,11125055,63.9,dwelling,0.55,"rear unit behind front house, solar panels, cars alongside",sheet_016.png,4
+3673266,11125068,26.5,garage,0.55,small shed beside road/parking frontage,sheet_016.png,5
+3673310,11125068,44.9,unsure,0.4,building partly under tree beside main building,sheet_016.png,6
+3737638,11125069,37.7,other,0.5,"overgrown frame, no intact roof visible",sheet_016.png,7
+3730289,11125083,22.5,unsure,0.45,dark roof partly hidden among trees,sheet_016.png,8
+3750300,11125234,42.2,garage,0.55,plain rusty roof near driveway with parked cars,sheet_016.png,9
+3750301,11125249,36.7,garage,0.5,plain shed in back yard off driveway,sheet_017.png,1
+3750303,11125265,32.8,garage,0.55,plain roof at end of driveway,sheet_017.png,2
+3750310,11125298,83.8,unsure,0.4,cluster of lean-to roofs at rear boundary,sheet_017.png,3
+3737368,11125439,78.7,dwelling,0.4,"large building with own lawn, beside driveway; could be workshop",sheet_017.png,4
+3737371,11125454,37.0,other,0.6,"outline over deck/platform, no roof",sheet_017.png,5
+3737373,11125496,62.2,garage,0.6,on paved yard with cars parked around,sheet_017.png,6
+3673269,11125522,17.7,other,0.45,small translucent lean-to between houses,sheet_017.png,7
+3761659,11125610,17.3,other,0.85,"shade sail, not a building",sheet_017.png,8
+3761660,11125610,54.6,other,0.85,"shade sails, not a building",sheet_017.png,9
+3761851,11125632,29.7,other,0.85,"swimming pool, not a building",sheet_018.png,1
+3674840,11125665,29.3,sleepout,0.4,"small backyard building by garden, no vehicle access",sheet_018.png,2
+3695546,11125667,40.7,garage,0.6,at end of driveway,sheet_018.png,3
+3696105,11125681,42.9,garage,0.55,at top of driveway with car parked,sheet_018.png,4
+3763871,11125697,17.9,unsure,0.45,small structure hidden among trees,sheet_018.png,5
+3697053,11125931,50.9,garage,0.45,rear building beside parking area and clutter,sheet_018.png,6
+3738064,11125952,33.8,garage,0.55,at end of driveway behind house,sheet_018.png,7
+3696528,11125972,71.1,dwelling,0.6,separate gabled rear house with own yard,sheet_018.png,8
+3763739,11126012,16.8,other,0.6,looks like spa/pool cover on lawn,sheet_018.png,9
+3763727,11126027,35.0,sleepout,0.45,"backyard garden building, no vehicle access",sheet_019.png,1
+3761857,11126043,18.1,unsure,0.4,narrow structure partly under tree,sheet_019.png,2
+3674856,11126081,41.8,garage,0.5,"beside parking/driveway with cars, plain roof",sheet_019.png,3
+3764410,11126090,16.2,other,0.45,small glazed lean-to by house at driveway,sheet_019.png,4
+3696536,11126098,25.7,sleepout,0.4,small building in back yard behind house,sheet_019.png,5
+3696313,11126318,37.3,sleepout,0.4,rear building on lawn behind carport,sheet_019.png,6
+3696317,11126318,31.1,garage,0.5,"long plain-roofed building, car parked alongside",sheet_019.png,7
+3736973,11126328,32.8,garage,0.55,at end of paved driveway,sheet_019.png,8
+3696323,11126347,30.5,sleepout,0.45,small backyard building near lawn and clothesline,sheet_019.png,9
+3737274,11126399,19.8,other,0.5,"outline over garden shrubs, no clear roof",sheet_020.png,1
+3696330,11126433,31.4,garage,0.65,"at end of driveway, car parked in front",sheet_020.png,2
+3696284,11126496,62.9,dwelling,0.45,solar-panelled separate building on driveway; could be garage,sheet_020.png,3
+3696288,11126496,50.8,unsure,0.4,separate building with annex beside paved area,sheet_020.png,4
+3674201,11126498,49.3,dwelling,0.45,separate building in large garden near parking,sheet_020.png,5
+3737152,11126712,23.2,garage,0.45,small shed in back garden,sheet_020.png,6
+3737293,11126727,70.4,dwelling,0.45,large separate building on back lawn,sheet_020.png,7
+3737150,11126745,49.4,garage,0.55,beside driveway with car,sheet_020.png,8
+3737292,11126758,52.4,dwelling,0.45,own patio and parking; could be garage,sheet_020.png,9
+3761992,11126829,49.9,garage,0.5,beside house near driveway and parked cars,sheet_021.png,1
+3674996,11126869,42.8,unsure,0.4,"backyard building, garage or sleepout unclear",sheet_021.png,2
+3764400,11126885,15.3,other,0.7,"glazed roof, glasshouse",sheet_021.png,3
+3764402,11126885,28.9,other,0.7,"glazed roof, glasshouse",sheet_021.png,4
+3762136,11126895,48.2,other,0.6,"framed translucent roof, pergola beside house",sheet_021.png,5
+3660203,11127107,69.4,garage,0.6,on driveway with car and vehicles parked,sheet_021.png,6
+3660191,11127132,42.1,garage,0.6,at driveway with car beside,sheet_021.png,7
+3737901,11127160,59.8,garage,0.5,at end of driveway behind house,sheet_021.png,8
+3695536,11127312,42.9,garage,0.5,beside parking area with cars,sheet_021.png,9
+3695540,11127312,62.0,unsure,0.4,separate building in garden beside rear lane,sheet_022.png,1
+3696328,11127351,32.9,garage,0.7,at end of driveway with cars parked,sheet_022.png,2
+3696265,11127378,47.8,unsure,0.4,"rusty-roofed backyard building, no vehicle access seen",sheet_022.png,3
+3674834,11127397,46.5,other,0.6,"green surface among parked cars, likely court/turf",sheet_022.png,4
+3737404,11127507,39.4,other,0.6,"outline over bare ground, no roof",sheet_022.png,5
+3737439,11127551,76.7,garage,0.5,"long rusty building, car parked at end",sheet_022.png,6
+3737400,11127566,44.8,garage,0.55,"plain roof, car parked in front",sheet_022.png,7
+3737399,11127580,74.7,dwelling,0.5,large separate gabled building behind main house,sheet_022.png,8
+3737960,11127584,37.5,garage,0.6,at end of driveway behind house,sheet_022.png,9
+3737391,11127592,51.7,garage,0.45,plain roof beside paved driveway area,sheet_023.png,1
+3674710,11127719,17.0,garage,0.55,small storage shed in yard corner,sheet_023.png,2
+3737390,11127905,64.1,dwelling,0.55,separate rear building with skylights and garden,sheet_023.png,3
+3737964,11127915,62.2,dwelling,0.45,"L-shaped building by driveway, lawn and clothesline; could be garage",sheet_023.png,4
+3660142,11127919,30.4,other,0.5,outline over courtyard/deck between buildings,sheet_023.png,5
+3737387,11127947,60.9,dwelling,0.5,separate mid-site building surrounded by garden,sheet_023.png,6
+3736603,11127949,62.4,garage,0.5,at end of driveway with car parked,sheet_023.png,7
+3737382,11127961,71.4,dwelling,0.5,separate building with skylights beside paved yard,sheet_023.png,8
+3736600,11127978,64.2,unsure,0.4,"roof section attached to main house, solar panels",sheet_023.png,9
+3736343,11128309,46.5,garage,0.55,beside paved courtyard with car parked,sheet_024.png,1
+3738039,11128326,78.8,unsure,0.4,worn/translucent roof beside house; could be covered area,sheet_024.png,2
+3738041,11128326,22.9,garage,0.5,small rusty shed near boat and driveway,sheet_024.png,3
+3660146,11128328,38.2,garage,0.5,plain roof beside paved driveway,sheet_024.png,4
+3660154,11128356,63.1,unsure,0.4,partly roofed structure beside cleared lot,sheet_024.png,5
+3738045,11128357,35.8,unsure,0.4,building at rear corner of house near driveway,sheet_024.png,6
+3736880,11128523,25.1,unsure,0.45,mostly under tree canopy,sheet_024.png,7
+3653692,11128541,43.1,dwelling,0.4,separate gabled building beside lane; could be garage,sheet_024.png,8
+3762501,11128566,51.8,dwelling,0.5,separate backyard building with path from house,sheet_024.png,9
+3660149,11128729,27.0,other,0.55,"dark flat rectangle in yard, likely pool cover",sheet_025.png,1
+3660171,11128729,16.4,other,0.6,"garden beds/deck beside house, not a building",sheet_025.png,2
+3737652,11128759,58.4,garage,0.5,old roof shed beside driveway and parked car,sheet_025.png,3
+3738016,11128773,59.7,garage,0.75,"attached at driveway end, car in front",sheet_025.png,4
+3763454,11129027,64.0,dwelling,0.55,"rear yard building with solar panels, clothesline nearby",sheet_025.png,5
+3763846,11129041,44.6,unsure,0.45,"annex beside house, purpose unclear",sheet_025.png,6
+3761645,11129074,54.6,garage,0.7,attached at driveway end with cars,sheet_025.png,7
+3761643,11129089,57.3,garage,0.6,"at end of shared driveway, plain roof",sheet_025.png,8
+3737412,11129159,83.2,garage,0.6,"large plain roof at driveway end, cars in front",sheet_025.png,9
+3730244,11129404,15.6,garage,0.6,small storage shed in back yard,sheet_026.png,1
+3730213,11129433,33.8,garage,0.65,"on shared parking court, cars beside",sheet_026.png,2
+3730215,11129448,89.3,unsure,0.45,"large separate building by driveway, could be dwelling",sheet_026.png,3
+3673296,11129473,57.7,unsure,0.4,"partly under tree, L-shape near driveway",sheet_026.png,4
+3762602,11129490,18.3,unsure,0.4,small building under tree in garden,sheet_026.png,5
+3730230,11129496,38.3,garage,0.5,cluttered shed by parking area,sheet_026.png,6
+3660624,11129526,40.2,unsure,0.4,"translucent roof in yard, maybe covered deck or sleepout",sheet_026.png,7
+3656514,11129594,19.2,garage,0.65,"at driveway end, cars parked in front",sheet_026.png,8
+3761634,11129807,25.1,garage,0.5,small shed beside driveway behind house,sheet_026.png,9
+3730229,11129811,45.5,garage,0.6,"beside driveway with parked cars, plain roof",sheet_027.png,1
+3673434,11129818,83.0,unsure,0.45,"irregular rusty roof, could be older dwelling",sheet_027.png,2
+3673086,11129846,51.7,unsure,0.45,"L-shape at driveway end, lawn around",sheet_027.png,3
+3674769,11129865,18.9,unsure,0.4,small light structure in garden,sheet_027.png,4
+3674770,11129865,46.6,unsure,0.45,"gable building next to parking, use unclear",sheet_027.png,5
+3761651,11129882,19.0,garage,0.55,small shed on fence line,sheet_027.png,6
+3660726,11129917,29.2,garage,0.55,narrow shed along driveway,sheet_027.png,7
+3660737,11129917,15.1,garage,0.5,small shed under tree,sheet_027.png,8
+3737193,11129935,36.1,sleepout,0.45,"back yard on lawn, no vehicle access",sheet_027.png,9
+3737128,11129965,37.5,garage,0.7,"at driveway end, car parked in front",sheet_028.png,1
+3763955,11130135,21.4,unsure,0.5,fully under tree canopy,sheet_028.png,2
+3763966,11130150,71.7,dwelling,0.5,"large rear building, stepping-stone path from garden",sheet_028.png,3
+3762032,11130166,60.7,unsure,0.45,obscured by vegetation beside house,sheet_028.png,4
+3673448,11130193,61.0,garage,0.5,ribbed roof beside parking with cars,sheet_028.png,5
+3737172,11130224,35.3,garage,0.65,at end of side driveway,sheet_028.png,6
+3661507,11130258,54.9,unsure,0.45,L-shape building near parked cars,sheet_028.png,7
+3736323,11130284,79.6,unsure,0.45,large green roof in cluttered rear yard,sheet_028.png,8
+3737199,11130295,33.5,garage,0.5,rear of lot beside side driveway,sheet_028.png,9
+3661490,11130504,63.3,garage,0.6,on driveway among parked vehicles,sheet_029.png,1
+3661489,11130517,42.7,garage,0.6,"at driveway end, plain roof",sheet_029.png,2
+3737208,11130559,30.7,other,0.55,"flat blue rectangle on lawn, likely pool",sheet_029.png,3
+3661481,11130568,36.5,unsure,0.45,green roof building in rear garden,sheet_029.png,4
+3670788,11130624,20.5,garage,0.5,small shed by driveway,sheet_029.png,5
+3673292,11130644,17.5,unsure,0.45,small light structure among trees,sheet_029.png,6
+3673450,11130644,55.5,garage,0.65,"at driveway end, car in front",sheet_029.png,7
+3762114,11130647,33.5,unsure,0.45,cluttered yard building near pool,sheet_029.png,8
+3736564,11130871,33.6,sleepout,0.5,"hipped roof in back garden, no vehicle access",sheet_029.png,9
+3674818,11130964,42.8,other,0.5,"outline over paved driveway with car, no building",sheet_030.png,1
+3736572,11131114,45.7,garage,0.65,at end of driveway turnaround,sheet_030.png,2
+3761497,11131230,65.1,unsure,0.45,"separate building beside house, no clear access",sheet_030.png,3
+3711202,11131243,18.3,garage,0.5,small shed by driveway,sheet_030.png,4
+3660585,11131435,74.0,unsure,0.4,"red roof wing joined to house, cars nearby",sheet_030.png,5
+3737284,11131464,23.2,unsure,0.4,small flat-roof building between houses,sheet_030.png,6
+3737285,11131464,39.6,sleepout,0.45,elongated building on back lawn,sheet_030.png,7
+3710927,11131701,77.8,unsure,0.45,"outline mostly over garden, partial roof",sheet_030.png,8
+3653419,11131703,49.3,garage,0.6,"cars parked in front, on driveway",sheet_030.png,9
+3653414,11131718,47.2,garage,0.55,beside driveway with parked car,sheet_031.png,1
+3673453,11131764,21.7,unsure,0.4,"small building beside shade sail, use unclear",sheet_031.png,2
+3736566,11131819,77.5,garage,0.5,rusty roof beside paved area near house,sheet_031.png,3
+3737027,11131838,52.0,unsure,0.4,"L-shape at rear of house, light roof",sheet_031.png,4
+3736560,11131846,29.4,garage,0.5,beside paved driveway area,sheet_031.png,5
+3737045,11131853,22.5,garage,0.65,"at end of driveway, car nearby",sheet_031.png,6
+3737741,11131873,40.5,sleepout,0.45,beside deck in garden,sheet_031.png,7
+3737049,11131881,66.4,garage,0.6,at end of driveway turning area,sheet_031.png,8
+2647722,11132006,25.4,garage,0.6,small building at car on driveway,sheet_031.png,9
+3671371,11132017,62.9,dwelling,0.5,"rear building with own paved outdoor area, furniture",sheet_032.png,1
+2647739,11132034,20.4,sleepout,0.4,small building in back yard on lawn,sheet_032.png,2
+2647736,11132064,34.0,unsure,0.45,"in garden, possible vehicle access",sheet_032.png,3
+3672768,11132088,22.2,unsure,0.4,small building behind house,sheet_032.png,4
+3736978,11132123,47.8,garage,0.75,"at driveway, cars parked in front",sheet_032.png,5
+3737756,11132165,53.3,unsure,0.4,"L-shape near deck, possibly joined to house",sheet_032.png,6
+3715160,11132192,56.6,unsure,0.4,"building in yard with equipment, unclear use",sheet_032.png,7
+3715130,11132424,76.4,garage,0.55,beside rear parking area,sheet_032.png,8
+3737933,11132473,43.5,garage,0.7,"at driveway end, cars parked in front",sheet_032.png,9
+3731449,11132498,85.2,unsure,0.45,"large gable at end of paved area, could be workshop or home",sheet_033.png,1
+3671334,11132620,39.0,unsure,0.5,hidden under tree canopy,sheet_033.png,2
+3690260,11132641,60.8,garage,0.55,ribbed roof at end of driveway by fence,sheet_033.png,3
+3671319,11132662,51.5,unsure,0.4,"translucent grid roof, maybe covered patio",sheet_033.png,4
+3671325,11132662,30.7,unsure,0.4,flat roof beside house deck,sheet_033.png,5
+3673059,11132673,28.2,unsure,0.4,light roof in heavy shade beside house,sheet_033.png,6
+3762360,11132676,26.5,other,0.5,"outline over garden beside house, no building",sheet_033.png,7
+3762909,11132698,74.8,garage,0.65,"at driveway, car parked in front",sheet_033.png,8
+3737881,11132732,47.0,unsure,0.45,dark roof in shade behind house,sheet_033.png,9
+3737568,11132744,28.4,unsure,0.45,dark roof in shade beside house,sheet_034.png,1
+3731410,11132754,29.7,sleepout,0.45,"light roof on back lawn, stepping path",sheet_034.png,2
+3731413,11132768,71.6,unsure,0.45,"green roof building on lawn, could be dwelling",sheet_034.png,3
+3731414,11132796,56.0,garage,0.55,translucent roof at driveway end,sheet_034.png,4
+3690186,11133002,30.8,garage,0.6,beside driveway with parked car,sheet_034.png,5
+3689677,11133059,32.5,garage,0.55,joined to house at driveway side,sheet_034.png,6
+3736945,11133118,37.5,garage,0.7,"on driveway, car parked behind",sheet_034.png,7
+3736453,11133190,64.1,garage,0.55,"long plain roof along driveway, car in front",sheet_034.png,8
+3689445,11133401,20.3,unsure,0.4,"small structure near driveway, unclear",sheet_034.png,9
+3673046,11133420,21.1,garage,0.5,small structure beside cars on driveway,sheet_035.png,1
+3673048,11133420,37.3,sleepout,0.5,"on back lawn near clothesline, no vehicle access",sheet_035.png,2
+3672900,11133451,40.0,sleepout,0.45,"beside deck and play area, light roof",sheet_035.png,3
+3762088,11133458,20.1,other,0.6,"round outline over garden, no building",sheet_035.png,4
+3762097,11133471,17.8,garage,0.5,small shed on lawn behind house,sheet_035.png,5
+3762087,11133498,31.6,unsure,0.45,gable building among trees near house,sheet_035.png,6
+3695649,11133501,58.1,unsure,0.4,"narrow L-shape along fence, under tree",sheet_035.png,7
+3714757,11133525,28.3,garage,0.55,rusty roof at end of driveway,sheet_035.png,8
+3737516,11133534,85.3,unsure,0.45,"large flat roof at driveway end, could be home",sheet_035.png,9
+3714536,11133585,61.0,garage,0.5,at end of long driveway in rear yard,sheet_036.png,1
+3714134,11133813,41.2,unsure,0.4,lean-to joined to back of house,sheet_036.png,2
+3714751,11133843,71.7,dwelling,0.6,"hipped house-like roof, separate in rear garden",sheet_036.png,3
+3737554,11133864,45.6,garage,0.5,"at driveway end, car parked in front",sheet_036.png,4
+3714747,11133873,29.6,sleepout,0.5,"in middle of back garden, no vehicle access",sheet_036.png,5
+3737032,11133880,28.6,unsure,0.45,in rear under trees,sheet_036.png,6
+3737042,11133893,44.1,unsure,0.5,dark outline under vegetation near pool,sheet_036.png,7
+3690287,11133906,43.0,unsure,0.45,L-shape with skylights near house,sheet_036.png,8
+3689404,11133933,32.9,garage,0.6,at end of driveway beside house,sheet_036.png,9
+3672758,11133934,50.0,unsure,0.45,flat roof between houses near paved area,sheet_037.png,1
+3652313,11133961,15.5,unsure,0.4,small building in park-like lawn by path,sheet_037.png,2
+3690268,11133973,15.8,garage,0.5,small shed among parked cars,sheet_037.png,3
+3690270,11133973,67.0,garage,0.6,beside driveway with cars alongside,sheet_037.png,4
+3730305,11134201,28.4,garage,0.6,beside driveway behind parked cars,sheet_037.png,5
+3736503,11134242,38.9,garage,0.45,ribbed roof at rear of lot,sheet_037.png,6
+3713991,11134250,47.0,dwelling,0.5,hipped house-like roof on own lawn,sheet_037.png,7
+3737060,11134274,43.5,garage,0.6,at end of driveway behind house,sheet_037.png,8
+3762407,11134303,88.8,unsure,0.45,"large rusty roof between houses, car beside",sheet_037.png,9
+3763377,11134303,17.6,other,0.5,"outline over hedge shadow, no building visible",sheet_038.png,1
+3690198,11134317,63.7,garage,0.55,long ribbed roof near driveway with car,sheet_038.png,2
+3689459,11134328,46.9,unsure,0.45,mostly under tree canopy,sheet_038.png,3
+3689727,11134357,89.2,dwelling,0.6,separate hipped L-shape house with own garden,sheet_038.png,4
+3737560,11134606,76.4,dwelling,0.45,"flat-roof unit by townhouses, car beside, garden",sheet_038.png,5
+3661144,11134663,73.2,unsure,0.45,"large gable at driveway end, patio beside",sheet_038.png,6
+3714320,11134676,42.8,unsure,0.45,cluster of small structures by lawn,sheet_038.png,7
+3689717,11134702,45.5,garage,0.5,long rusty roof beside driveway,sheet_038.png,8
+3689399,11134716,15.3,garage,0.5,small shed by driveway with car,sheet_038.png,9
+3689675,11134716,34.6,unsure,0.4,green translucent-looking roof behind house,sheet_039.png,1
+3689679,11134716,19.7,unsure,0.4,"small green roof in garden, maybe glasshouse",sheet_039.png,2
+3689656,11134742,32.1,sleepout,0.55,"on back lawn, outdoor furniture in front",sheet_039.png,3
+3661528,11135008,51.4,garage,0.6,long plain roof beside parking,sheet_039.png,4
+3736972,11135033,70.7,garage,0.55,"at driveway end, car parked in front",sheet_039.png,5
+3660811,11135079,17.0,other,0.5,"outline over garden gap, no building",sheet_039.png,6
+3660813,11135079,61.3,unsure,0.45,building at driveway end beside dark paving,sheet_039.png,7
+3660818,11135093,68.5,garage,0.6,"long roof along driveway, car in front",sheet_039.png,8
+3689636,11135305,46.3,unsure,0.45,hip roof by deck and driveway,sheet_039.png,9
+3689630,11135319,43.8,unsure,0.45,"open framing or deck, no clear roof",sheet_040.png,1
+3762047,11135334,71.6,unsure,0.45,rusty roof on lawn near parked vehicles and boats,sheet_040.png,2
+3672714,11135357,77.7,dwelling,0.55,separate hipped house-like roof with own parking,sheet_040.png,3
+3738011,11135413,43.7,unsure,0.45,"gable at end of path, lawn with furniture",sheet_040.png,4
+3714098,11135414,36.7,garage,0.7,"at driveway end, car parked in front",sheet_040.png,5
+3736362,11135438,57.4,unsure,0.45,two-part building beside house in garden,sheet_040.png,6
+3714712,11135481,34.2,garage,0.55,at end of paved driveway,sheet_040.png,7
+3737594,11135495,27.3,unsure,0.45,partly under vegetation in back yard,sheet_040.png,8
+3761399,11135726,41.2,garage,0.5,rusty roof behind house by paving,sheet_040.png,9
+3761810,11135736,15.1,garage,0.55,small storage shed in back yard,sheet_041.png,1
+3761811,11135736,68.4,garage,0.55,beside large concrete driveway pad,sheet_041.png,2
+3736770,11135830,81.1,garage,0.55,translucent ribbed roof beside parked cars,sheet_041.png,3
+3737108,11135862,18.9,other,0.5,"outline over garden shade, no building",sheet_041.png,4
+3736955,11135867,43.2,unsure,0.45,L-shape in garden near house,sheet_041.png,5
+3652976,11136105,21.9,garage,0.5,small shed beside paving,sheet_041.png,6
+3652977,11136105,82.5,dwelling,0.5,large separate roof with paved outdoor area,sheet_041.png,7
+3689842,11136123,25.5,sleepout,0.45,"on back lawn, no vehicle access",sheet_041.png,8
+3672728,11136178,16.0,unsure,0.4,small light structure beside pool,sheet_041.png,9
+3689860,11136187,22.5,garage,0.55,small shed by parked vehicles,sheet_042.png,1
+3736961,11136315,33.7,garage,0.5,green roof shed at driveway end,sheet_042.png,2
+3748452,11136330,48.0,unsure,0.45,light roof on lawn beside house,sheet_042.png,3
+3736890,11136350,33.5,garage,0.55,long roof along parking with cars,sheet_042.png,4
+3672669,11136588,22.0,other,0.45,"outline over vegetation, no matching roof",sheet_042.png,5
+3661215,11136719,36.6,unsure,0.5,mostly under tree canopy,sheet_042.png,6
+3661212,11136752,31.6,unsure,0.45,beige roof behind house by lawn,sheet_042.png,7
+3736952,11136753,68.2,unsure,0.45,irregular roof in rear garden among trees,sheet_042.png,8
+3661209,11136766,81.3,unsure,0.45,large roof beside house and pool,sheet_042.png,9
+3737487,11136768,21.5,unsure,0.4,small light roof in back yard,sheet_043.png,1
+3736953,11136782,53.5,unsure,0.4,"greenish roof beside house, cluttered",sheet_043.png,2
+3737019,11137101,32.9,unsure,0.45,"rusty roof on back lawn, narrow side access",sheet_043.png,3
+3661811,11137146,22.4,garage,0.5,small dark building beside driveway,sheet_043.png,4
+3714019,11137149,58.1,unsure,0.45,behind house beside pool deck,sheet_043.png,5
+3661815,11137174,46.6,other,0.55,"green flat surface with markings, likely court",sheet_043.png,6
+3736854,11137183,70.1,unsure,0.45,green roof near driveway with pergola,sheet_043.png,7
+3714567,11137199,24.8,unsure,0.5,outline under tree canopy,sheet_043.png,8
+3672894,11137405,73.6,dwelling,0.5,separate hipped house-like roof beside main house,sheet_043.png,9
+3689806,11137412,25.9,sleepout,0.4,light roof on back lawn,sheet_044.png,1
+3761800,11137445,22.0,garage,0.55,flat roof joined to house at driveway,sheet_044.png,2
+3690303,11137479,33.9,unsure,0.45,"rusty roof on lawn, no vehicle access",sheet_044.png,3
+3748797,11137510,60.9,garage,0.65,gable at end of driveway,sheet_044.png,4
+3714047,11137511,53.6,garage,0.55,beside house where driveway ends,sheet_044.png,5
+3736873,11137526,54.8,garage,0.65,"at driveway end, car in front",sheet_044.png,6
+3748796,11137540,33.5,garage,0.55,long narrow roof along driveway,sheet_044.png,7
+3748814,11137571,47.9,garage,0.5,rusty roof among sheds near driveway,sheet_044.png,8
+3761454,11137846,33.9,unsure,0.45,hipped roof on lawn beside driveway,sheet_044.png,9
+3654127,11137877,71.9,dwelling,0.45,"separate gable house-form with garden, car beside",sheet_045.png,1
+3750770,11137886,33.9,sleepout,0.5,"beside pool deck, no vehicle access",sheet_045.png,2
+3661190,11137929,62.4,unsure,0.45,separate roof with skylight panels near driveway,sheet_045.png,3
+3748862,11137957,30.8,garage,0.5,on lawn beside parking area,sheet_045.png,4
+3657224,11138132,54.2,unsure,0.45,dark roof beside main house,sheet_045.png,5
+3654130,11138201,56.4,garage,0.65,"at driveway, car parked in front",sheet_045.png,6
+3763215,11138273,18.1,garage,0.5,small shed in side garden,sheet_045.png,7
+3661177,11138451,81.3,unsure,0.45,long roof in shaded back yard,sheet_045.png,8
+3653716,11138622,39.0,unsure,0.45,car beside it but outdoor area in front,sheet_045.png,9
+3763124,11138665,42.7,unsure,0.45,"linked to house by covered way, back yard",sheet_046.png,1
+3763130,11138665,15.8,unsure,0.4,flat-roof link between house and rear building,sheet_046.png,2
+3762578,11138693,25.5,unsure,0.45,small dark roof by garden beds,sheet_046.png,3
+3761327,11138695,21.5,unsure,0.5,under tree canopy,sheet_046.png,4
+3661167,11138705,20.3,unsure,0.45,small roof in shade among buildings,sheet_046.png,5
+3660824,11138779,42.7,dwelling,0.45,rear building with own outdoor setting and umbrella,sheet_046.png,6
+3761328,11139014,35.5,unsure,0.45,rusty roof on lawn in garden,sheet_046.png,7
+3761472,11139046,41.3,garage,0.65,at end of driveway,sheet_046.png,8
+3737099,11139109,36.1,garage,0.55,narrow building along side driveway,sheet_046.png,9
+3673593,11139132,54.5,garage,0.55,beside driveway with car parked next to it,sheet_047.png,1
+3661547,11139138,15.7,garage,0.55,small shed on lawn,sheet_047.png,2
+3673595,11139150,24.3,garage,0.5,small building by parking area,sheet_047.png,3
+3661152,11139164,44.8,garage,0.65,"at driveway end, car in front",sheet_047.png,4
+3661137,11139179,67.8,unsure,0.45,"rear block beside driveway, could be unit",sheet_047.png,5
+3673349,11139523,36.4,garage,0.55,at end of driveway in back,sheet_047.png,6
+3661145,11139525,55.9,unsure,0.45,"roof in rear garden, unclear access",sheet_047.png,7
+3730501,11139561,19.8,garage,0.6,at end of driveway,sheet_047.png,8
+3730507,11139561,20.4,unsure,0.45,partly hidden under bush,sheet_047.png,9
+3731394,11139561,55.5,dwelling,0.45,separate flat-roof building with own lawn,sheet_048.png,1
+3763189,11139822,41.1,garage,0.55,beside parking area with car,sheet_048.png,2
+3763774,11139849,29.6,unsure,0.4,narrow lean-to beside house near pool,sheet_048.png,3
+3763780,11139849,17.8,garage,0.55,small building at driveway with car,sheet_048.png,4
+3763786,11139849,32.4,unsure,0.5,outline under trees and hedge,sheet_048.png,5
+3763792,11139862,27.8,other,0.5,"open rafters, looks like pergola",sheet_048.png,6
+3673364,11139908,42.2,unsure,0.45,hipped roof beside shared parking lot,sheet_048.png,7
+3748806,11139935,67.7,unsure,0.45,light roof on rear lawn near driveway,sheet_048.png,8
+3673367,11139942,54.8,garage,0.55,"translucent roof, car parked alongside",sheet_048.png,9
+3659799,11139961,23.5,other,0.6,"translucent glazed roof, looks like greenhouse",sheet_049.png,1
+3673401,11139974,45.1,garage,0.5,"beside driveway work yard, plain roof matching house",sheet_049.png,2
+3748770,11139983,43.2,unsure,0.4,"light flat roof extension near driveway, unclear use",sheet_049.png,3
+3689382,11140253,87.3,dwelling,0.65,"house-sized hip roof, separate from main house",sheet_049.png,4
+3689470,11140290,71.1,other,0.5,"translucent roof panels, pergola or open shed",sheet_049.png,5
+3730876,11140319,27.8,garage,0.6,narrow structure on driveway beside parked car,sheet_049.png,6
+3661787,11140340,29.5,other,0.85,"outline on empty lawn, no building",sheet_049.png,7
+3661788,11140340,41.0,sleepout,0.45,"white-roof backyard building, no vehicle access",sheet_049.png,8
+3748768,11140364,37.3,sleepout,0.45,"small backyard building near clothesline, unclear",sheet_049.png,9
+3763816,11140606,17.9,garage,0.45,small plain shed near parking area,sheet_050.png,1
+3689483,11140632,44.0,unsure,0.45,"partly glazed roof, maybe conservatory or greenhouse",sheet_050.png,2
+3737658,11140735,31.4,sleepout,0.5,"small backyard building with skylights, garden setting",sheet_050.png,3
+3737662,11140745,18.6,unsure,0.5,"tree cover, no clear roof visible",sheet_050.png,4
+3661254,11140747,45.2,garage,0.5,"car parked alongside, plain roof",sheet_050.png,5
+3737656,11140759,47.3,unsure,0.45,"plain gable roof behind house, access unclear",sheet_050.png,6
+3659805,11140772,22.5,other,0.55,"pale patch, not a clear building roof",sheet_050.png,7
+3730979,11140786,66.9,garage,0.5,large rusty roof workshop with gravel access,sheet_050.png,8
+3730995,11140786,28.7,sleepout,0.45,small building in open backyard lawn,sheet_050.png,9
+3689430,11141006,18.0,other,0.5,"open cluttered area beside parked car, no clear roof",sheet_051.png,1
+3689488,11141006,40.3,sleepout,0.45,"small rusty-roof building in garden, no vehicle access",sheet_051.png,2
+3763037,11141011,19.5,other,0.6,"outline on deck edge and tree, no building",sheet_051.png,3
+3763103,11141038,29.2,garage,0.45,old rusty shed in overgrown yard,sheet_051.png,4
+3689493,11141065,48.9,garage,0.8,"at end of driveway, cars parked in front",sheet_051.png,5
+3763118,11141086,36.3,sleepout,0.5,small backyard building near deck,sheet_051.png,6
+3763372,11141243,17.9,other,0.5,looks like caravan or container on lawn,sheet_051.png,7
+3762395,11141300,21.7,unsure,0.4,small lean-to pieces attached to house,sheet_051.png,8
+3762989,11141361,51.1,unsure,0.45,"gable roof building near street, access unclear",sheet_051.png,9
+3689475,11141390,18.9,other,0.5,"see-through roof over plants, greenhouse or planter",sheet_052.png,1
+3689525,11141390,64.8,unsure,0.45,"white roof with dotted pattern, maybe shade house",sheet_052.png,2
+3661071,11141591,34.3,other,0.65,"outline on bare ground patch, no building",sheet_052.png,3
+3710919,11141729,21.0,unsure,0.45,"small pale roof in garden, use unclear",sheet_052.png,4
+3710920,11141729,15.0,garage,0.5,small garden shed against fence,sheet_052.png,5
+3730694,11141949,63.6,garage,0.7,at end of long driveway in front of house,sheet_052.png,6
+3661559,11141959,37.7,sleepout,0.5,"small backyard building among garden, no vehicle access",sheet_052.png,7
+3660207,11141990,52.7,dwelling,0.45,"house-like gable roof in rear yard, 53 m2",sheet_052.png,8
+3661561,11141990,19.3,other,0.5,lattice/pergola structure beside outbuilding,sheet_052.png,9
+3703038,11142011,21.5,other,0.55,"translucent roof beside house, pergola or carport cover",sheet_053.png,1
+3763634,11142204,63.9,dwelling,0.45,house-sized gable roof with own path,sheet_053.png,2
+3672926,11142205,61.1,unsure,0.45,"red roof by pool and driveway, use unclear",sheet_053.png,3
+3661567,11142406,59.0,garage,0.5,large gable shed beside driveway,sheet_053.png,4
+3661058,11142432,75.0,garage,0.55,long driveway ends at this building,sheet_053.png,5
+3730953,11142466,39.5,dwelling,0.45,"gable roof with entry porch, near clothesline",sheet_053.png,6
+3731093,11142482,35.9,other,0.55,"translucent ribbed roof, greenhouse or open shelter",sheet_053.png,7
+3748859,11142871,47.4,garage,0.55,plain roof on driveway near parked car,sheet_053.png,8
+3763070,11143009,71.1,dwelling,0.5,"hip roof house form, 71 m2",sheet_053.png,9
+3763058,11143036,36.0,garage,0.55,plain roof at edge of parking area,sheet_054.png,1
+3763052,11143051,45.3,unsure,0.45,"light roof on house end, conservatory or carport",sheet_054.png,2
+3763501,11143098,59.7,unsure,0.4,"flat roof abutting house, maybe extension",sheet_054.png,3
+3748441,11143265,31.5,garage,0.6,end of driveway near parked cars,sheet_054.png,4
+3696089,11143521,26.8,other,0.6,shade sail over courtyard,sheet_054.png,5
+3696093,11143521,78.0,other,0.45,outline spans shade sail and building part,sheet_054.png,6
+3762983,11143587,26.5,unsure,0.5,under heavy tree cover,sheet_054.png,7
+3730927,11143656,42.3,dwelling,0.45,"gable building in rear yard, no vehicle access",sheet_054.png,8
+3696444,11143972,52.4,garage,0.55,rusty shed by driveway with clutter,sheet_054.png,9
+3764085,11143994,79.8,garage,0.65,"rusty double shed facing parking area, car in front",sheet_055.png,1
+3730933,11144000,20.6,unsure,0.45,"narrow white object, maybe caravan or small shed",sheet_055.png,2
+3737022,11144060,40.8,garage,0.6,on concrete yard beside parking,sheet_055.png,3
+3696727,11144071,25.7,unsure,0.45,small flat-roof unit in row of similar units,sheet_055.png,4
+3696729,11144071,44.2,dwelling,0.45,flat-roof unit with chimney among similar small units,sheet_055.png,5
+3696731,11144071,29.8,unsure,0.4,outline on deck-like roof attached to larger building,sheet_055.png,6
+3751630,11144114,18.1,unsure,0.45,"small structure behind house, shaded",sheet_055.png,7
+3737026,11144307,50.9,garage,0.65,plain white roof fronting driveway/parking,sheet_055.png,8
+3737538,11144350,70.8,dwelling,0.5,house-like roof in rear yard by lawn,sheet_055.png,9
+3660418,11144364,34.8,unsure,0.45,"uniform green surface, roof or turf unclear",sheet_056.png,1
+3660412,11144378,68.3,dwelling,0.5,"house-like gable roof, own gate and yard",sheet_056.png,2
+3730280,11144379,39.0,unsure,0.45,"dark green surface beside house, unclear roof",sheet_056.png,3
+3731349,11144379,70.7,unsure,0.45,"roof abutting main house and deck, maybe extension",sheet_056.png,4
+3731353,11144392,60.7,garage,0.5,gable shed near driveway and parked vehicles,sheet_056.png,5
+3696101,11144406,23.2,garage,0.7,small roof on driveway beside parked car,sheet_056.png,6
+3689505,11144443,43.8,garage,0.55,at end of concrete driveway,sheet_056.png,7
+3689509,11144443,35.6,sleepout,0.5,backyard building with deck facing lawn,sheet_056.png,8
+3764047,11144450,17.9,unsure,0.5,"outline over shrubs, no clear roof",sheet_056.png,9
+3764050,11144450,37.7,garage,0.6,at end of concrete driveway,sheet_057.png,1
+3690238,11144473,43.0,garage,0.65,rusty roof on driveway pad,sheet_057.png,2
+3752073,11144637,15.3,unsure,0.45,"narrow dark object beside house, maybe lean-to or vehicle",sheet_057.png,3
+3660416,11144709,43.2,garage,0.55,plain roof beside long driveway,sheet_057.png,4
+3737242,11144744,58.9,dwelling,0.45,"sizeable building facing backyard lawn, no vehicle access",sheet_057.png,5
+3660408,11144745,38.0,garage,0.5,rusty shed in cluster of outbuildings,sheet_057.png,6
+3730997,11144751,52.9,garage,0.5,carport-like roof beside parked cars,sheet_057.png,7
+3659813,11144792,15.3,other,0.6,"outline on driveway, no building",sheet_057.png,8
+3660210,11144792,41.8,unsure,0.45,"roof among cluttered yards, use unclear",sheet_057.png,9
+3690490,11144950,56.6,dwelling,0.5,rear-yard gable building near clothesline and gardens,sheet_058.png,1
+3690492,11144950,58.2,garage,0.5,"in line with driveway, car parked at front",sheet_058.png,2
+3689457,11144995,86.5,garage,0.5,large gable shed at driveway end,sheet_058.png,3
+3754050,11145053,18.7,other,0.6,"outline on lawn patch, no building",sheet_058.png,4
+3660214,11145105,39.3,unsure,0.45,"small hip roof between yards, access unclear",sheet_058.png,5
+3737929,11145138,51.0,garage,0.5,translucent roof by street-front driveway,sheet_058.png,6
+3660217,11145148,42.4,unsure,0.45,"hip roof beside gravel drive, use unclear",sheet_058.png,7
+3730500,11145197,42.6,unsure,0.5,dark roof in tree shade,sheet_058.png,8
+2647712,11145391,80.1,dwelling,0.5,"large separate house-form roof, 80 m2",sheet_058.png,9
+2648191,11145391,28.2,unsure,0.45,dark roof partly shaded between buildings,sheet_059.png,1
+3660608,11145410,43.0,garage,0.6,rusty roof at driveway edge with cars,sheet_059.png,2
+3737725,11145430,31.9,unsure,0.45,small building on lawn beside driveway,sheet_059.png,3
+3660612,11145454,17.4,garage,0.5,lean-to on cluttered shed by driveway,sheet_059.png,4
+3660596,11145484,51.4,garage,0.5,behind house at end of driveway with cars,sheet_059.png,5
+3660609,11145484,18.4,garage,0.5,small storage shed in backyard,sheet_059.png,6
+3697203,11145671,20.5,other,0.45,"bright green surface, likely turf or court",sheet_059.png,7
+2648503,11145730,35.2,unsure,0.45,roof by patio next to house,sheet_059.png,8
+3660599,11145860,60.4,unsure,0.45,old roof among trees in backyard,sheet_059.png,9
+3696485,11146116,30.2,sleepout,0.5,small backyard building beside deck and garden,sheet_060.png,1
+3764344,11146136,51.1,other,0.6,outline mostly on vacant overgrown land,sheet_060.png,2
+3697215,11146145,29.9,other,0.5,"glazed roof, likely greenhouse or conservatory",sheet_060.png,3
+3764080,11146161,29.8,garage,0.45,"small shed off driveway, cluttered surrounds",sheet_060.png,4
+3697231,11146172,66.3,dwelling,0.45,66 m2 roof with porch in backyard,sheet_060.png,5
+3763534,11146199,78.2,dwelling,0.6,"house-form roof, appears to be main house",sheet_060.png,6
+3763537,11146199,24.7,garage,0.55,attached to house end beside parked cars,sheet_060.png,7
+3737119,11146248,21.8,other,0.6,"framed translucent roof in vegetable garden, greenhouse",sheet_060.png,8
+3737470,11146257,39.0,garage,0.6,plain roof beside driveway with car,sheet_060.png,9
+3737457,11146266,16.5,garage,0.5,small storage shed at front fence,sheet_061.png,1
+3696693,11146500,85.3,dwelling,0.45,"large building with own lawn and clothesline, cars beside",sheet_061.png,2
+3696685,11146586,51.2,dwelling,0.5,"L-shaped roof in garden, no vehicle access",sheet_061.png,3
+3696179,11146598,76.8,dwelling,0.5,"house-form L roof, 77 m2",sheet_061.png,4
+3731086,11146758,54.9,garage,0.55,long narrow rusty roof by parked cars,sheet_061.png,5
+3696675,11146828,23.7,other,0.5,"open frame with clutter, no solid roof",sheet_061.png,6
+3674430,11146838,61.5,unsure,0.5,"outline mostly over trees, small roof partly visible",sheet_061.png,7
+3674431,11146852,25.0,unsure,0.45,"narrow roof among trees, use unclear",sheet_061.png,8
+3674432,11146852,74.7,dwelling,0.5,75 m2 house-sized roof in vegetated rear,sheet_061.png,9
+3696477,11147015,34.9,unsure,0.45,"hip roof on lawn near driveway, could be either",sheet_062.png,1
+3696969,11147033,20.6,unsure,0.45,"small dark roof on lawn, shed or sleepout",sheet_062.png,2
+3689922,11147050,83.9,unsure,0.45,large roof with skylights near driveway,sheet_062.png,3
+3697024,11147072,30.8,unsure,0.5,partly hidden under tree by driveway,sheet_062.png,4
+3697026,11147080,65.6,unsure,0.45,"L-shaped roof at driveway end, house-like form",sheet_062.png,5
+3731470,11147107,29.5,other,0.5,pergola or open deck cover with plants,sheet_062.png,6
+3749820,11147132,41.7,garage,0.55,two-part roof beside driveway with boat/jetski,sheet_062.png,7
+3749802,11147402,21.8,garage,0.55,small roof by concrete driveway,sheet_062.png,8
+3655874,11147499,51.6,unsure,0.45,hip roof beside driveway with car,sheet_062.png,9
+3696456,11147604,17.4,unsure,0.5,small object under overgrown vegetation,sheet_063.png,1
+3710456,11147631,47.1,garage,0.6,behind house on driveway beside parked cars,sheet_063.png,2
+3710461,11147634,35.2,garage,0.6,at end of parking area with car,sheet_063.png,3
+3710409,11147643,27.6,unsure,0.45,small white roof cluster on concrete yard,sheet_063.png,4
+3710436,11147643,18.2,garage,0.5,small roof on concrete beside driveway,sheet_063.png,5
+3710437,11147643,17.7,garage,0.5,small rusty storage shed in garden,sheet_063.png,6
+3710438,11147643,22.6,garage,0.55,rusty roof alongside driveway,sheet_063.png,7
+3710439,11147646,52.9,garage,0.5,rusty roof beside long gravel driveway,sheet_063.png,8
+3710385,11147652,15.4,garage,0.45,tiny shed in open paddock,sheet_063.png,9
+3710394,11147652,66.4,unsure,0.45,derelict rusty building in paddock,sheet_064.png,1
+3710395,11147652,60.0,other,0.6,"outline over open frame/ruin, no roof",sheet_064.png,2
+3672986,11147663,81.2,garage,0.45,irregular sheds on driveway with clutter,sheet_064.png,3
+3672998,11147677,54.0,unsure,0.45,hip roof surrounded by car parking,sheet_064.png,4
+3672996,11147679,26.0,other,0.65,"outline on car park space, no building",sheet_064.png,5
+3673456,11147681,46.7,garage,0.5,carport-like light roof over parked car,sheet_064.png,6
+3656518,11147741,22.8,garage,0.5,small roof at house front beside parked cars,sheet_064.png,7
+3656519,11147741,79.7,dwelling,0.55,"house-like roof in garden setting, 80 m2",sheet_064.png,8
+3749708,11148306,79.8,unsure,0.45,"roof with solar abutting main house, maybe extension",sheet_064.png,9
+3749793,11148309,43.9,garage,0.55,beside house at driveway with parked car,sheet_065.png,1
+3749244,11148346,17.5,unsure,0.45,small pale roof partly hidden in garden,sheet_065.png,2
+3656392,11148457,43.3,dwelling,0.45,"hip-roof building on backyard lawn, no vehicle access",sheet_065.png,3
+3689289,11149125,34.0,garage,0.6,at end of driveway,sheet_065.png,4
+3676911,11149162,31.8,other,0.6,"bare slab or ruin, no roof",sheet_065.png,5
+3689282,11149165,82.7,garage,0.55,plain roof on driveway beside car,sheet_065.png,6
+3689300,11149165,27.9,garage,0.55,small roof on concrete yard near car,sheet_065.png,7
+3676915,11149172,19.3,other,0.5,looks like caravan or container under tree,sheet_065.png,8
+3676916,11149172,65.1,other,0.65,"outline on bare ground, no building",sheet_065.png,9
+3676967,11149182,15.4,garage,0.45,small dark farm shed or pen,sheet_066.png,1
+3676968,11149182,23.7,garage,0.45,small shed in paddock,sheet_066.png,2
+3676960,11149195,28.3,garage,0.55,beside gravel driveway among clutter,sheet_066.png,3
+3676963,11149195,36.1,other,0.5,"glazed framed structure, likely greenhouse",sheet_066.png,4
+3749601,11149197,23.8,other,0.5,"dark framed lean-to, conservatory or pergola",sheet_066.png,5
+3676986,11149550,42.2,unsure,0.45,"gable roof abutting main house, maybe attached garage",sheet_066.png,6
+3676988,11149550,55.1,other,0.75,"outline on empty grass, no building",sheet_066.png,7
+3676989,11149550,45.1,unsure,0.45,standalone tall building in paddock with timber pile,sheet_066.png,8
+3657172,11149648,49.3,dwelling,0.45,hip roof in backyard by garden beds,sheet_066.png,9
+3656682,11149695,52.3,other,0.45,"translucent ribbed roof, likely carport or greenhouse",sheet_067.png,1
+3656033,11149911,72.2,dwelling,0.45,"72 m2 gable building between houses, own lawn",sheet_067.png,2
+3689299,11149948,26.1,unsure,0.5,"outline under tree, no roof visible",sheet_067.png,3
+3689303,11149948,44.4,dwelling,0.45,"separate gable building beside house, garden access",sheet_067.png,4
+3689306,11149948,36.9,other,0.6,"outline on driveway with car, no building",sheet_067.png,5
+3749704,11149996,27.7,other,0.6,outline on bare ground patch,sheet_067.png,6
+3656386,11150027,57.2,unsure,0.45,outline offset from gable building in yard,sheet_067.png,7
+3754009,11150355,56.1,garage,0.7,"end of concrete driveway, cars parked beside",sheet_067.png,8
+3762465,11150414,24.3,garage,0.6,small roof on driveway pad,sheet_067.png,9
+3762468,11150414,25.8,garage,0.55,narrow roof at driveway edge,sheet_068.png,1
+3749751,11150707,40.3,garage,0.65,end of driveway with car parked,sheet_068.png,2
+3656391,11150828,37.9,sleepout,0.5,"small building mid-lawn, no vehicle access",sheet_068.png,3
+3656187,11151607,44.9,garage,0.55,beside driveway parking with cars,sheet_068.png,4
+3689223,11151692,64.8,unsure,0.45,gable roof near pool and driveway,sheet_068.png,5
+3689230,11151692,33.6,unsure,0.45,flat white roof by pool next to house,sheet_068.png,6
+3656361,11151950,25.4,other,0.5,"translucent ribbed roof, pergola or greenhouse",sheet_068.png,7
+3652700,11152313,20.4,garage,0.5,small storage shed at back fence,sheet_068.png,8
+3653014,11152342,25.2,unsure,0.45,flat roof attached behind house,sheet_068.png,9
+3653016,11152342,27.3,unsure,0.45,small roof between houses by lawn,sheet_069.png,1
+3689217,11152438,35.0,other,0.45,"glazed structure under trees, likely glasshouse",sheet_069.png,2
+3690845,11152448,28.7,garage,0.5,attached to shed at concrete drive with cars,sheet_069.png,3
+3652734,11152720,35.7,sleepout,0.5,small building facing backyard lawn,sheet_069.png,4
+3653192,11152720,48.8,garage,0.7,cars parked right in front on driveway,sheet_069.png,5
+3653132,11152763,59.2,garage,0.6,on concrete yard beside driveway,sheet_069.png,6
+3653140,11153054,27.2,garage,0.5,small roof by concrete driveway,sheet_069.png,7
+3653143,11153082,16.8,garage,0.45,tiny shed on fence line,sheet_069.png,8
+3730738,11153110,81.9,dwelling,0.5,"large house-form L roof, 82 m2",sheet_069.png,9
+3656752,11153521,39.1,garage,0.6,by street-side driveway with truck parked,sheet_070.png,1
+3749610,11153656,37.6,unsure,0.45,"glazed long roof in bush, cabin or greenhouse",sheet_070.png,2
+3749614,11153656,27.0,unsure,0.55,dense tree canopy over outline,sheet_070.png,3
+3749616,11153656,24.2,unsure,0.55,dense tree canopy over outline,sheet_070.png,4
+3762120,11154150,51.5,other,0.5,"outline over garden trees, no clear building",sheet_070.png,5
+3688970,11154199,88.2,dwelling,0.5,"large separate roof beside lawn, 88 m2",sheet_070.png,6
+3653623,11154312,44.4,unsure,0.45,roof beside house near lawn and clothesline,sheet_070.png,7
+3677686,11154415,44.1,unsure,0.45,dark roof in bush with clutter around,sheet_070.png,8
+3677684,11154441,26.7,other,0.7,"outline on open grass, no building",sheet_070.png,9
+3677685,11154441,22.2,other,0.6,"raised garden bed in paddock, not a building",sheet_071.png,1
+3689434,11154586,17.8,other,0.55,covered trailer or boat on driveway,sheet_071.png,2
+3676951,11154811,18.1,other,0.55,caravan or motorhome beside parked car,sheet_071.png,3
+3677654,11154811,28.7,other,0.7,"outline on lawn, no building",sheet_071.png,4
+3656560,11154888,34.3,unsure,0.5,dark object in tree shadow,sheet_071.png,5
+3656593,11154888,27.1,unsure,0.45,"small structure by pool steps, pool shed or deck",sheet_071.png,6
+3656615,11154888,51.1,dwelling,0.45,51 m2 gable building in garden near pool,sheet_071.png,7
+3689001,11154994,24.6,garage,0.45,small roof among cluttered sheds,sheet_071.png,8
+3653178,11155039,69.5,dwelling,0.5,separate 70 m2 roof beside lawn,sheet_071.png,9
+3653185,11155054,46.1,unsure,0.45,"long narrow roof on boundary, shed or caravan",sheet_072.png,1
+3653170,11155088,27.4,garage,0.6,at gravel parking area,sheet_072.png,2
+3653163,11155421,38.1,sleepout,0.45,small backyard building by vegetable garden,sheet_072.png,3
+3754018,11155633,15.7,garage,0.45,small shed beside pool,sheet_072.png,4
+3754029,11155633,23.6,garage,0.55,storage shed next to water tanks,sheet_072.png,5
+3754033,11155661,79.7,garage,0.5,long farm shed beside vehicle track,sheet_072.png,6
+3653669,11155809,26.5,unsure,0.45,white roof at edge near house,sheet_072.png,7
+3656174,11156027,34.3,garage,0.6,end of driveway with parked cars,sheet_072.png,8
+3656549,11156040,15.0,unsure,0.5,"outline among trees, nothing clear",sheet_072.png,9
+3656551,11156053,18.5,garage,0.5,"small shed among trees, likely storage",sheet_073.png,1
+3652925,11156239,33.3,other,0.55,"outline over paved/patio area, no clear roof",sheet_073.png,2
+3653644,11156239,68.0,other,0.55,"translucent roof in garden, greenhouse-like",sheet_073.png,3
+3656110,11156310,31.3,garage,0.75,shed beside driveway with car parked,sheet_073.png,4
+3653638,11156665,24.2,garage,0.7,rusty shed at driveway end beside car,sheet_073.png,5
+3653635,11156685,44.0,garage,0.6,hip-roof building on driveway next to house,sheet_073.png,6
+3657091,11156930,70.3,unsure,0.5,"large hip roof on paved yard, garage or dwelling",sheet_073.png,7
+3689020,11156978,42.9,dwelling,0.55,"separate hip-roof building on lawn, steps",sheet_073.png,8
+3655927,11157242,52.9,dwelling,0.6,hip-roof building in back yard with garden,sheet_073.png,9
+3656423,11157626,66.7,dwelling,0.6,"separate building in back lawn, stepping-stone path",sheet_074.png,1
+3655718,11157722,23.3,sleepout,0.45,small building near house in garden,sheet_074.png,2
+3653262,11157864,42.7,garage,0.55,at driveway end with cars in front,sheet_074.png,3
+3653233,11157880,44.1,garage,0.7,corrugated shed at end of long driveway,sheet_074.png,4
+3655773,11158040,19.0,garage,0.7,small shed at driveway end beside house,sheet_074.png,5
+3730031,11158161,26.7,sleepout,0.6,small building in back yard with path,sheet_074.png,6
+3730033,11158161,59.5,unsure,0.5,red-roof building on paved court with car,sheet_074.png,7
+3653226,11158476,41.3,garage,0.6,long narrow shed along driveway,sheet_074.png,8
+3655511,11158563,25.2,unsure,0.5,appears attached to rear of main house,sheet_074.png,9
+3656475,11158798,69.4,dwelling,0.5,L-shaped house-like building with garden around,sheet_075.png,1
+3652591,11158917,42.5,dwelling,0.5,"separate building on lawn, no vehicle access",sheet_075.png,2
+3652590,11158931,56.9,garage,0.6,beside parked cars on driveway,sheet_075.png,3
+3652955,11158991,45.2,other,0.55,"outline over overgrown vegetation, no roof visible",sheet_075.png,4
+3690828,11159124,80.4,unsure,0.5,large roof with vents at driveway end,sheet_075.png,5
+3749673,11159136,35.0,unsure,0.45,"shaded dark roof behind house, unclear use",sheet_075.png,6
+3749661,11159152,36.0,sleepout,0.55,small building beside pool and lawn,sheet_075.png,7
+3690833,11159170,79.9,unsure,0.5,"large roof under trees near driveway, van",sheet_075.png,8
+3690824,11159184,41.7,dwelling,0.5,separate building in garden behind house,sheet_075.png,9
+3656170,11159272,39.6,dwelling,0.5,"back-lawn building with solar panels, paved access",sheet_076.png,1
+3730776,11159272,64.7,garage,0.5,flat roof building beside driveway with car,sheet_076.png,2
+3690796,11159425,19.4,unsure,0.6,"fully under tree canopy, no roof visible",sheet_076.png,3
+3749680,11159485,44.2,garage,0.55,beside cars parked on driveway area,sheet_076.png,4
+3656161,11159529,44.4,unsure,0.5,"white roof under trees, car nearby",sheet_076.png,5
+3652956,11159619,44.7,dwelling,0.45,separate red-roof building behind house in garden,sheet_076.png,6
+3652962,11159645,35.3,garage,0.7,at driveway end with cars parked,sheet_076.png,7
+3652961,11159658,30.2,garage,0.55,small building at driveway behind cars,sheet_076.png,8
+3749402,11159860,17.1,garage,0.55,small storage shed in yard,sheet_076.png,9
+3749613,11159878,16.2,other,0.5,"small open structure on paved courtyard, gazebo-like",sheet_077.png,1
+3656763,11159941,57.6,garage,0.6,at end of gravel yard/driveway,sheet_077.png,2
+3657024,11159963,41.3,unsure,0.45,"abuts main house, could be attached garage",sheet_077.png,3
+3657026,11159963,44.3,garage,0.55,between houses beside parked cars,sheet_077.png,4
+3754045,11159973,51.6,garage,0.5,corrugated shed in paddock near drive,sheet_077.png,5
+3754607,11159973,56.7,other,0.85,"swimming pool, blue water visible",sheet_077.png,6
+3652913,11160134,39.9,garage,0.6,long narrow shed alongside driveway,sheet_077.png,7
+3652912,11160156,41.0,unsure,0.45,"corrugated building in back yard, use unclear",sheet_077.png,8
+3753998,11160335,32.9,garage,0.5,isolated shed in paddock,sheet_077.png,9
+3753999,11160335,32.6,other,0.6,"outline over shaded garden frame/tank, no roof",sheet_078.png,1
+3754000,11160335,16.0,garage,0.55,small storage shed in paddock,sheet_078.png,2
+3754004,11160335,16.5,other,0.8,"outline on empty grass, no building",sheet_078.png,3
+3656680,11160512,37.1,garage,0.7,at driveway beside parked cars,sheet_078.png,4
+3749854,11160625,27.9,other,0.55,"garden frame/greenhouse remnants, no solid roof",sheet_078.png,5
+3730730,11160976,26.9,garage,0.55,small shed at end of driveway by house,sheet_078.png,6
+3657215,11161443,63.6,dwelling,0.5,"hip-roof pavilion beside house, lawn around",sheet_078.png,7
+3702875,11161690,43.9,other,0.6,octagonal gazebo on paved area,sheet_078.png,8
+3749612,11161804,40.8,unsure,0.55,"dark shade near driveway, roof not discernible",sheet_078.png,9
+3652704,11161993,18.7,garage,0.5,small shed against back fence,sheet_079.png,1
+3703071,11162294,53.3,dwelling,0.45,house-like roof with bump-out beside driveway,sheet_079.png,2
+3730124,11162573,35.3,sleepout,0.55,small building in back lawn,sheet_079.png,3
+3730433,11162573,18.4,other,0.6,"outline over trees/garden, no roof",sheet_079.png,4
+3729924,11162585,18.0,other,0.85,"empty grass section, no building",sheet_079.png,5
+3749508,11162635,31.8,other,0.6,"garden/deck area, no roof visible",sheet_079.png,6
+3749510,11162675,23.9,garage,0.55,small rural storage shed in long grass,sheet_079.png,7
+3730203,11162680,30.5,sleepout,0.5,small building behind house on lawn,sheet_079.png,8
+3730709,11162712,34.5,unsure,0.5,"light roof on lawn, maybe open gazebo",sheet_079.png,9
+3652694,11163341,88.5,unsure,0.5,"large front building at street driveway, garage or house",sheet_080.png,1
+3677711,11163529,58.0,garage,0.65,at driveway end with cars parked,sheet_080.png,2
+3677620,11163546,54.0,unsure,0.45,L-shape between buildings near pool,sheet_080.png,3
+3677698,11163546,79.6,dwelling,0.5,L-shaped building with lean-to amid gardens,sheet_080.png,4
+3730755,11163556,28.9,garage,0.75,at end of driveway with car in front,sheet_080.png,5
+3730702,11163577,41.4,dwelling,0.45,"separate building in yard, house-like roof",sheet_080.png,6
+3751613,11163805,57.9,unsure,0.5,"abuts rear of main house, maybe extension",sheet_080.png,7
+3657015,11163812,70.6,unsure,0.5,"translucent roof next to house, maybe covered area",sheet_080.png,8
+3672827,11163845,42.1,other,0.6,"translucent roof beside house, carport/pergola",sheet_080.png,9
+3677631,11163910,43.6,dwelling,0.55,separate building with solar panels in back garden,sheet_081.png,1
+3656661,11163940,46.0,other,0.65,"outline on bare paved/gravel area, no roof",sheet_081.png,2
+3750466,11164024,23.0,sleepout,0.5,small hip-roof room in garden by veg plots,sheet_081.png,3
+3652643,11164125,37.9,garage,0.65,on paved parking area beside cars,sheet_081.png,4
+3730224,11164202,50.4,dwelling,0.55,hip-roof building in back lawn with path,sheet_081.png,5
+3730226,11164217,32.0,garage,0.65,on driveway with car parked beside,sheet_081.png,6
+3730222,11164277,37.9,garage,0.55,on paved area at driveway,sheet_081.png,7
+3730149,11164308,41.1,dwelling,0.45,separate building in back garden,sheet_081.png,8
+3656650,11164309,26.7,sleepout,0.45,small building beside house on lawn,sheet_081.png,9
+3656568,11164341,16.3,unsure,0.55,"under tree canopy, roof not visible",sheet_082.png,1
+3702874,11164402,17.9,sleepout,0.45,"small white roof in garden, no vehicle access",sheet_082.png,2
+3730133,11165166,26.3,sleepout,0.5,small building on lawn behind house,sheet_082.png,3
+3677332,11165190,15.2,unsure,0.5,dark small outline in garden shade,sheet_082.png,4
+3656075,11165485,23.8,other,0.55,"translucent roof against house, pergola/conservatory",sheet_082.png,5
+3655810,11165491,63.3,garage,0.6,at driveway with car parked in front,sheet_082.png,6
+3729952,11165495,52.2,garage,0.55,on paved area at end of driveway,sheet_082.png,7
+3677351,11165515,43.1,unsure,0.55,mostly hidden under flowering tree,sheet_082.png,8
+3677352,11165528,82.0,unsure,0.5,"outline mostly over paved court, partial roof",sheet_082.png,9
+3677342,11165582,74.2,unsure,0.5,large gable building beside driveway and lawn,sheet_083.png,1
+3730701,11165594,62.9,unsure,0.5,"large green roof in back yard, use unclear",sheet_083.png,2
+3677390,11165596,66.6,garage,0.6,beside car on wide paved driveway,sheet_083.png,3
+3677753,11165911,81.4,garage,0.55,shed with rusty lean-to at concrete pad end,sheet_083.png,4
+3730184,11166215,41.3,unsure,0.5,"dark roof in back yard, shaded",sheet_083.png,5
+3677722,11166333,77.3,unsure,0.5,"irregular roof beside parked car, could be home",sheet_083.png,6
+3703087,11166620,53.7,dwelling,0.55,separate building in back lawn with path,sheet_083.png,7
+3689458,11166699,81.6,dwelling,0.6,"irregular footprint with deck/pergola, garden",sheet_083.png,8
+3656805,11166700,81.6,unsure,0.5,large building at driveway end with lawn,sheet_083.png,9
+3730858,11166730,36.4,garage,0.5,at driveway turning area beside lawn,sheet_084.png,1
+3656800,11166742,81.5,unsure,0.5,"large street-front building, part translucent roof",sheet_084.png,2
+3656594,11166777,60.0,unsure,0.5,"twin long roof beside main, could be unit or shed",sheet_084.png,3
+3656596,11166777,74.1,unsure,0.5,"twin long roof beside other, unit or shed",sheet_084.png,4
+3730857,11166788,82.5,dwelling,0.5,large separate building on back lawn,sheet_084.png,5
+3656641,11166798,74.4,dwelling,0.6,L-shaped house-like roof in garden,sheet_084.png,6
+3657180,11166798,18.2,sleepout,0.45,small roof among garden trees,sheet_084.png,7
+3751009,11167133,15.4,other,0.6,"outline over grass strip, no building",sheet_084.png,8
+3750722,11167187,56.3,garage,0.5,dark roof with cars parked alongside,sheet_084.png,9
+3655457,11167400,60.1,unsure,0.5,"shaded dark roof near street, use unclear",sheet_085.png,1
+3750994,11167545,55.3,garage,0.5,at end of long driveway,sheet_085.png,2
+3750995,11167545,17.0,garage,0.5,small structure beside driveway behind house,sheet_085.png,3
+3750993,11167577,47.8,unsure,0.5,"roof partly hidden by tree, car nearby",sheet_085.png,4
+3690131,11167999,76.8,garage,0.5,"on driveway between houses, cars parked",sheet_085.png,5
+3689118,11168290,44.2,dwelling,0.5,L-shaped building in back garden with path,sheet_085.png,6
+3750596,11168303,20.4,sleepout,0.5,small white roof in back yard,sheet_085.png,7
+3656710,11168327,35.7,other,0.5,"white canopy on lawn, gazebo/marquee-like",sheet_085.png,8
+3670905,11168424,44.7,unsure,0.5,shaded outline attached near house rear,sheet_085.png,9
+3670940,11168469,58.8,garage,0.55,on paved yard among outbuildings,sheet_086.png,1
+3730121,11168610,43.0,garage,0.5,beside house on paved driveway,sheet_086.png,2
+3656629,11168688,62.0,dwelling,0.5,irregular roof in garden away from driveway,sheet_086.png,3
+3751058,11168730,42.1,garage,0.55,beside driveway with parked cars,sheet_086.png,4
+3656600,11168918,23.4,sleepout,0.5,small roof in back yard with path,sheet_086.png,5
+3750206,11169107,15.4,garage,0.5,"small shed on lawn, likely storage",sheet_086.png,6
+3751017,11169119,45.8,garage,0.6,off street driveway with cars nearby,sheet_086.png,7
+3751011,11169189,47.1,garage,0.65,at driveway end with cars in front,sheet_086.png,8
+3670930,11169684,40.8,garage,0.55,matching roof beside house at driveway,sheet_086.png,9
+3670933,11169684,32.3,sleepout,0.45,small room beside house near garden,sheet_087.png,1
+3656581,11169804,29.3,other,0.55,"car visible inside outline, open carport",sheet_087.png,2
+3751333,11169902,42.5,unsure,0.5,"striped translucent roof on lawn, maybe pergola",sheet_087.png,3
+3656151,11169929,70.5,dwelling,0.55,separate house-like L-shape on lawn,sheet_087.png,4
+3703212,11169933,75.2,unsure,0.5,"long narrow building along fence, use unclear",sheet_087.png,5
+3656508,11170212,28.9,unsure,0.45,"slatted-roof cabin on lawn, unclear use",sheet_087.png,6
+3656509,11170212,45.3,unsure,0.45,white roof on paved area beside car,sheet_087.png,7
+3656510,11170212,20.5,sleepout,0.4,small slatted-roof cabin on lawn,sheet_087.png,8
+3676970,11170325,29.3,other,0.55,"outline over vegetation, no clear roof",sheet_087.png,9
+3676971,11170325,19.2,other,0.55,"outline over scrub, no building visible",sheet_088.png,1
+3754046,11170337,22.9,garage,0.55,small rusty storage shed in rural yard,sheet_088.png,2
+3754047,11170337,16.2,garage,0.6,small shed beside gravel yard with trailer,sheet_088.png,3
+3754048,11170337,64.7,garage,0.7,"large gable shed on gravel yard, car near",sheet_088.png,4
+3677007,11170392,42.3,garage,0.6,beside house on driveway,sheet_088.png,5
+3670908,11170483,46.3,garage,0.6,beside house with vehicle track from street,sheet_088.png,6
+3689035,11170636,57.5,garage,0.6,at end of paved driveway,sheet_088.png,7
+3656540,11170699,42.0,unsure,0.5,"dark green cover, maybe shade cloth",sheet_088.png,8
+3677003,11170735,47.4,unsure,0.5,"red roof by construction site, unclear",sheet_088.png,9
+3676949,11170770,24.8,other,0.55,outline over parked vehicle/trailer on paving,sheet_089.png,1
+3656534,11171027,34.4,sleepout,0.45,small two-part building in garden,sheet_089.png,2
+3677653,11171212,32.5,unsure,0.45,small building behind house near paved yard,sheet_089.png,3
+3677658,11171244,52.4,unsure,0.5,"green roof between houses, partly tree-covered",sheet_089.png,4
+3677662,11171289,53.6,garage,0.55,attached to house at street driveway,sheet_089.png,5
+3677652,11171511,32.4,unsure,0.5,light roof in bush clearing,sheet_089.png,6
+3677665,11171555,49.2,unsure,0.55,dark roof under tree cover,sheet_089.png,7
+3677671,11171587,48.5,garage,0.55,matching roof at driveway beside house,sheet_089.png,8
+3677672,11171587,61.5,unsure,0.55,outline mostly under trees beside house,sheet_089.png,9
+3703090,11171593,38.1,sleepout,0.5,small building beside pool and lawn,sheet_090.png,1
+3749652,11172160,49.1,dwelling,0.45,building beside round deck and garden,sheet_090.png,2
+3749658,11172173,38.3,garage,0.5,at end of paved driveway beside lawn,sheet_090.png,3
+3656532,11172233,40.7,garage,0.5,beside driveway among gardens,sheet_090.png,4
+3656224,11172596,16.6,garage,0.55,small storage shed on lawn,sheet_090.png,5
+3710630,11172884,58.8,garage,0.55,"at end of paved yard, part translucent roof",sheet_090.png,6
+3703118,11172955,39.3,garage,0.6,at driveway end beside car,sheet_090.png,7
+3710619,11173228,68.1,other,0.5,"translucent panel roof, carport/greenhouse-like",sheet_090.png,8
+3749663,11173359,42.2,unsure,0.5,roof between driveway and back lawn,sheet_090.png,9
+3749664,11173374,68.2,garage,0.6,"beside house at driveway, cars in front",sheet_091.png,1
+3656530,11173423,35.1,other,0.6,outline over paved patio with furniture,sheet_091.png,2
+3749605,11173636,19.4,sleepout,0.4,"small room beside pool, maybe pool house",sheet_091.png,3
+3750806,11173636,37.6,garage,0.5,beside house near driveway,sheet_091.png,4
+3655972,11173675,27.8,sleepout,0.5,small building in back yard garden,sheet_091.png,5
+3750804,11173681,83.6,unsure,0.5,"long dark roof on lawn, unclear use",sheet_091.png,6
+3656574,11173705,43.1,unsure,0.45,hip roof between house and driveway,sheet_091.png,7
+3703111,11174568,56.7,garage,0.6,at end of driveway with car,sheet_091.png,8
+3750978,11174724,20.3,garage,0.5,small shed beside house near driveway,sheet_091.png,9
+3749755,11174915,55.3,garage,0.6,abuts house at driveway turning area,sheet_092.png,1
+3749744,11175311,34.7,garage,0.6,"abuts house at driveway end, car nearby",sheet_092.png,2
+3653038,11180424,16.6,unsure,0.45,narrow lean-to strip between houses,sheet_092.png,3
+3696165,11180934,44.8,unsure,0.5,"flat green surface, roof or turf unclear",sheet_092.png,4
+3695978,11180937,44.1,unsure,0.5,flat green surface beside parked car,sheet_092.png,5
+3695916,11180943,18.4,unsure,0.5,"part of long white roof, not separate building",sheet_092.png,6
+3696167,11180943,42.3,unsure,0.5,"part of long white roof building, unclear",sheet_092.png,7
+3695918,11180948,55.9,garage,0.55,at driveway end near parked car,sheet_092.png,8
+3655946,11181643,41.7,unsure,0.5,link building between two houses,sheet_092.png,9
+3656379,11183750,18.8,other,0.6,outline over part of main house roof,sheet_093.png,1
+3731163,11452162,35.9,other,0.6,outline over part of new house and lawn,sheet_093.png,2
+3730505,11456153,62.0,dwelling,0.55,separate building with deck around,sheet_093.png,3
+3738059,11472775,27.0,other,0.55,outline over parked car between houses,sheet_093.png,4
+3689768,11478399,26.7,other,0.65,outline mostly over courtyard lawn,sheet_093.png,5
+3710459,11483939,29.8,other,0.6,"part of terraced housing roof, not separate",sheet_093.png,6
+3697463,11484050,17.2,other,0.55,outline over part of house roof,sheet_093.png,7
+3754017,11490109,31.1,other,0.6,outline over trees on vacant land,sheet_093.png,8
+3696020,11490447,38.6,other,0.65,outline over parking area with cars,sheet_093.png,9
+3696038,11490448,42.5,other,0.7,"outline over grass and scrub, no building",sheet_094.png,1
+3737101,11493296,43.0,other,0.65,outline over driveway with parked car,sheet_094.png,2
+3737599,11494666,29.1,other,0.75,outline over empty lawn,sheet_094.png,3
+3690228,11498120,32.3,other,0.5,outline over car/carport area between houses,sheet_094.png,4
+3688981,11502182,57.9,other,0.6,outline over part of house roof and lawn,sheet_094.png,5
+3656543,11507344,18.8,unsure,0.45,dark lean-to against rear of house,sheet_094.png,6
+3695968,11520680,42.9,garage,0.55,beside house at driveway end,sheet_094.png,7
+3653408,11524440,22.4,other,0.55,outline over deck/part of house,sheet_094.png,8
+3736558,11532440,34.8,other,0.55,outline over house roof edge and paving,sheet_094.png,9
+3730310,11540787,23.8,other,0.7,outline over car on driveway,sheet_095.png,1
+3672760,11543080,25.4,other,0.6,outline over part of house roof,sheet_095.png,2
+3656709,11544425,44.8,unsure,0.45,"white flat roof against house, carport or room",sheet_095.png,3
+3763941,11550425,20.9,other,0.6,outline over part of house roof,sheet_095.png,4
+3656372,11571357,45.0,dwelling,0.45,separate building in back garden with paths,sheet_095.png,5
+3749806,11574378,39.1,garage,0.5,at end of paved area beside house,sheet_095.png,6
+3672876,11576312,46.8,unsure,0.5,roof at back of section near materials,sheet_095.png,7
+3674204,11582763,49.1,unsure,0.5,dark roof by painted play-area asphalt,sheet_095.png,8
+3674207,11582763,47.6,other,0.7,"shiny blue cover, likely pool cover/tarp",sheet_095.png,9
