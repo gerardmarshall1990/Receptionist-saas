@@ -97,6 +97,8 @@ def area_status(key: str, log_path: str, state: dict) -> dict:
                 row["total"] = int(m[1].replace(",", ""))
 
     sites = _read(gpkg, "sites", ["site_id"])
+    if sites is None:                     # written at the end of ingest; council_sites exists from the start
+        sites = _read(gpkg, "council_sites", ["PROPERTYID"])
     if sites is not None:
         row["total"] = len(sites)
     elif frac and stage == "M1 ingest":
@@ -149,7 +151,9 @@ def area_status(key: str, log_path: str, state: dict) -> dict:
     done = (stage == "M3 placement" and frac and frac[0] >= frac[1] and os.path.exists(leads)
             and os.path.exists(ckpt) and os.path.getmtime(leads) >= os.path.getmtime(ckpt))
     row["pct"] = 100.0 if done else round(min(pct, 99.9), 1)
-    row["stage"] = "done" if done else (f"{stage} {frac[0]:,}/{frac[1]:,}" if stage and frac else (stage or "not started"))
+    label = {"M1 ingest": "1/5 LINZ lookups", "Building classification": "2/5 address lookups + classes",
+             "M4 rent join": "3/5 rents", "M2 rules": "4/5 rules", "M3 placement": "5/5 placement"}.get(stage, stage)
+    row["stage"] = "done" if done else (f"{label} {frac[0]:,}/{frac[1]:,}" if stage and frac else (label or "not started"))
 
     # ETA: rate of the current stage (progress since the previous update, else since the stage started)
     prev = state.get(key)
@@ -177,14 +181,14 @@ def render(rows: list[dict]) -> str:
     now = datetime.now(timezone.utc)
     lines = [f"# TIER 1 SITES SO FAR: {sum(r['tier1'] for r in rows):,}", ""]
     lines.append("| Area | Sites processed / total | Tier 1 | Tier 2 | Likely | Review | Fail | % done | "
-                 "Est. finish (NZ) | Last updated (NZ) |")
-    lines.append("|---|---|---:|---:|---:|---:|---:|---:|---|---|")
+                 "Current stage | Est. finish (NZ) | Last updated (NZ) |")
+    lines.append("|---|---|---:|---:|---:|---:|---:|---:|---|---|---|")
     for r in rows:
         tot = f"{r['total']:,}" if r["total"] else "?"
         eta = "done" if r["pct"] >= 100 else ("~" + nz(r["eta"]) if r["eta"] else "—")
         lines.append(f"| {r['area']} | {r['processed']:,} / {tot} | {r['tier1']:,} | {r['tier2']:,} | "
-                     f"{r['likely']:,} | {r['review']:,} | {r['fail']:,} | {r['pct']:.1f}% | {eta} | {nz(now)} |")
-    lines += ["", "Current stage: " + "; ".join(f"{r['area']}: {r['stage']}" for r in rows), "",
+                     f"{r['likely']:,} | {r['review']:,} | {r['fail']:,} | {r['pct']:.1f}% | {r['stage']} | {eta} | {nz(now)} |")
+    lines += ["",
               "- *Processed* = sites with a final answer: failed at the rules stage, or run through placement.",
               "- *Tier 1* = `presets.tier1` (clearance ≥ 0.5 m, rear yard, coverage ≤ 45%, parcel ≥ 500 m², mean slope "
               "≤ 1:8, hazard ≥ 3 m, narrow access OK with a crane); *Tier 2* = `presets.tier2` (pass + a flat fits within "
