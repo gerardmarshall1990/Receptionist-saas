@@ -1,4 +1,7 @@
-# Front Desk monorepo
+# AlphaCall monorepo
+
+The product is **AlphaCall**: an AI receptionist at **$299/mo** (formerly "Front Desk"/"Frontdesk"; older docs and
+identifiers still use that name).
 
 - `apps/api/`: TypeScript API for the AI receptionist product (see `README.md` for run/test commands).
 - `knowledge/niches/`: per-niche knowledge used by the receptionist and sales calls.

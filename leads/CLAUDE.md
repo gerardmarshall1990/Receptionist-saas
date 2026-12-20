@@ -1,6 +1,6 @@
 # Frontdesk leads engine
 
-Builds a database of small businesses most likely to buy the Frontdesk AI receptionist (~$389/mo). Every exported
+Builds a database of small businesses most likely to buy **AlphaCall**, the AI receptionist (**$299/mo**). Every exported
 lead has verified contact data, a score, and "why this lead" reasons that cite stored evidence.
 
 Read first: `docs/MASTER-SPEC.md` (the spec), `docs/ICP.md` (who we target), `docs/DECISIONS.md` (why things are the way they are).

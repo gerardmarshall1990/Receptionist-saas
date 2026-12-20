@@ -1,8 +1,8 @@
 # Ideal Customer Profile (ICP)
 
-What we sell: an AI receptionist at ~$389/mo that answers every call, books jobs and takes messages.
+What we sell: **AlphaCall**, an AI receptionist at $299/mo that answers every call, books jobs and takes messages.
 Who buys: a small business where **a missed call is lost money**, the owner's **hands are busy**, calls are
-**time-sensitive**, and the **ticket value is high** relative to $389/mo.
+**time-sensitive**, and the **ticket value is high** relative to $299/mo.
 
 The machine-readable version of this document is `config/` (validated by `leads config validate`).
 If this file and the YAML disagree, the YAML is what runs; fix whichever is wrong.
