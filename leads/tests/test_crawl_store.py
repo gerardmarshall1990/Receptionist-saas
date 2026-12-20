@@ -276,3 +276,37 @@ def test_compacting_saved_pages_keeps_extraction_identical(tmp_path: Path) -> No
     assert signals() == before
     assert pq.read_table(path).column("compacted").to_pylist() == [True]
     assert compact_file(path, sigs) == (a, a)  # idempotent
+
+
+def test_website_main_phone_survives_re_extraction(
+    fresh_db: str,
+    site: Site,  # noqa: F811 (pytest fixture)
+    tmp_path: Path,
+) -> None:
+    """Stage 8 regression: a re-run compared the site with the number adopted last time, found a
+    match, and the undo step then removed every adopted website phone."""
+    db.migrate(fresh_db)
+    plumber_site(site)
+    with psycopg.connect(fresh_db, autocommit=True) as conn:
+        # Listed number differs from the one Joe's site publishes ((512) 474-1234).
+        joe = _business(
+            conn, "Joe's Plumbing", site.base + "/", "joesplumbing.test", "+15124749876"
+        )
+    runner.enqueue(fresh_db, "pilot")
+    asyncio.run(runner.run(fresh_db, FAST, tmp_path, max_sites=10, time_limit_s=120))
+
+    def state() -> tuple[object, ...]:
+        with psycopg.connect(fresh_db) as conn:
+            row = conn.execute(
+                "select b.phone, 'phone_from_site' = any(b.flags), p.status"
+                " from businesses b join phones p on p.business_id = b.id and p.e164 = b.phone"
+                " where b.id = %s",
+                (joe,),
+            ).fetchone()
+        assert row is not None
+        return tuple(row)
+
+    run_extract(fresh_db, CFG, tmp_path)
+    assert state() == ("+15124741234", True, "likely")
+    run_extract(fresh_db, CFG, tmp_path, full=True)
+    assert state() == ("+15124741234", True, "likely")

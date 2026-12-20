@@ -490,7 +490,7 @@ def _strong_name_match(name_key: str, pages: list[Page]) -> bool:
     if not all(re.search(rf"\b{re.escape(w)}\b", text) for w in words):
         return False
     host = _host(pages[0].url)
-    title = pages[0].title.lower()
+    title = re.sub(r"['\u2019`]", "", pages[0].title.lower())
     return any(w in host or w in title for w in words)
 
 
