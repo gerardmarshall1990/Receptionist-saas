@@ -132,6 +132,16 @@ presets:
     min_access_m: 3.5
     min_hazard_distance_m: 5
     status: pass_only
+  tier2:                              # pass + a flat fits within the standard filters (= `filters`), not Tier 1
+    label: "Tier 2 — fits"
+    min_clearance_m: 0
+    rear_yard_only: false
+    max_coverage: 0.50
+    min_parcel_m2: 0
+    max_mean_slope: 1.0
+    min_access_m: 0
+    min_hazard_distance_m: 0
+    status: pass_only
 
 # Building classification (hand-check 1). Every outline gets a class + the evidence used:
 # main_house | garage | sleepout | second_dwelling | shed | unknown.

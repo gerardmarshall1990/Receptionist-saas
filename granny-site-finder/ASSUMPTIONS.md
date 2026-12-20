@@ -157,3 +157,5 @@ Every judgement call made while building the scanner. Values marked *config* liv
   `placement.max_candidates` (1,500) centres. Normal residential sites are unaffected (checked: identical
   output on sampled sites); on very large parcels the reported clearance can be a few tens of cm lower than an
   exhaustive search. 7.7 s → 0.3 s per site on average.
+- **Tier 2** (not in the spec; added for the progress counter): `presets.tier2` = pass + a flat fits within the
+  standard filters (coverage ≤ 50%), minus Tier 1. Edit the preset to change it.
