@@ -1,13 +1,14 @@
 """M2 legal rules for one detached minor dwelling. Pure functions; no I/O.
 
 Each rule returns a RuleResult(rule, status, code, reason). Status: pass | review | fail.
-Site status: fail if any rule fails; else review if any rule needs review; else pass.
+Site status: fail if any rule fails; else review if any rule needs review; else likely if any rule is likely
+(a second outline is probably a garage/sleepout/other but below the confidence cut-off); else pass.
 """
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
-PASS, REVIEW, FAIL = "pass", "review", "fail"
+PASS, LIKELY, REVIEW, FAIL = "pass", "likely", "review", "fail"
 
 
 @dataclass
@@ -43,7 +44,7 @@ def title_rule(title_type: str | None, title_status: str | None) -> RuleResult:
 
 
 _NAMES = {"main_house": "house", "garage": "garage", "sleepout": "sleepout", "second_dwelling": "2nd dwelling",
-          "shed": "shed", "unknown": "unknown"}
+          "shed": "shed", "unknown": "unknown", "likely_accessory": "probably accessory"}
 
 
 def describe_classes(classes: list[tuple[str, float]]) -> str:
@@ -65,6 +66,9 @@ def dwelling_rule(classes: list[tuple[str, float]], n_addresses: int, cfg: dict)
         return RuleResult("dwelling", FAIL, "EXISTING_SECOND_DWELLING", f"Existing second dwelling: {desc}{addr}")
     if "unknown" in cls:
         return RuleResult("dwelling", REVIEW, "SECOND_OUTLINE_REVIEW", f"Second outline could be a dwelling: {desc}{addr}")
+    if "likely_accessory" in cls and n_addresses < b["multi_address_min_addresses"]:
+        return RuleResult("dwelling", LIKELY, "SECOND_OUTLINE_LIKELY_ACCESSORY",
+                          f"Second outline probably not a dwelling (aerial check below the confidence cut-off): {desc}{addr}")
     if n_addresses >= b["multi_address_min_addresses"]:
         return RuleResult("dwelling", REVIEW, "MULTI_ADDRESS",
                           f"{n_addresses} LINZ addresses on the parcel but no separate second dwelling outline "
@@ -103,4 +107,6 @@ def site_status(results: list[RuleResult]) -> str:
         return FAIL
     if any(r.status == REVIEW for r in results):
         return REVIEW
+    if any(r.status == LIKELY for r in results):
+        return LIKELY
     return PASS

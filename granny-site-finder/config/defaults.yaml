@@ -2,14 +2,23 @@
 # the Streamlit app pre-fills its sidebar from this file and lets you override anything.
 # Separate from ../config.yaml, which drives the house + 2 units tool and is unchanged.
 
-area:
+area:                                 # default area; pick another with `--area <key>` (see `areas`)
   name: Henderson                     # LINZ NZ Suburbs and Localities name
   seed_point: [174.6305, -36.8792]    # lon, lat inside the area (used to fetch the suburb polygon)
+
+areas:
+  henderson:
+    name: Henderson
+    seed_point: [174.6305, -36.8792]
+  west_auckland:                      # Auckland Council local board areas (council Local_Board_boundaries layer)
+    name: West Auckland
+    local_boards: ["Henderson - Massey", "Waitakere Ranges", "Whau"]
 
 sources:
   council_base: "https://services1.arcgis.com/n4yPwebTjJCmXB6W/arcgis/rest/services"
   council_layers:
     property: AC_Property_Query
+    local_boards: Local_Board_boundaries_view
     zone: Unitary_Plan_Base_Zone
     flood_plain: Flood_Plains
     flood_prone: Flood_Prone_Areas
@@ -136,13 +145,14 @@ buildings:
   second_dwelling_min_m2: 90          # second outline >= this = second_dwelling
   multi_address_min_addresses: 2      # LINZ NZ Addresses points on the parcel; 12 + 12A = strong 2nd-dwelling signal
   multi_address_second_min_m2: 45     # with 2+ addresses, a second outline >= this = second_dwelling
-  address_buffer_m: 1.0
-  aerial_review_file: reviews/henderson_aerial_review.csv   # reviewed labels for ambiguous outlines (garage/sleepout/dwelling/other/unsure)               # address points within this of the parcel count
+  address_buffer_m: 1.0               # address points within this of the parcel count
+  aerial_review_file: "reviews/{slug}_aerial_review.csv"   # reviewed labels for ambiguous outlines, per area
   vision:
     enabled: true                     # needs ANTHROPIC_API_KEY; without it ambiguous outlines -> review
     model: claude-opus-5-5
     effort: low
     min_confidence: 0.70              # below this -> unsure -> review (SECOND_OUTLINE_REVIEW)
+    likely_min_confidence: 0.50       # garage/sleepout/other at this..min_confidence -> status "likely" (worked after Tier 1)
     api_base_url: "https://api.anthropic.com"
     workers: 4
     budget_usd: 30                    # stop calling the API once estimated spend (all runs, cumulative) reaches this

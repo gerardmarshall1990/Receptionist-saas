@@ -294,3 +294,25 @@ def test_rent_used_applies_basis_adjustment_and_min_bonds():
     assert rent_used(row, "2bed", {**fin, "rent_basis": "median", "rent_adjustment": -0.10}) == (513.0, "ok")
     assert rent_used({**row, "bonds_2bed": 18}, "2bed", fin) == (None, "only 18 bonds (< 30)")
     assert rent_used({**row, "rent_2bed_lq": None}, "2bed", fin)[0] is None
+
+
+def test_likely_status():
+    from gsf.grannyflat.rules import LIKELY
+    amb = {"building_id": 1, "area_m2": 40, "cls": "ambiguous", "decided_by": "pending", "evidence": "x",
+           "vision_label": None, "vision_confidence": None}
+    rev = lambda lbl, c: apply_vision(amb, {"label": lbl, "confidence": c, "rationale": "", "source": "aerial_review"}, CFG)["cls"]  # noqa: E731
+    assert rev("garage", 0.75) == "garage"
+    assert rev("garage", 0.55) == "likely_accessory"
+    assert rev("other", 0.50) == "likely_accessory"
+    assert rev("sleepout", 0.49) == "unknown"
+    assert rev("dwelling", 0.65) == "unknown"                 # a probable dwelling never becomes "likely"
+    H = ("main_house", 150)
+    r = dwelling_rule([H, ("likely_accessory", 40)], 1, CFG)
+    assert (r.status, r.code) == (LIKELY, "SECOND_OUTLINE_LIKELY_ACCESSORY")
+    assert dwelling_rule([H, ("likely_accessory", 40), ("unknown", 60)], 1, CFG).status == REVIEW
+    assert dwelling_rule([H, ("likely_accessory", 40)], 2, CFG).code == "MULTI_ADDRESS"
+    from gsf.grannyflat.rules import RuleResult
+    ok = RuleResult("zone", PASS, "Z", "")
+    assert site_status([ok, r]) == LIKELY
+    assert site_status([RuleResult("title", REVIEW, "T", ""), r]) == REVIEW
+    assert site_status([RuleResult("cov", FAIL, "C", ""), r]) == FAIL

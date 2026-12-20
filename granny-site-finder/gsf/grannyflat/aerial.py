@@ -30,15 +30,20 @@ def _row_code(i: int) -> str:
     return _LETTERS[i // len(_LETTERS)] + _LETTERS[i % len(_LETTERS)]
 
 
-def tile_name(x: float, y: float) -> str:
-    """NZ 1:1000 tile containing NZTM point (x, y)."""
+SCALES = {1000: 50, 5000: 10, 10000: 5}   # tiles per sheet side (columns = rows)
+
+
+def tile_name(x: float, y: float, scale: int = 1000) -> str:
+    """NZ map-sheet tile containing NZTM point (x, y): 1:1000 = 480 x 720 m, 1:10000 = 4800 x 7200 m."""
+    n = SCALES[scale]
+    tw, th = SHEET_W / n, SHEET_H / n
     sc = _REF_COL + math.floor((x - _REF_X0) / SHEET_W)
     sr = _row_index(_REF_ROW) + math.floor((_REF_Y0 - y) / SHEET_H)
     sx0 = _REF_X0 + (sc - _REF_COL) * SHEET_W
     sy0 = _REF_Y0 - (sr - _row_index(_REF_ROW)) * SHEET_H
-    col = math.floor((x - sx0) / TILE_W) + 1
-    row = math.floor((sy0 - y) / TILE_H) + 1
-    return f"{_row_code(sr)}{sc:02d}_1000_{row:02d}{col:02d}"
+    col = math.floor((x - sx0) / tw) + 1
+    row = math.floor((sy0 - y) / th) + 1
+    return f"{_row_code(sr)}{sc:02d}_{scale}_{row:02d}{col:02d}"
 
 
 def tiles_for_bounds(minx, miny, maxx, maxy) -> list[str]:

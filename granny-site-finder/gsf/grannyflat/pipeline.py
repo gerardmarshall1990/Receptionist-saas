@@ -154,7 +154,7 @@ def _place_one(rec):
     blds_c = _G["bld"].get(rec["site_id"], [])
     blds = [g for g, _ in blds_c]
     dwellings = [g for g, c in blds_c if c in ("main_house", "second_dwelling")]           # 2 m separation
-    accessories = [g for g, c in blds_c if c in ("garage", "sleepout", "unknown")]         # 1 m clearance
+    accessories = [g for g, c in blds_c if c in ("garage", "sleepout", "unknown", "likely_accessory")]  # 1 m clearance
     removable = [g for g, c in blds_c if c in ("garage", "sleepout")]
     sheds = [g for g, c in blds_c if c == "shed"]                                          # unbuffered
     house = next((g for g, c in blds_c if c == "main_house"), None)
@@ -164,7 +164,7 @@ def _place_one(rec):
     b = buildable_area(site, dwellings, sheds, haz_near, cfg, accessories=accessories)
     b_nogarage = None
     if removable:
-        keep = [g for g, c in blds_c if c in ("unknown",)]
+        keep = [g for g, c in blds_c if c in ("unknown", "likely_accessory")]
         b_nogarage = buildable_area(site, dwellings, sheds, haz_near, cfg, accessories=keep)
 
     # road frontage: council boundary (includes shared driveways) next to a Road-zone polygon
@@ -255,7 +255,7 @@ def run_place(cfg: dict, workers: int = 4, limit: int = 0) -> gpd.GeoDataFrame:
     out.drop(columns=["geometry", "council_wkt", "rules_json"]).to_csv(csv, index=False)
 
     print(f"\n{cfg['area']['name']} placement:")
-    for st in ("pass", "review"):
+    for st in ("pass", "likely", "review"):
         sub = out[out["status"] == st]
         print(f"  {st:6} {len(sub):,} sites: " + ", ".join(
             f"{cfg['products'][k]['label']} fits {int(sub[f'fits_{k}'].sum()):,}" for k in cfg["products"]))
@@ -378,7 +378,7 @@ def handcheck(cfg: dict, n_pass: int = 50, n_fail: int = 20, seed: int = 7, incl
 
 # ----------------------------------------------------------------------------------------------- export ---
 def export_leads(cfg: dict, path: str | None = None) -> str:
-    """All sites, passes first. Sort: status (pass, review, fail), then lead type (FITS, FITS_IF_GARAGE_REMOVED,
+    """All sites, passes first. Sort: status (pass, likely, review, fail), then lead type (FITS, FITS_IF_GARAGE_REMOVED,
     NO_FIT), then best spare clearance (largest first). Addresses and parcels only: no owner data."""
     from pyproj import Transformer
     to_wgs = Transformer.from_crs(2193, 4326, always_xy=True).transform
@@ -389,7 +389,7 @@ def export_leads(cfg: dict, path: str | None = None) -> str:
     except Exception:  # noqa: BLE001  (rents stage not run yet)
         rents = None
     keys = list(cfg["products"])
-    res["_s"] = res["status"].map({"pass": 0, "review": 1, "fail": 2})
+    res["_s"] = res["status"].map({"pass": 0, "likely": 1, "review": 2, "fail": 3})
     res["_l"] = res["lead_type"].fillna("").map({"FITS": 0, "FITS_IF_GARAGE_REMOVED": 1, "NO_FIT": 2}).fillna(3)
     res["best_clearance_m"] = res[[f"clearance_{k}" for k in keys if f"clearance_{k}" in res]].max(axis=1)
     res = res.sort_values(["_s", "_l", "best_clearance_m"], ascending=[True, True, False])

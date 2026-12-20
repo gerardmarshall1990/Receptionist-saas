@@ -20,6 +20,7 @@ def main(argv=None) -> int:
     load_env()
     ap = argparse.ArgumentParser(prog="gsf.grannyflat")
     ap.add_argument("stage", choices=["ingest", "classify", "rules", "place", "rents", "handcheck", "export", "all"])
+    ap.add_argument("--area", default=None, help="area key from config `areas` (default: henderson)")
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--passes", type=int, default=50, help="handcheck: random passes")
@@ -28,7 +29,7 @@ def main(argv=None) -> int:
     ap.add_argument("--include", action="append", default=[], help="handcheck: address prefix to always include")
     ap.add_argument("--name", default=None, help="handcheck: output file name")
     a = ap.parse_args(argv)
-    cfg = load()
+    cfg = load(area=a.area)
     if a.stage in ("ingest", "all"):
         from .ingest import Ingest
         print(Ingest(cfg).run(a.workers))

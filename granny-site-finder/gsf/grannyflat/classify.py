@@ -31,6 +31,7 @@ from ..scan import log
 from .config import area_slug
 
 MAIN, GARAGE, SLEEPOUT, SECOND, SHED, UNKNOWN = "main_house", "garage", "sleepout", "second_dwelling", "shed", "unknown"
+LIKELY = "likely_accessory"             # garage / sleepout / other at likely_min_confidence..min_confidence
 AMBIGUOUS = "ambiguous"                 # intermediate: needs the vision model
 PROMPT_VERSION = "v1"
 ROAD = 27
@@ -124,9 +125,13 @@ def apply_vision(entry: dict, result: dict | None, cfg: dict) -> dict:
     vmap = {"garage": GARAGE, "sleepout": SLEEPOUT, "dwelling": SECOND, "other": SHED}
     minc = cfg["buildings"]["vision"]["min_confidence"]
     note = (result.get("rationale") or "").strip()
+    likely = cfg["buildings"]["vision"].get("likely_min_confidence", minc)
     if label in vmap and conf >= minc:
         e.update(cls=vmap[label], decided_by=src)
         e["evidence"] += f"; {src}: {label} ({conf:.2f}) {note}".rstrip()
+    elif label in ("garage", "sleepout", "other") and conf >= likely:
+        e.update(cls=LIKELY, decided_by=src)
+        e["evidence"] += f"; {src}: probably {label} ({conf:.2f}, below {minc:.2f}) {note}".rstrip()
     else:
         e.update(cls=UNKNOWN, decided_by=src)
         e["evidence"] += f"; {src}: {label} ({conf:.2f}; below {minc:.2f} or unsure) {note}".rstrip()
@@ -350,7 +355,7 @@ def run_classify(cfg: dict, workers: int = 4) -> gpd.GeoDataFrame:
             context[r.building_id] = [g for g in grp.geometry if g is not r.geometry]
 
     vis = Vision(cfg)
-    reviewed = load_aerial_review(cfg["buildings"].get("aerial_review_file", ""))
+    reviewed = load_aerial_review(cfg["buildings"].get("aerial_review_file", "").format(slug=area_slug(cfg)))
     for e in entries:
         e["building_id"] = str(e["building_id"])
     geoms = {str(k): v for k, v in geoms.items()}
