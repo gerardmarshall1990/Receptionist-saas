@@ -168,3 +168,18 @@ Every judgement call made while building the scanner. Values marked *config* liv
   road frontage on record has no access figure: it is neither Tier 1 nor Tier 2 (a crane needs a road too).
 - Leads CSV: `tier` column (tier1 / tier2 / blank), per product `_tier1`, `_crane_needed`, `_all_in_cost`;
   sorted status → tier → lead type → clearance.
+
+## Urban Auckland batch (`python -m gsf.grannyflat.batch`)
+- Areas by local board: **North Shore** = Devonport-Takapuna, Kaipātiki, Hibiscus and Bays, Upper Harbour;
+  **Central** = Waitematā, Albert-Eden, Puketāpapa, Ōrākei, Maungakiekie-Tāmaki; **East** = Howick;
+  **South** = Māngere-Ōtāhuhu, Ōtara-Papatoetoe, Manurewa, Papakura, Franklin. Excluded: Rodney, Waiheke,
+  Great Barrier.
+- `urban_only`: sites whose interior point is in a rural zone (the zones the rules send to review: "Rural - …"
+  and Rural and Coastal Settlement) are dropped at ingest. This is how rural Franklin is excluded (Pukekohe,
+  Waiuku, Beachlands etc. stay) and it applies to all four new areas. West Auckland was started before this
+  option and keeps its rural sites (they show as review ZONE_RURAL_REVIEW).
+- Gulf islands inside mainland board polygons (Rangitoto, Motutapu, Rakino, Motuihe, Browns, Pakatoa, Rotoroa,
+  Ponui …) are dropped by council suburb name. Herald Island (causeway, urban) stays.
+- The batch runs the areas in order; each finished area's leads CSV is committed and pushed automatically. An
+  hourly check-in (`python -m gsf.grannyflat.watchdog`) restarts the batch or the progress counter from cache if
+  either has stopped and records it under "Restarts" in PROGRESS.md.

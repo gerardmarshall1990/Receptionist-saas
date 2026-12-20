@@ -191,7 +191,22 @@ def render(rows: list[dict]) -> str:
               "the standard filters) minus Tier 1. Pass sites only, excluding fits within 3 m of an overland flow path.",
               "- Likely / review / fail come from the rules stage (blank until it has run for that area).",
               "- Finish times are estimates from the current stage's rate; % done is weighted by stage.",
-              "- Updated automatically every 30 minutes while the runs are going."]
+              "- Updated automatically every 30 minutes while the runs are going; an hourly check-in restarts the run "
+              "or this counter if either has stopped (logged below)."]
+    ev_path = "data/grannyflat/progress_events.jsonl"
+    if os.path.exists(ev_path):
+        evs = []
+        with open(ev_path) as fh:
+            for line in fh:
+                try:
+                    evs.append(json.loads(line))
+                except ValueError:
+                    pass
+        if evs:
+            lines += ["", "## Restarts", ""]
+            for e in evs[-20:]:
+                t = datetime.fromisoformat(e["t"].replace("Z", "+00:00"))
+                lines.append(f"- {nz(t)} NZ — {e['event']}")
     return "\n".join(lines) + "\n"
 
 

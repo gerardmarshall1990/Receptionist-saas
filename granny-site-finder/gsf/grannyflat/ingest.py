@@ -148,8 +148,31 @@ class Ingest:
                 geoms.append(g)
             gdf = gpd.GeoDataFrame(rows, geometry=geoms, crs=2193)
         gdf = gdf[gdf.representative_point().within(area_geom)].drop_duplicates("PROPERTYID").reset_index(drop=True)
+        gdf = self._area_filters(gdf)
         self.write(gdf, "council_sites", "Auckland Council property", self.L["property"])
         return gdf
+
+    def _area_filters(self, gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+        """Area options: exclude_suburbs (council SUBURBNAME), urban_only (drop sites whose interior point is in a
+        rural zone: rules.review_zone_prefixes / review_zones)."""
+        a = self.cfg["area"]
+        n0 = len(gdf)
+        if a.get("exclude_suburbs"):
+            gdf = gdf[~gdf["SUBURBNAME"].isin(a["exclude_suburbs"])]
+            log(f"  exclude_suburbs: {n0 - len(gdf):,} sites dropped")
+        if a.get("urban_only"):
+            from .pipeline import _zone_names
+            r = self.cfg["rules"]
+            zones = self.read("zone")
+            zones = zones.assign(zone_name=zones["ZONE"].map(_zone_names(self.cfg)))
+            rural = zones["zone_name"].fillna("").map(
+                lambda z: z.startswith(tuple(r["review_zone_prefixes"])) or z in r["review_zones"])
+            pts = gpd.GeoDataFrame(geometry=gdf.representative_point(), index=gdf.index, crs=2193)
+            hit = gpd.sjoin(pts, zones[rural][["geometry"]], predicate="within", how="inner").index.unique()
+            n1 = len(gdf)
+            gdf = gdf.drop(index=hit)
+            log(f"  urban_only: {n1 - len(gdf):,} rural-zoned sites dropped")
+        return gdf.reset_index(drop=True)
 
     def linz_per_site(self, sites: gpd.GeoDataFrame, workers: int = 12):
         """Owned LINZ parcels, building outlines and title type for every site (cached per request)."""

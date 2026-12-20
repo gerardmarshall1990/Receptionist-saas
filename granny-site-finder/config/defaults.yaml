@@ -13,6 +13,32 @@ areas:
   west_auckland:                      # Auckland Council local board areas (council Local_Board_boundaries layer)
     name: West Auckland
     local_boards: ["Henderson - Massey", "Waitakere Ranges", "Whau"]
+  # urban Auckland, area by area (`python -m gsf.grannyflat.batch` runs them in order). Excluded: Rodney,
+  # Waiheke and Great Barrier boards; urban_only drops sites zoned rural (rules.review_zone_prefixes /
+  # review_zones) at ingest, which removes rural Franklin; exclude_suburbs drops the gulf islands that sit
+  # inside mainland board polygons (board boundaries run out over the water). Herald Island (causeway) stays.
+  north_shore:
+    name: North Shore
+    local_boards: ["Devonport - Takapuna", "Kaipatiki", "Hibiscus and Bays", "Upper Harbour"]
+    urban_only: true
+    exclude_suburbs: &islands ["Rangitoto Island", "Motutapu Island", "Rakino Island", "Motuihe Island",
+                               "Browns Island", "Pakatoa Island", "Rotoroa Island", "Ponui Island",
+                               "Waiheke Island", "Great Barrier Island", "Kawau Island", "Tiritiri Matangi Island"]
+  central:
+    name: Central Auckland
+    local_boards: ["Waitemata", "Albert - Eden", "Puketapapa", "Orakei", "Maungakiekie - Tamaki"]
+    urban_only: true
+    exclude_suburbs: *islands
+  east:
+    name: East Auckland
+    local_boards: ["Howick"]
+    urban_only: true
+    exclude_suburbs: *islands
+  south:
+    name: South Auckland
+    local_boards: ["Mangere - Otahuhu", "Otara - Papatoetoe", "Manurewa", "Papakura", "Franklin"]
+    urban_only: true
+    exclude_suburbs: *islands
 
 sources:
   council_base: "https://services1.arcgis.com/n4yPwebTjJCmXB6W/arcgis/rest/services"
