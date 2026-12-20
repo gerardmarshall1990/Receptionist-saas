@@ -51,6 +51,8 @@ refresh() {
   # While crawling: only newly crawled sites. The final refresh (after the crawl) also re-extracts
   # sites done with an older extractor version, so a rule fix costs one full pass, not one per refresh.
   $LEADS crawl extract ${1:---new-only}
+  # $0 cloud mode: delete saved pages once extracted (evidence stays in Postgres), so disk never caps the crawl.
+  [[ ${PRUNE_PAGES:-0} == 1 ]] && $LEADS crawl prune-pages
   $LEADS score run
   $LEADS compliance check
   $LEADS export run | grep -E '^(export|files:|  (pass|blocked|candidates) )' || true

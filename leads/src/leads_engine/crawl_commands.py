@@ -108,12 +108,23 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_prune_pages(args: argparse.Namespace) -> int:
+    from leads_engine.crawl.store import prune_pages
+
+    s = get_settings()
+    res = prune_pages(s.database_url, s.data_dir)
+    print(f"prune-pages: {res['files_deleted']} files ({res['bytes_freed'] / 1e9:.1f} GB) deleted, "
+          f"{res['sites_pruned']} sites pruned, {res['files_kept']} files kept")  # fmt: skip
+    return 0
+
+
 COMMANDS: dict[tuple[str, str], Callable[[argparse.Namespace], int]] = {
     ("crawl", "enqueue"): cmd_enqueue,
     ("crawl", "run"): cmd_run,
     ("crawl", "extract"): cmd_extract,
     ("crawl", "status"): cmd_status,
     ("crawl", "compact"): cmd_compact,
+    ("crawl", "prune-pages"): cmd_prune_pages,
     ("crawl", "report"): cmd_report,
 }
 
@@ -147,5 +158,8 @@ def add_parser(groups: Any) -> None:
     ex.add_argument("--tiers", help="comma-separated tiers: limit version re-extraction to them")
     ex.add_argument("--batch", help="limit version re-extraction to this niche_batch's sites")
     c.add_parser("status", help="queue counts")
+    c.add_parser(
+        "prune-pages", help="delete saved pages of extracted sites (evidence stays in Postgres)"
+    )
     c.add_parser("compact", help="compact saved pages in place (keeps what extraction reads)")
     c.add_parser("report", help="write docs/reports/stage2-crawl-pilot.md")

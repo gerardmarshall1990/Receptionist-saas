@@ -310,3 +310,35 @@ def test_website_main_phone_survives_re_extraction(
     assert state() == ("+15124741234", True, "likely")
     run_extract(fresh_db, CFG, tmp_path, full=True)
     assert state() == ("+15124741234", True, "likely")
+
+
+def test_pruned_pages_keep_evidence_and_are_never_re_extracted(
+    fresh_db: str,
+    site: Site,  # noqa: F811 (pytest fixture)
+    tmp_path: Path,
+) -> None:
+    db.migrate(fresh_db)
+    plumber_site(site)
+    with psycopg.connect(fresh_db, autocommit=True) as conn:
+        joe = _business(
+            conn, "Joe's Plumbing", site.base + "/", "joesplumbing.test", "+15124741234"
+        )
+    runner.enqueue(fresh_db, "pilot")
+    asyncio.run(runner.run(fresh_db, FAST, tmp_path, max_sites=10, time_limit_s=120))
+    run_extract(fresh_db, CFG, tmp_path)
+
+    def evidence() -> list[tuple[object, ...]]:
+        with psycopg.connect(fresh_db) as conn:
+            return conn.execute(
+                "select signal, evidence, source_url from reasons where business_id = %s order by 1",
+                (joe,),
+            ).fetchall()
+
+    before = evidence()
+    assert before
+    res = store.prune_pages(fresh_db, tmp_path)
+    assert res["files_deleted"] >= 1
+    assert not list((tmp_path / "crawl" / "pages").glob("*.parquet"))
+    # A full re-extract (e.g. after a rule change) must not wipe the stored evidence.
+    assert run_extract(fresh_db, CFG, tmp_path, full=True)["sites_to_extract"] == 0
+    assert evidence() == before

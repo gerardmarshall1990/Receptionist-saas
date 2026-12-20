@@ -216,6 +216,8 @@ def run_extract(
         sites = conn.execute(
             "select domain, status from crawl_sites where status = any(%s)"
             " and not (status = 'error' and attempts < %s)"
+            # Pages deleted after extraction: nothing to re-read until the site is crawled again.
+            " and not (pages_pruned_at is not null and pages_pruned_at >= updated_at)"
             " and (%s or (not %s and extracted_version is distinct from %s"
             "      and (%s::text[] is null or domain in"
             "           (select domain from businesses where tier = any(%s::text[])))"
@@ -332,3 +334,51 @@ def _extract_chunk(
                         counts[f"signal:{name}"] += 1
                 counts["with_site_email"] += bool(ex.emails)
     return failed
+
+
+def prune_pages(url: str, data_dir: Path) -> dict[str, int]:
+    """Delete saved page files whose every site is extracted (current extractor, after its last
+    crawl). Signals, reasons (evidence quotes + source URLs), emails and phones stay in Postgres."""
+    pages_dir = data_dir / "crawl" / "pages"
+    counts = {"files_deleted": 0, "files_kept": 0, "bytes_freed": 0, "sites_pruned": 0}
+    files = sorted(pages_dir.glob("*.parquet"))
+    if not files:
+        return counts
+    with psycopg.connect(url) as conn:
+        done = {
+            r[0]
+            for r in conn.execute(
+                "select domain from crawl_sites where extracted_version = %s"
+                " and extracted_at is not null and extracted_at >= updated_at",
+                (EXTRACTOR_VERSION,),
+            )
+        }
+        con = duckdb.connect()
+        for f in files:
+            try:
+                doms = {
+                    r[0]
+                    for r in con.execute(
+                        "select distinct domain from read_parquet(?)", [str(f)]
+                    ).fetchall()
+                }
+            except duckdb.Error:
+                counts["files_kept"] += 1  # unreadable (still being written?): leave it
+                continue
+            if not doms or not doms <= done:
+                counts["files_kept"] += 1
+                continue
+            size = f.stat().st_size
+            conn.execute(
+                "update crawl_sites set pages_pruned_at = now() where domain = any(%s)",
+                (sorted(doms),),
+            )
+            conn.execute(
+                "update pages set parquet_file = null where domain = any(%s)", (sorted(doms),)
+            )
+            conn.commit()
+            f.unlink()
+            counts["files_deleted"] += 1
+            counts["bytes_freed"] += size
+            counts["sites_pruned"] += len(doms)
+    return counts
