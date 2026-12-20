@@ -11,8 +11,11 @@ identifiers still use that name).
 ## Where the lead list is (tell the user when they ask)
 - USA lead list page (private to the owner; share it from the page's Share menu):
   https://claude.ai/artifact/JvbTF3fXVsjukmnZmMDYZG ("Frontdesk Lead List", pinned in the claude.ai sidebar).
-  Now 98,305 leads in two data sets (2026-12-20): US 90,037 (export a5f7a83c = 83,503 core + 6,534 Tier 1 pilot,
-  "compliance pending") and Canada 8,268 (export cfe08328). Filter by Country and Batch on the page.
+  Now 109,010 leads, one data set (export 2c4e6f26, 2026-12-20, mid-crawl; rebuild as the crawl grows):
+  Band 1 61,728 (US 53,577 + CA 8,151; tags 1-strong / 1-hours) + Band 2 test arm 47,282 (tier B, no pain
+  signal yet; ~10% of dials). Filter by Country, Dial band and Batch on the page.
+  Build with `build_lead_list.py <export> data/lead_list --band2` (put the published index.json in
+  data/lead_list first so the old files get removed).
 - Add a country/batch without rebuilding the others: `build_lead_list.py <export> <out> --append-to <published
   index.json>`, then publish only the new folder + index.json.
 - Rebuild it with `leads/scripts/build_lead_list.py` from a gated export, then publish to the same URL.

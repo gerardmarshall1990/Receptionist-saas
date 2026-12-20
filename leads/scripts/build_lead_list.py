@@ -1,6 +1,8 @@
 """Build the lead-list page's data from a gated export.
 
-    uv run python scripts/build_lead_list.py [export_dir] [out_dir] [--append-to published_index.json]
+    uv run python scripts/build_lead_list.py [export_dir] [out_dir] [--append-to published_index.json] [--band2]
+
+--band2: also list the Band 2 test arm (tier B rows with reasons but no pain signal), tagged dial band "2".
 
 --append-to: keep the data sets of an already-published index.json (e.g. the US list) and add this
 export as one more set (multi-country page). Only the new set's files are written and published.
@@ -64,6 +66,9 @@ def main() -> None:
         i = argv.index("--append-to")
         append_to = Path(argv[i + 1])
         del argv[i : i + 2]
+    band2 = "--band2" in argv  # add the Band 2 test arm (tier B, no pain signal) as dial band "2"
+    if band2:
+        argv.remove("--band2")
     src = Path(argv[0]) if argv else newest_export()
     out = Path(argv[1]) if len(argv) > 1 else ROOT / "data" / "lead_list"
     out.mkdir(parents=True, exist_ok=True)
@@ -84,6 +89,12 @@ def main() -> None:
         for r in pq.read_table(src / "leads.parquet").to_pylist()
         if r["compliance_status"] in ("pass", "pending")  # pending: new niche batch (merge export)
     ]
+    if band2 and (src / "band2_weak_signals.parquet").exists():
+        rows += [
+            r
+            for r in pq.read_table(src / "band2_weak_signals.parquet").to_pylist()
+            if r["tier"] in ("A", "B")
+        ]
     rows.sort(key=lambda r: -r["score"])
     for d in out.iterdir():  # one export folder at a time locally
         if d.is_dir() and d.name != folder:
@@ -100,8 +111,7 @@ def main() -> None:
             and r["category"] == "law_small"
             and r.get("subcategory")
             else r["category"],
-            "b": r.get("niche_batch")
-            or ("core-7" if r["country"] == "US" else r["country"].lower()),
+            "b": r.get("niche_batch") or r["country"].lower(),
             "cs": r["compliance_status"],
             "ci": clean(r["city"]),
             "st": r["state"],
@@ -112,6 +122,7 @@ def main() -> None:
             "e": bool(r["email"]),
             "o": bool(r["opener"]),
             "co": r["country"],
+            "db": r.get("dial_band"),
         }
         for r in rows
     ]
