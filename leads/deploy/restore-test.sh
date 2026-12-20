@@ -8,11 +8,17 @@ set -a; . deploy/.env; set +a
 COMPOSE=(docker compose -f deploy/docker-compose.yml --env-file deploy/.env)
 psql_db() { "${COMPOSE[@]}" exec -T db psql -U leads -d "$1" -Atc "$2"; }
 
-latest=$(rclone lsf "hos:$BACKUP_BUCKET/postgres/" | sort | tail -1)
-[[ -n $latest ]] || { echo "FAIL: no backup found in $BACKUP_BUCKET/postgres/"; exit 1; }
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"; psql_db postgres "drop database if exists restore_test" >/dev/null || true' EXIT
-rclone copyto "hos:$BACKUP_BUCKET/postgres/$latest" "$tmp/latest.dump"
+if [[ -n ${BACKUP_DIR:-} ]]; then
+  latest=$(ls "$BACKUP_DIR" 2>/dev/null | grep '^leads-.*\.dump$' | sort | tail -1 || true)
+  [[ -n $latest ]] || { echo "FAIL: no backup found in $BACKUP_DIR"; exit 1; }
+  cp "$BACKUP_DIR/$latest" "$tmp/latest.dump"
+else
+  latest=$(rclone lsf "hos:$BACKUP_BUCKET/postgres/" | sort | tail -1)
+  [[ -n $latest ]] || { echo "FAIL: no backup found in $BACKUP_BUCKET/postgres/"; exit 1; }
+  rclone copyto "hos:$BACKUP_BUCKET/postgres/$latest" "$tmp/latest.dump"
+fi
 psql_db postgres "drop database if exists restore_test" >/dev/null
 psql_db postgres "create database restore_test" >/dev/null
 "${COMPOSE[@]}" exec -T db pg_restore -U leads -d restore_test --no-owner < "$tmp/latest.dump"
