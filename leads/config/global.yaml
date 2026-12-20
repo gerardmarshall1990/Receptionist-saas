@@ -1,6 +1,6 @@
 # Global rules that apply across every category. Versioned: bump `version` on
 # any change so runs record which rules they used (config_hash also changes).
-version: 4
+version: 5
 
 # Rollout order per spec section 0. Only US is enabled until Stage 7.
 countries_enabled: [US, CA]
@@ -218,7 +218,6 @@ pilot_sample:
 watch_list:
   # Tier 2/3 niches are mapped in docs/ICP.md section 2b; configs are added when each tier starts.
   - med_spa_salon
-  - property_management
   - real_estate_agency
 
 open_questions:

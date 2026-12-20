@@ -1,0 +1,108 @@
+# Physiotherapy / physical therapy clinics. Tier 2 (2026-12-20), first in the owner's order.
+slug: physiotherapy
+label: Physiotherapy clinics
+rank: 15
+pilot_phase: null
+niche_knowledge_slug: null
+value_weight: 0.70
+why_converts:
+  - "New-patient calls (often referred by a doctor or after an injury) go to whichever clinic answers first."
+  - "Therapists are hands-on with patients all day; the front desk juggles check-ins, insurance and the phone."
+  - "A new patient is a plan of care worth $1,000+."
+
+source_codes:
+  status: confirmed
+  overture_release: "2026-11-18.0"
+  osm: ["healthcare=physiotherapist"]
+  note: "Census 2026-11-18.0: physical_therapy 58,605 US, 6,387 CA (primary)."
+
+subcategories:
+  - slug: physiotherapy
+    label: "Physiotherapy / physical therapy"
+    include: true
+    overture_codes: [physical_therapy]
+
+pain_keywords:
+  - accepting new patients
+  - new patients welcome
+  - call to schedule
+  - call our office
+  - leave a message
+  - we'll call you back
+  - closed for lunch
+  - direct access
+
+review_pain_keywords:
+  - never answers
+  - went to voicemail
+  - voicemail
+  - couldn't get through
+  - on hold
+  - never called back
+  - hard to reach
+
+negative_keywords:
+  - our call center
+  - patient access center
+  - central scheduling
+
+exclusions:
+  # SEED LIST: national/regional PT groups (domain and name-network rules catch the rest).
+  chain_name_patterns:
+    - ati physical therapy
+    - select physical therapy
+    - upstream rehabilitation
+    - physiotherapy associates
+    - ivy rehab
+    - athletico
+    - pivot physical therapy
+    - benchmark physical therapy
+    - professional physical therapy
+    - confluent health
+    - results physiotherapy
+    - novacare
+    - kessler rehabilitation
+    - lifemark
+    - pt health
+    - kinatex
+  chain_name_contains:
+    - hospital
+    - health system
+    - medical center
+  keywords:
+    - university of
+    - school of
+    - hospital
+    - nursing home
+    - home health
+  note: "Seed list from the largest US/Canadian PT groups; review the chain table in the universe report."
+
+staff_target: {min: 2, typical: 6, max: 20, hard_max: 40}
+
+best_call_windows:
+  - days: [tue, wed, thu]
+    start: "10:30"
+    end: "12:00"
+    why: "After the morning patient block."
+  - days: [tue, wed, thu]
+    start: "13:30"
+    end: "15:00"
+    why: "Early-afternoon gap."
+
+opener_templates:
+  - id: leave_a_message
+    requires_signal: leave_message_text
+    template: "Your site asks patients to leave a message, and a new patient with an injury usually calls the next clinic instead."
+  - id: phone_only
+    requires_signal: phone_only_booking
+    template: "It looks like new patients can only book {name} by phone, so every call during a treatment session is at risk."
+  - id: hiring_front_desk
+    requires_signal: hiring_receptionist
+    template: "I noticed {name} is hiring for the front desk, and we can answer every call starting this week while you hire."
+  - id: lunch_closure
+    requires_signal: limited_hours_text
+    template: "I noticed {name} is closed {evidence}, which is when a lot of new patients call to book."
+
+open_questions:
+  - "HIPAA (US) / provincial privacy (CA): an AI receptionist taking patient details needs a BAA, as for dental and chiropractic."
+  - "Value weight 0.70 is a guess."

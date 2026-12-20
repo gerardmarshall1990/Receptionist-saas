@@ -1,0 +1,100 @@
+# Medical spas (aesthetics). Tier 2 (2026-12-20), third in the owner's order.
+slug: med_spa
+label: Med spas
+rank: 17
+pilot_phase: null
+niche_knowledge_slug: null
+value_weight: 0.85
+why_converts:
+  - "High-ticket treatments (injectables, lasers, body contouring) worth hundreds to thousands per visit."
+  - "Providers are with clients all day; booking calls ring out during treatments."
+  - "A new client becomes recurring revenue every few months."
+
+source_codes:
+  status: confirmed
+  overture_release: "2026-11-18.0"
+  osm: ["beauty=medical_spa"]
+  note: "Census 2026-11-18.0: medical_spa 31,747 US, 3,479 CA; aesthetic_medicine small. Day spas excluded (low ticket)."
+
+subcategories:
+  - slug: med_spa
+    label: "Medical spa"
+    include: true
+    overture_codes: [medical_spa, aesthetic_medicine]
+
+pain_keywords:
+  - new client special
+  - book your consultation
+  - call to book
+  - call to schedule
+  - leave a message
+  - we'll call you back
+  - by appointment only
+  - complimentary consultation
+
+review_pain_keywords:
+  - never answers
+  - went to voicemail
+  - voicemail
+  - couldn't get through
+  - never called back
+  - hard to reach
+
+negative_keywords:
+  - our call center
+  - concierge line 24/7
+
+exclusions:
+  # SEED LIST: national med-spa and laser chains.
+  chain_name_patterns:
+    - ideal image
+    - laseraway
+    - ever/body
+    - sono bello
+    - skinspirit
+    - milan laser
+    - body contour centers
+    - the lasting look
+    - ever body
+    - alchemy 43
+    - romeo & juliette
+    - one medical spa
+  chain_name_contains:
+    - hospital
+    - dermatology associates
+  keywords:
+    - day spa
+    - massage
+    - nail
+    - salon
+    - university of
+  note: "Day spas, massage and salons share the 'spa' wording: excluded by keyword."
+
+staff_target: {min: 1, typical: 5, max: 20, hard_max: 40}
+
+best_call_windows:
+  - days: [tue, wed, thu]
+    start: "10:00"
+    end: "11:30"
+    why: "Before the midday treatment block."
+  - days: [tue, wed, thu]
+    start: "14:00"
+    end: "15:30"
+    why: "Mid-afternoon lull."
+
+opener_templates:
+  - id: leave_a_message
+    requires_signal: leave_message_text
+    template: "Your site asks clients to leave a message, and someone ready to book a treatment usually calls the next med spa instead."
+  - id: phone_only
+    requires_signal: phone_only_booking
+    template: "It looks like clients book {name} by phone, so every call during a treatment is a booking at risk."
+  - id: hiring_front_desk
+    requires_signal: hiring_receptionist
+    template: "I noticed {name} is hiring for the front desk, and we can answer every call starting this week while you hire."
+  - id: lunch_closure
+    requires_signal: limited_hours_text
+    template: "I noticed {name} is closed {evidence}, which is when a lot of new clients call to book."
+
+open_questions:
+  - "Medical director / HIPAA exposure varies by state; same BAA question as dental."

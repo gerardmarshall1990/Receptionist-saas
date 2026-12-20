@@ -29,6 +29,14 @@ TIER1_CATEGORIES = {
     "chiropractic": 13,
     "veterinary": 14,
 }
+# Tier 2 (2026-12-20), in the owner's order.
+TIER2_CATEGORIES = {
+    "physiotherapy": 15,
+    "property_management": 16,
+    "med_spa": 17,
+    "landscaping": 18,
+    "insurance_agency": 19,
+}
 
 
 # ---------------------------------------------------------------- real config
@@ -39,6 +47,7 @@ def test_real_config_loads_with_the_seven_spec_categories_in_spec_order() -> Non
     assert {slug: c.rank for slug, c in cfg.categories.items()} == {
         **SPEC_CATEGORIES,
         **TIER1_CATEGORIES,
+        **TIER2_CATEGORIES,
     }
 
 

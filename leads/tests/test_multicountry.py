@@ -214,3 +214,18 @@ def test_dial_band_tags() -> None:
     assert dial_band(["limited_hours_text", "single_phone_number"]) == "1-hours"
     assert CFG.experiment.dial_plan is not None
     assert CFG.experiment.dial_plan.band2_share == 0.10
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("For emergency maintenance after hours, call 555-0100.", True),
+        ("Tenants: submit emergency maintenance requests 24/7.", True),
+        ("Routine maintenance keeps your system running.", False),
+    ],
+)
+def test_v21_property_management_emergency_line(text: str, expected: bool) -> None:
+    from tests.test_crawl_extract import _p
+
+    sig = extract(_p(text), {"name_key": "x", "category": "property_management"}, CFG).signals
+    assert ("emergency_247_claim" in sig) is expected

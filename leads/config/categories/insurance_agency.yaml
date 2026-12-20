@@ -1,0 +1,122 @@
+# Independent insurance agencies. Tier 2 (2026-12-20): SMALL PILOT FIRST to measure captive-agent losses.
+slug: insurance_agency
+label: Independent insurance agencies
+rank: 19
+pilot_phase: null
+niche_knowledge_slug: null
+value_weight: 0.70
+why_converts:
+  - "A quote request that rings out goes to the next agency; a household policy is worth hundreds a year in commission for years."
+  - "Small agencies have one or two CSRs who are often on other calls."
+  - "Evening and weekend calls (car accident, new home) are frequent and usually missed."
+
+source_codes:
+  status: confirmed
+  overture_release: "2026-11-18.0"
+  osm: ["office=insurance"]
+  note: "Census 2026-11-18.0: insurance_agency 235,471 US (+ auto/life/home codes), 8,227 CA. Many US listings are captive agents."
+
+subcategories:
+  - slug: insurance_agency
+    label: "Insurance agency"
+    include: true
+    overture_codes: [insurance_agency, auto_insurance, life_insurance, home_and_rental_insurance, farm_insurance]
+  - slug: health_insurance_office
+    label: "Health insurance office"
+    include: false
+    overture_codes: [health_insurance_office]
+    reason: "Mostly insurer offices and government programmes, not independent agencies."
+
+pain_keywords:
+  - get a quote
+  - call for a quote
+  - free quote
+  - leave a message
+  - we'll call you back
+  - call our office
+  - after hours
+  - independent agency
+
+review_pain_keywords:
+  - never answers
+  - went to voicemail
+  - voicemail
+  - couldn't get through
+  - never called back
+  - hard to reach
+
+negative_keywords:
+  - our call center
+  - 24/7 claims center
+  - national call center
+
+exclusions:
+  # Captive agents of national carriers: a single company's agents are a franchise-like network.
+  # The PILOT measures how many listings these remove before any full build.
+  chain_name_patterns:
+    - state farm
+    - allstate
+    - farmers insurance
+    - american family insurance
+    - nationwide insurance
+    - liberty mutual
+    - geico
+    - progressive insurance
+    - shelter insurance
+    - country financial
+    - erie insurance
+    - auto-owners insurance
+    - brightway
+    - goosehead
+    - desjardins
+    - the co-operators
+    - co-operators
+    - td insurance
+    - belairdirect
+    - intact insurance
+  chain_name_contains:
+    - state farm
+    - allstate
+    - farmers insurance
+    - american family insurance
+    - nationwide
+    - shelter insurance
+    - country financial
+    - desjardins
+    - co-operators
+  keywords:
+    - claims office
+    - insurance company headquarters
+    - medicare
+    - medicaid
+  note: "Captive-agent names usually carry the carrier (\"Jane Doe - State Farm Insurance Agent\"): caught by chain_name_contains."
+
+staff_target: {min: 1, typical: 4, max: 20, hard_max: 40}
+
+best_call_windows:
+  - days: [tue, wed, thu]
+    start: "10:00"
+    end: "12:00"
+    why: "After the morning renewal and service calls."
+  - days: [tue, wed, thu]
+    start: "14:00"
+    end: "16:00"
+    why: "Mid-afternoon."
+
+opener_templates:
+  - id: leave_a_message
+    requires_signal: leave_message_text
+    template: "Your site asks callers to leave a message, and someone shopping for a quote usually calls the next agency instead."
+  - id: phone_only
+    requires_signal: phone_only_booking
+    template: "It looks like quotes at {name} start with a phone call, so every missed call is a lost policy."
+  - id: hiring_csr
+    requires_signal: hiring_receptionist
+    template: "I noticed {name} is hiring a CSR or receptionist, and we can answer every call starting this week while you hire."
+  - id: lunch_closure
+    requires_signal: limited_hours_text
+    template: "I noticed {name} is closed {evidence}, which is when a lot of people call for a quote."
+
+open_questions:
+  - "Pilot first: how many listings are captive agents (removed by the chain rules) vs independents?"
+  - "Licensing: AI may take messages and book calls, but must not quote or bind coverage."

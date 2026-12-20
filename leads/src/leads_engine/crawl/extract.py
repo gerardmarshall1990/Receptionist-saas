@@ -40,7 +40,7 @@ from leads_engine.universe import normalize as nz
 # v14: electrical sample: "multiple locations" needs serving context (not "Multiple locations? Explore
 #      enterprise" or a 3-way switch "from multiple locations"); "speak with our customer service reps" isn't
 #      a job; a review's "someone call to set up appointment" isn't phone-only booking; "bill went from $320".
-EXTRACTOR_VERSION = "stage2-v20"
+EXTRACTOR_VERSION = "stage2-v21"
 SNIPPET = 300
 
 
@@ -137,7 +137,9 @@ EMERGENCY = _rx(
     # Not public services: "call emergency services", "connected to the emergency services".
     r"(?<!call )(?<!dial )(?<!the )emergency (?:service|services|repairs?|calls?|appointments?|plumb\w*|dentist\w*|dental care|response"
     # v16 niches. Not "emergency vet": vet sites mostly refer owners to ANOTHER emergency hospital.
-    r"|locksmith\w*|lock ?outs?|towing|tow|roadside|drain\w*|septic|pest\w*|garage doors?|spring repairs?)",
+    r"|locksmith\w*|lock ?outs?|towing|tow|roadside|drain\w*|septic|pest\w*|garage doors?|spring repairs?"
+    # v21 Tier 2: property managers' after-hours tenant line.
+    r"|maintenance(?: requests?| line| calls?)?)",
     r"24 ?[/-] ?7\W{0,25}(?:locksmith\w*|lock ?outs?|towing|tow|roadside|wrecker|septic|drain\w*|pest\w*|garage doors?)",
     r"same[- ]day emergenc\w+", r"around the clock", r"round[- ]the[- ]clock", r"day or night",
 )  # fmt: skip

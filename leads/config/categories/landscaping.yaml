@@ -1,0 +1,113 @@
+# Landscaping and lawn care. Tier 2 (2026-12-20), fourth in the owner's order.
+slug: landscaping
+label: Landscaping and lawn care
+rank: 18
+pilot_phase: null
+niche_knowledge_slug: null
+value_weight: 0.60
+why_converts:
+  - "Crews are in the field all day; the owner answers from a truck, or not at all."
+  - "Spring and fall rushes bring estimate requests in bursts; slow callbacks lose design/build jobs worth thousands."
+  - "A missed call is a lost season of recurring maintenance."
+
+source_codes:
+  status: confirmed
+  overture_release: "2026-11-18.0"
+  osm: ["craft=gardener"]
+  note: "Census 2026-11-18.0: landscaping 55,572 + lawn_service 6,953 US; CA 4,879 + 346 + gardener 1,502."
+
+subcategories:
+  - slug: landscaping
+    label: "Landscaping"
+    include: true
+    overture_codes: [landscaping, gardener]
+  - slug: lawn_service
+    label: "Lawn care"
+    include: true
+    overture_codes: [lawn_service]
+  - slug: landscape_architect
+    label: "Landscape architect"
+    include: false
+    overture_codes: [landscape_architect]
+    reason: "Design consultancies, not phone-driven service calls."
+
+pain_keywords:
+  - free estimate
+  - call for a free estimate
+  - call now
+  - leave a message
+  - we'll call you back
+  - seasonal
+  - snow removal
+  - same day service
+
+review_pain_keywords:
+  - never answers
+  - went to voicemail
+  - voicemail
+  - couldn't get through
+  - never called back
+  - hard to reach
+  - no response
+
+negative_keywords:
+  - our call center
+  - customer care center
+
+exclusions:
+  # SEED LIST: national lawn/landscape brands and franchises.
+  chain_name_patterns:
+    - brightview
+    - yellowstone landscape
+    - the grounds guys
+    - weed man
+    - trugreen
+    - lawn doctor
+    - u.s. lawns
+    - us lawns
+    - spring-green
+    - lawn love
+    - the davey tree
+    - davey tree
+    - bartlett tree
+    - naturalawn
+    - sunday lawn
+  chain_name_contains:
+    - home depot
+    - lowe's
+  keywords:
+    - garden center
+    - nursery
+    - landscape supply
+    - mulch yard
+  note: "Garden centers and supply yards share the codes: excluded by keyword."
+
+staff_target: {min: 1, typical: 5, max: 20, hard_max: 50}
+
+best_call_windows:
+  - days: [mon, tue, wed, thu, fri]
+    start: "08:00"
+    end: "09:00"
+    why: "Before crews head out."
+  - days: [mon, tue, wed, thu, fri]
+    start: "16:00"
+    end: "18:00"
+    why: "Back from the last job."
+
+opener_templates:
+  - id: leave_a_message
+    requires_signal: leave_message_text
+    template: "Your site asks callers to leave a message, and someone wanting an estimate usually calls the next company instead."
+  - id: phone_only
+    requires_signal: phone_only_booking
+    template: "It looks like the way to get an estimate from {name} is by phone, so every missed call in the spring rush is a lost job."
+  - id: hiring_front_desk
+    requires_signal: hiring_receptionist
+    template: "I noticed {name} is hiring someone for the phones, and we can cover every call starting this week while you hire."
+  - id: emergency_snow
+    requires_signal: emergency_247_claim
+    template: "I saw {name} offers emergency service, so when a call comes in while every crew is out, who answers it?"
+
+open_questions:
+  - "Seasonal: call in late winter (before spring) rather than mid-season?"
+  - "Value weight 0.60 is a guess; design/build firms are higher ticket than mow-and-go."

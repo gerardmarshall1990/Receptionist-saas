@@ -1,0 +1,105 @@
+# Property management firms. Tier 2 (2026-12-20), second in the owner's order.
+slug: property_management
+label: Property management
+rank: 16
+pilot_phase: null
+niche_knowledge_slug: null
+value_weight: 0.70
+why_converts:
+  - "Tenants call about leaks, lockouts and no heat at all hours; an unanswered emergency call becomes a bigger repair."
+  - "Owner leads (new doors under management) are worth thousands a year each, and they call the next firm."
+  - "Small firms run on one office line and a manager in the field."
+
+source_codes:
+  status: confirmed
+  overture_release: "2026-11-18.0"
+  osm: ["office=property_management"]
+  note: "Census 2026-11-18.0: property_management 56,076 US, 3,962 CA (primary)."
+
+subcategories:
+  - slug: property_management
+    label: "Property management"
+    include: true
+    overture_codes: [property_management]
+
+pain_keywords:
+  - emergency maintenance
+  - after hours
+  - 24/7
+  - leave a message
+  - we'll call you back
+  - call our office
+  - free rental analysis
+  - owners call
+
+review_pain_keywords:
+  - never answers
+  - went to voicemail
+  - voicemail
+  - couldn't get through
+  - never called back
+  - hard to reach
+  - no response
+
+negative_keywords:
+  - our call center
+  - 24/7 call center
+
+exclusions:
+  # SEED LIST: national managers and REIT/single-family operators, not small firms.
+  chain_name_patterns:
+    - real property management
+    - greystar
+    - firstservice residential
+    - associa
+    - mynd
+    - invitation homes
+    - progress residential
+    - american homes 4 rent
+    - pathlight
+    - evernest
+    - renters warehouse
+    - keyrenter
+    - bhhs property management
+    - mainstreet renewal
+  chain_name_contains:
+    - apartments
+    - apartment homes
+    - leasing office
+  keywords:
+    - apartments
+    - apartment homes
+    - leasing office
+    - self storage
+    - condominium association
+    - homeowners association
+  note: "Apartment-complex leasing offices and associations are listed under this code too: excluded by keyword."
+
+staff_target: {min: 1, typical: 5, max: 20, hard_max: 50}
+
+best_call_windows:
+  - days: [tue, wed, thu]
+    start: "10:00"
+    end: "12:00"
+    why: "After the morning maintenance dispatch."
+  - days: [mon, tue, wed, thu]
+    start: "14:00"
+    end: "16:00"
+    why: "Office hours before showings."
+
+opener_templates:
+  - id: emergency_line
+    requires_signal: emergency_247_claim
+    template: "I saw {name} handles emergency maintenance, so when a tenant calls at 2am about a leak, who picks up?"
+  - id: leave_a_message
+    requires_signal: leave_message_text
+    template: "Your site asks callers to leave a message, and an owner shopping for a manager usually calls the next firm instead."
+  - id: hiring_front_desk
+    requires_signal: hiring_receptionist
+    template: "I noticed {name} is hiring someone to answer phones, and we can cover every call starting this week while you hire."
+  - id: phone_only
+    requires_signal: phone_only_booking
+    template: "It looks like the main way to reach {name} is by phone, so every missed call is a tenant issue or a lost owner lead."
+
+open_questions:
+  - "Is the buyer the owner/broker? Tenant-facing vs owner-lead calls may need different scripts."
