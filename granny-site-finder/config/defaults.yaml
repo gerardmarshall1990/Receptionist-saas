@@ -62,6 +62,7 @@ placement:
   eave_allowance_m: 0.6               # added to each side of the footprint
   rotation_step_deg: 5
   grid_step_m: 0.5                    # candidate centre spacing
+  max_candidates: 1500                # per pass; big sites get a coarser grid so run time stays flat
   olfp_half_width_m: 1.0              # overland flow path lines are buffered by this each side
   olfp_near_m: 3.0                    # placed footprint within this of a flow path line -> review (OLFP_NEAR)
   hazard_layers: [flood_plain, flood_prone, coastal_inundation, overland_flow_path]

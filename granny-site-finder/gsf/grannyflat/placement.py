@@ -36,6 +36,12 @@ def buildable_area(site: Polygon, dwellings: list, others: list, hazards: list, 
     """dwellings: grown by dwelling_separation_m; accessories: grown by accessory_clearance_m; others: unbuffered."""
     p = cfg["placement"]
     b = site.buffer(-p["boundary_setback_m"], join_style="mitre")
+    # clip hazards to the site's surroundings first: flood plains / flow paths can be km-scale polygons and
+    # unioning them whole dominated run time. The margin keeps the result inside the site identical.
+    minx, miny, maxx, maxy = site.bounds
+    m = p["olfp_half_width_m"] + 5
+    hazards = [shapely.clip_by_rect(h, minx - m, miny - m, maxx + m, maxy + m) for h in hazards]
+    hazards = [h for h in hazards if not h.is_empty]
     cut = ([d.buffer(p["dwelling_separation_m"]) for d in dwellings]
            + [a.buffer(p["accessory_clearance_m"]) for a in accessories] + list(others))
     for h in hazards:
@@ -88,7 +94,9 @@ def place(buildable, footprints: list, cfg: dict) -> Placement:
         if region.is_empty:
             continue
         minx, miny, maxx, maxy = region.bounds
-        coarse = max(grid * 2, 1.0)
+        # big sites: widen the grid so each pass tries at most ~max_candidates centres
+        coarse = max(grid * 2, 1.0, math.sqrt(region.area / p.get("max_candidates", 1500)))
+        fine = max(grid, coarse / 2)
         xs, ys = np.meshgrid(np.arange(minx, maxx + coarse, coarse), np.arange(miny, maxy + coarse, coarse))
         cx, cy = xs.ravel(), ys.ravel()
         inside = shapely.contains_xy(region, cx, cy) if len(cx) else np.array([], bool)
@@ -99,7 +107,7 @@ def place(buildable, footprints: list, cfg: dict) -> Placement:
         best = _search(buildable, w, l, list(range(0, 180, step * 2)), cx, cy)
         if best is None:
             # coarse pass can miss tight fits: full rotation set on the fine grid
-            xs, ys = np.meshgrid(np.arange(minx, maxx + grid, grid), np.arange(miny, maxy + grid, grid))
+            xs, ys = np.meshgrid(np.arange(minx, maxx + fine, fine), np.arange(miny, maxy + fine, fine))
             cx, cy = xs.ravel(), ys.ravel()
             inside = shapely.contains_xy(region, cx, cy)
             best = _search(buildable, w, l, list(range(0, 180, step)), cx[inside], cy[inside])
@@ -107,8 +115,9 @@ def place(buildable, footprints: list, cfg: dict) -> Placement:
                 continue
         # refine around the best coarse placement
         _, th0, x0, y0 = best
-        fx, fy = np.meshgrid(np.arange(x0 - coarse, x0 + coarse + 1e-9, grid / 2),
-                             np.arange(y0 - coarse, y0 + coarse + 1e-9, grid / 2))
+        rstep = max(grid / 2, coarse / 8)
+        fx, fy = np.meshgrid(np.arange(x0 - coarse, x0 + coarse + 1e-9, rstep),
+                             np.arange(y0 - coarse, y0 + coarse + 1e-9, rstep))
         thetas = sorted({(th0 + k) % 180 for k in range(-2 * step, 2 * step + 1, step)})
         refined = _search(buildable, w, l, thetas, fx.ravel(), fy.ravel())
         if refined and refined[0] >= best[0]:

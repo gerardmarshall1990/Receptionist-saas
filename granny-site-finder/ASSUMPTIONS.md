@@ -152,3 +152,8 @@ Every judgement call made while building the scanner. Values marked *config* liv
   array (checked on 201 Henderson placements).
 - The aerial review covers Henderson only (`reviews/{slug}_aerial_review.csv`); in other areas unclear outlines
   stay `unknown` → review SECOND_OUTLINE_REVIEW until reviewed.
+- **Placement speed:** hazards are clipped to the site's bounding box (+ OLFP half-width + 5 m) before the union
+  (identical results), and the candidate grid widens on big sites so each pass tries at most
+  `placement.max_candidates` (1,500) centres. Normal residential sites are unaffected (checked: identical
+  output on sampled sites); on very large parcels the reported clearance can be a few tens of cm lower than an
+  exhaustive search. 7.7 s → 0.3 s per site on average.
