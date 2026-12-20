@@ -337,3 +337,25 @@ def test_adzuna_match_apply_and_survives_re_extraction(fresh_db: str, tmp_path: 
     assert adzuna.apply_signals(fresh_db, 8, now=datetime(2099, 3, 1, tzinfo=UTC)) == {
         "businesses_with_active_ad": 0, "fresh_within_14_days": 0,
     }  # fmt: skip
+
+
+@pytest.mark.db
+@needs_db
+def test_refit_report_by_band(fresh_db: str, tmp_path: Path) -> None:
+    from leads_engine.experiment.dialer import import_dialer
+    from leads_engine.experiment.refit import report
+
+    ids = _seed(fresh_db, tmp_path)
+    _export(fresh_db, tmp_path)
+    assert "No call outcomes" in report(fresh_db, CFG)
+    f = tmp_path / "a.csv"
+    f.write_text(
+        "lead_id,called_at,result\n"
+        f"{ids['Alpha Plumbing LLC']},2099-01-03T15:00:00-05:00,trial\n"
+        f"{ids['Bravo Plumbing']},2099-01-03T15:00:00-05:00,not_interested\n"
+    )
+    import_dialer(fresh_db, f, "alphacall")
+    text = report(fresh_db, CFG)
+    assert "Leads dialled: **2**, connects: **2**, demos: **1**, trials: **1**" in text
+    assert "| 1-strong | 2 |" in text
+    assert "not enough data" in text

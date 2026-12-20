@@ -84,6 +84,18 @@ def _import_dialer(args: argparse.Namespace) -> int:
     return 0
 
 
+def _refit_report(args: argparse.Namespace) -> int:
+    from datetime import UTC, datetime
+
+    from leads_engine.experiment.refit import report
+
+    s = get_settings()
+    out = Path(args.out or f"docs/reports/refit-{datetime.now(UTC):%Y-%m-%d}.md")
+    out.write_text(report(s.database_url, load_config(s.config_dir)), encoding="utf-8")
+    print(f"refit report -> {out}")
+    return 0
+
+
 def _snapshot(args: argparse.Namespace) -> int:
     print(f"snapshot: {_snap(get_settings().database_url, args.name)}")
     return 0
@@ -134,6 +146,7 @@ COMMANDS: dict[tuple[str, str], Callable[[argparse.Namespace], int]] = {
     ("experiment", "restore"): _restore,
     ("outcomes", "import"): _import,
     ("outcomes", "import-dialer"): _import_dialer,
+    ("outcomes", "refit-report"): _refit_report,
 }
 
 
@@ -171,3 +184,7 @@ def add_parser(groups: Any) -> None:
     )
     idl.add_argument("file")
     idl.add_argument("--source", default="alphacall")
+    rr = op.add_parser(
+        "refit-report", help="weekly: conversion by band/niche/signal + weight suggestions"
+    )
+    rr.add_argument("--out", help="default docs/reports/refit-<date>.md")

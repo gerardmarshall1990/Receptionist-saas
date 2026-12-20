@@ -43,5 +43,8 @@ How rows are handled:
   result) stops the import and names the line. Re-importing the same file adds nothing.
 - **Daily feed:** drop the day's file into `data/inbox/alphacall/`. `scripts/import_outcomes.sh` imports every
   new file and moves it to `data/inbox/alphacall/done/`.
-- **Weekly scoring refit report:** conversion per band, niche and signal, and the suggested weight changes.
-  It is built once outcomes start arriving.
+- **Weekly scoring refit report:** `uv run leads outcomes refit-report` writes `docs/reports/refit-<date>.md`.
+  - Conversion per dial band and per niche, with 95% intervals.
+  - Per signal: demo-per-connect with vs without it, and a raise / lower / keep suggestion. A suggestion
+    appears only when both sides have at least 30 connects and the intervals separate.
+  - Weights change only by a reviewed config edit.
