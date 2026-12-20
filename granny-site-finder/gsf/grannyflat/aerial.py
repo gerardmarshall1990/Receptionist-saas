@@ -46,11 +46,12 @@ def tile_name(x: float, y: float, scale: int = 1000) -> str:
     return f"{_row_code(sr)}{sc:02d}_{scale}_{row:02d}{col:02d}"
 
 
-def tiles_for_bounds(minx, miny, maxx, maxy) -> list[str]:
+def tiles_for_bounds(minx, miny, maxx, maxy, scale: int = 1000) -> list[str]:
+    tw, th = SHEET_W / SCALES[scale], SHEET_H / SCALES[scale]
     names = set()
-    for x in np.arange(minx, maxx + TILE_W, TILE_W / 2):
-        for y in np.arange(miny, maxy + TILE_H, TILE_H / 2):
-            names.add(tile_name(min(x, maxx), min(y, maxy)))
+    for x in np.arange(minx, maxx + tw, tw / 2):
+        for y in np.arange(miny, maxy + th, th / 2):
+            names.add(tile_name(min(x, maxx), min(y, maxy), scale))
     return sorted(names)
 
 

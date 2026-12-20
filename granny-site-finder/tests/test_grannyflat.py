@@ -316,3 +316,14 @@ def test_likely_status():
     assert site_status([ok, r]) == LIKELY
     assert site_status([RuleResult("title", REVIEW, "T", ""), r]) == REVIEW
     assert site_status([RuleResult("cov", FAIL, "C", ""), r]) == FAIL
+
+
+def test_tile_bounds_round_trip():
+    from gsf.grannyflat.aerial import tile_name, tiles_for_bounds
+    from gsf.grannyflat.ingest import _tile_bounds
+    for name in ("BA31_10000_0403", "AZ30_1000_0114", "BA31_1000_0101"):
+        x0, y0, x1, y1 = _tile_bounds(name)
+        assert tile_name((x0 + x1) / 2, (y0 + y1) / 2, int(name.split("_")[1])) == name
+    assert (x1 - x0, y1 - y0) == (480, 720)
+    b = _tile_bounds("BA31_10000_0403")
+    assert tiles_for_bounds(b[0] + 1, b[1] + 1, b[2] - 1, b[3] - 1, scale=10000) == ["BA31_10000_0403"]

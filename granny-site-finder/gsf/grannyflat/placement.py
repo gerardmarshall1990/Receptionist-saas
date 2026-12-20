@@ -166,7 +166,7 @@ def slope_under(footprint: Polygon, dem: np.ndarray, transform, nodata=-9999.0) 
     """Mean and max gradient (rise/run) of the DEM under the footprint."""
     from rasterio.features import geometry_mask
     from rasterio.windows import from_bounds
-    if footprint is None:
+    if footprint is None or transform is None:
         return None, None
     win = from_bounds(*footprint.buffer(2).bounds, transform=transform).round_offsets().round_lengths()
     r0, c0 = int(win.row_off), int(win.col_off)

@@ -71,6 +71,9 @@ class Ingest:
     def area(self) -> gpd.GeoDataFrame:
         if self.has("area"):
             return self.read("area")
+        boards = self.cfg["area"].get("local_boards")
+        if boards:
+            return self._board_area(boards)
         lon, lat = self.cfg["area"]["seed_point"]
         feats = self.linz(self.cfg["sources"]["linz_layers"]["suburbs"], lon, lat, 0)
         f = next((f for f in feats if (f["properties"].get("name") or "").lower() == self.cfg["area"]["name"].lower()), None)
@@ -80,6 +83,21 @@ class Ingest:
         gdf = gpd.GeoDataFrame([{"name": f["properties"]["name"], "population": f["properties"].get("population_estimate")}],
                                geometry=[geom], crs=2193)
         self.write(gdf, "area", "LINZ NZ Suburbs and Localities", "layer 113764")
+        return gdf
+
+    def _board_area(self, boards: list[str]) -> gpd.GeoDataFrame:
+        """Union of the named Auckland Council local board polygons."""
+        names = ",".join("'" + b.replace("'", "''") + "'" for b in boards)
+        feats = paged(self.L["local_boards"], {"where": f"BOARD IN ({names})", "outFields": "BOARD",
+                                               "returnGeometry": "true", "outSR": 2193}, page=50, label="local_boards")
+        found = {f["attributes"]["BOARD"] for f in feats}
+        missing = set(boards) - found
+        if missing:
+            raise LookupFailed(f"local board(s) not found: {sorted(missing)}")
+        geom = unary_union([esri_polygon(f["geometry"]["rings"]) for f in feats])
+        gdf = gpd.GeoDataFrame([{"name": self.cfg["area"]["name"], "boards": "; ".join(sorted(found))}],
+                               geometry=[geom], crs=2193)
+        self.write(gdf, "area", "Auckland Council local board boundaries", self.L["local_boards"])
         return gdf
 
     def council_layer(self, key: str, area_geom, where: str = "1=1", page: int = 1000) -> gpd.GeoDataFrame:
@@ -140,59 +158,59 @@ class Ingest:
         L = self.cfg["sources"]["linz_layers"]
 
         def one(row):
-            g = row.geometry
-            pt = g.representative_point()
+            council_geom = row.geometry
+            pt = council_geom.representative_point()
             lon, lat = TO_WGS(pt.x, pt.y)
-            minx, miny, maxx, maxy = g.bounds
+            minx, miny, maxx, maxy = council_geom.bounds
             radius = min(1000, int(math.hypot(maxx - minx, maxy - miny) / 2 + 15))
-            out = {"pid": row.PROPERTYID, "err": None}
+            err, geom, geom_src, apps, blds = None, council_geom, "council", [], []
+            title = {"value": None, "status": "unverified", "note": ""}
             try:
                 parcels = self.linz(L["parcels"], lon, lat, radius)
                 buildings = self.linz(L["buildings"], lon, lat, radius + 10)
                 titles = self.linz(L["titles"], lon, lat, 0, geometry=False)
             except Exception as e:  # noqa: BLE001
-                out["err"] = str(e)[:200]
-                return out
-            out.update(parcels=parcels, buildings=buildings, titles=titles, lon=lon, lat=lat)
-            return out
+                err = str(e)[:200]
+                title["note"] = err
+            if err is None:
+                geom, geom_src, apps = owned_parcels(parcels, row.PROPERTYDESCRIPTION, row.FORMATTEDTITLES, council_geom)
+                rows_t = [f["properties"] for f in titles if (f["properties"].get("status") or "LIVE").upper() == "LIVE"]
+                tf = title_fact_from_linz(rows_t)
+                title = {"value": tf.value, "status": tf.status, "note": tf.note[:300]}
+                for b in buildings:
+                    bid = b["properties"].get("building_id") or b.get("id")
+                    bg = shp_transform(TO_NZTM, shape(b["geometry"]))
+                    if bg.representative_point().within(geom):
+                        blds.append(({"building_id": bid, "site_id": row.PROPERTYID, "area_m2": round(bg.area, 1),
+                                      "use": b["properties"].get("use")}, bg))
+            site = {"site_id": row.PROPERTYID, "address": row.FORMATTEDADDRESS, "suburb": row.SUBURBNAME,
+                    "legal_description": row.PROPERTYDESCRIPTION, "title_refs": row.FORMATTEDTITLES,
+                    "council_area_m2": round(council_geom.area, 1), "site_area_m2": round(geom.area, 1),
+                    "geom_source": geom_src, "linz_parcels": "; ".join(apps),
+                    "title_type": title["value"], "title_status": title["status"], "title_note": title["note"],
+                    "lookup_error": err, "council_wkt": council_geom.wkt}
+            return row.Index, site, geom, blds
 
-        results = {}
+        out = {}
         with ThreadPoolExecutor(workers) as ex:
             futs = [ex.submit(one, r) for r in sites.itertuples()]
             for i, f in enumerate(as_completed(futs)):
-                r = f.result()
-                results[r["pid"]] = r
-                if i % 500 == 0:
+                idx, site, geom, blds = f.result()
+                out[idx] = (site, geom, blds)
+                if i % 2000 == 0:
                     log(f"  LINZ per-site {i:,}/{len(sites):,}")
 
         site_rows, site_geoms, b_rows, b_geoms, seen_b = [], [], [], [], set()
-        for row in sites.itertuples():
-            r = results.get(row.PROPERTYID) or {"err": "no result"}
-            council_geom = row.geometry
-            geom, geom_src, apps = council_geom, "council", []
-            title = {"value": None, "status": "unverified", "note": r.get("err") or ""}
-            if not r.get("err"):
-                geom, geom_src, apps = owned_parcels(r["parcels"], row.PROPERTYDESCRIPTION, row.FORMATTEDTITLES, council_geom)
-                rows_t = [f["properties"] for f in r["titles"] if (f["properties"].get("status") or "LIVE").upper() == "LIVE"]
-                tf = title_fact_from_linz(rows_t)
-                title = {"value": tf.value, "status": tf.status, "note": tf.note[:300]}
-                for b in r["buildings"]:
-                    bid = b["properties"].get("building_id") or b.get("id")
-                    if bid in seen_b:
-                        continue
-                    bg = shp_transform(TO_NZTM, shape(b["geometry"]))
-                    if bg.representative_point().within(geom):
-                        seen_b.add(bid)
-                        b_rows.append({"building_id": bid, "site_id": row.PROPERTYID, "area_m2": round(bg.area, 1),
-                                       "use": b["properties"].get("use")})
-                        b_geoms.append(bg)
-            site_rows.append({"site_id": row.PROPERTYID, "address": row.FORMATTEDADDRESS, "suburb": row.SUBURBNAME,
-                              "legal_description": row.PROPERTYDESCRIPTION, "title_refs": row.FORMATTEDTITLES,
-                              "council_area_m2": round(council_geom.area, 1), "site_area_m2": round(geom.area, 1),
-                              "geom_source": geom_src, "linz_parcels": "; ".join(apps),
-                              "title_type": title["value"], "title_status": title["status"], "title_note": title["note"],
-                              "lookup_error": r.get("err"), "council_wkt": council_geom.wkt})
+        for idx in sorted(out):
+            site, geom, blds = out[idx]
+            site_rows.append(site)
             site_geoms.append(geom)
+            for attrs, bg in blds:
+                if attrs["building_id"] in seen_b:
+                    continue
+                seen_b.add(attrs["building_id"])
+                b_rows.append(attrs)
+                b_geoms.append(bg)
         sites_out = gpd.GeoDataFrame(site_rows, geometry=site_geoms, crs=2193)
         bld = gpd.GeoDataFrame(b_rows, geometry=b_geoms, crs=2193) if b_rows else gpd.GeoDataFrame(geometry=[], crs=2193)
         self.write(sites_out, "sites", "LINZ NZ Primary Parcels + Property Titles", "layers 50772, 50804",
@@ -200,10 +218,64 @@ class Ingest:
         self.write(bld, "buildings", "LINZ NZ Building Outlines", "layer 101290")
         return sites_out, bld
 
-    def dem(self, area_geom) -> str:
+    def dem(self, area_geom, sites: gpd.GeoDataFrame | None = None) -> str:
+        """LiDAR 1 m DEM. Small areas: one merged GeoTIFF (<slug>_dem.tif). Large areas: the 1:10000 DEM tiles
+        (4.8 x 7.2 km) that hold at least one site, downloaded once to <storage>/dem_tiles/ and listed in
+        <slug>_dem_tiles.json; placement reads a window per site. For each tile the first collection in
+        `dem_collections` that has it wins (newest first)."""
+        from .aerial import tiles_for_bounds
         path = os.path.join(self.dir, f"{self.slug}_dem.tif")
-        if os.path.exists(path):
-            return path
+        index = os.path.join(self.dir, f"{self.slug}_dem_tiles.json")
+        if os.path.exists(path) or os.path.exists(index):
+            return path if os.path.exists(path) else index
+        minx, miny, maxx, maxy = area_geom.buffer(50).bounds
+        names = tiles_for_bounds(minx, miny, maxx, maxy, scale=10000)
+        if len(names) <= 4:
+            return self._dem_merged(area_geom, path)
+        if sites is not None and len(sites):
+            from shapely import STRtree
+            tree = STRtree(list(sites.geometry))
+            keep = []
+            for n in names:
+                tb = _tile_bounds(n)
+                if len(tree.query(box(*tb))):
+                    keep.append(n)
+            names = keep
+        avail = []
+        for col_url in self.cfg["sources"]["dem_collections"]:
+            col = requests.get(col_url, timeout=60).json()
+            base = col_url.rsplit("/", 1)[0]
+            avail.append((col_url, base, {l["href"][2:].rsplit(".", 1)[0] for l in col["links"] if l["rel"] == "item"}))
+        tdir = os.path.join(self.dir, "dem_tiles")
+        os.makedirs(tdir, exist_ok=True)
+        tiles, missing = [], []
+        for n in names:
+            src = next(((c, b) for c, b, items in avail if n in items), None)
+            if src is None:
+                missing.append(n)
+                continue
+            col_url, base = src
+            local = os.path.join(tdir, f"{col_url.split('/')[-4]}_{n}.tiff")
+            if not os.path.exists(local):
+                it = requests.get(f"{base}/{n}.json", timeout=60).json()
+                a = next(v for v in it["assets"].values() if v.get("type", "").startswith("image/tiff"))
+                with requests.get(f"{base}/{a['href'][2:]}", stream=True, timeout=300) as r:
+                    r.raise_for_status()
+                    with open(local + ".part", "wb") as fh:
+                        for chunk in r.iter_content(1 << 20):
+                            fh.write(chunk)
+                os.replace(local + ".part", local)
+                log(f"  dem tile {n} <- {col_url.split('/')[-4]}")
+            tiles.append({"name": n, "path": local, "bounds": _tile_bounds(n), "collection": col_url})
+        if not tiles:
+            raise LookupFailed("no LiDAR DEM tile covers the area")
+        with open(index, "w") as fh:
+            json.dump({"tiles": tiles, "missing": missing}, fh, indent=1)
+        self.state.record_source("dem", self.slug, "nz-elevation dem_1m", len(tiles), {"missing": missing})
+        log(f"  dem: {len(tiles)} tiles ({len(missing)} with no LiDAR) -> {index}")
+        return index
+
+    def _dem_merged(self, area_geom, path: str) -> str:
         import rasterio
         from rasterio.merge import merge
         os.environ.setdefault("CURL_CA_BUNDLE", "/root/.ccr/ca-bundle.crt")
@@ -212,6 +284,7 @@ class Ingest:
         minx, miny, maxx, maxy = area_geom.buffer(50).bounds
         wminx, wminy = TO_WGS(minx, miny)
         wmaxx, wmaxy = TO_WGS(maxx, maxy)
+        hrefs = []
         for col_url in self.cfg["sources"]["dem_collections"]:
             col = requests.get(col_url, timeout=60).json()
             base = col_url.rsplit("/", 1)[0]
@@ -252,8 +325,21 @@ class Ingest:
         self.council_layer("overland_flow_path", area_geom, "CatchmentAreaGroup>=1", page=2000)
         sites = self.sites(area_geom)
         self.linz_per_site(sites, workers)
-        self.dem(area_geom)
+        self.dem(area_geom, self.read("sites"))
         return {s["name"]: s["records"] for s in self.state.sources(self.slug)}
+
+
+def _tile_bounds(name: str) -> tuple[float, float, float, float]:
+    """NZTM bounds of a map-sheet tile name like BA31_10000_0403 (inverse of aerial.tile_name)."""
+    from .aerial import _REF_COL, _REF_ROW, _REF_X0, _REF_Y0, SCALES, SHEET_H, SHEET_W, _row_index
+    sheet, scale, rc = name.split("_")
+    n = SCALES[int(scale)]
+    tw, th = SHEET_W / n, SHEET_H / n
+    sx0 = _REF_X0 + (int(sheet[2:]) - _REF_COL) * SHEET_W
+    sy0 = _REF_Y0 - (_row_index(sheet[:2]) - _row_index(_REF_ROW)) * SHEET_H
+    row, col = int(rc[:2]), int(rc[2:])
+    x0, y1 = sx0 + (col - 1) * tw, sy0 - (row - 1) * th
+    return (x0, y1 - th, x0 + tw, y1)
 
 
 def esri_polygon(rings):

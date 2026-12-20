@@ -115,6 +115,11 @@ Every judgement call made while building the scanner. Values marked *config* liv
   tiled 9 per contact sheet (`data/grannyflat/review_sheets/`). Labels: garage / sleepout / dwelling / other /
   unsure + confidence + note, saved in `reviews/henderson_aerial_review.csv` (committed, auditable) and used by
   `classify` with `decided_by = aerial_review`. Same 0.70 confidence cut-off as the vision model.
+- **Status `likely`** (user decision): a garage / sleepout / other label at 0.50–0.69 confidence makes the outline
+  `likely_accessory` (1 m clearance, like unknown). A site whose only open question is such an outline gets
+  status `likely` (code SECOND_OUTLINE_LIKELY_ACCESSORY) — not pass, not review — to work after Tier 1. Any
+  review or fail code outranks it (order fail > review > likely > pass). A dwelling label below 0.70, or
+  unsure, stays review.
 - Added label **other** (tennis court, pool cover, greenhouse, pergola, open carport, outline with no building):
   classed as `shed` (not a dwelling; obstacle without clearance; still in coverage). Not removable for
   FITS_IF_GARAGE_REMOVED.
@@ -132,3 +137,18 @@ Every judgement call made while building the scanner. Values marked *config* liv
   sites) has no figure; Ranui Domain / Ranui North have no 2-bed figure: shown as "unavailable".
 - The bond CSV already downloaded by the house + 2 units tool (`data/bond_quarterly.csv`, Jul–Sep 2026 latest) is
   loaded instead of re-downloading.
+
+## Areas beyond Henderson (`--area`)
+- Areas are presets in `config/defaults.yaml` → `areas`. `west_auckland` = the union of the Auckland Council
+  local boards **Henderson-Massey, Waitakere Ranges and Whau** (council Local_Board_boundaries layer, field
+  BOARD). This is the council's definition of the west, not the old Waitakere City boundary (no Kumeū/Huapai —
+  those are Rodney). Each area has its own GeoPackage, checkpoint and outputs, named by area slug.
+- Rating sites are taken when their interior point is in the area; the LINZ HTTP cache means sites already
+  fetched for Henderson are not fetched again.
+- **DEM for large areas:** above 4 DEM tiles the merged-GeoTIFF approach would need several GB of RAM, so the
+  1:10000 LiDAR tiles (4.8 × 7.2 km) that hold at least one site are downloaded once to
+  `data/grannyflat/dem_tiles/` and placement reads a small window per footprint. Per tile, the first collection
+  in `dem_collections` that has it wins (2024 LiDAR first). Windowed reads give identical slopes to the full
+  array (checked on 201 Henderson placements).
+- The aerial review covers Henderson only (`reviews/{slug}_aerial_review.csv`); in other areas unclear outlines
+  stay `unknown` → review SECOND_OUTLINE_REVIEW until reviewed.

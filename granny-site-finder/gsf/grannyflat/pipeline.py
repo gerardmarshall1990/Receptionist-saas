@@ -141,9 +141,46 @@ def _init(cfg):
     _G["roads"], _G["road_tree"] = roads, STRtree(roads)
     bc = _read(cfg, "building_class")
     _G["bld"] = {sid: list(zip(grp.geometry, grp["cls"])) for sid, grp in bc.groupby("site_id")}
-    dem = os.path.join(cfg["storage"]["dir"], f"{area_slug(cfg)}_dem.tif")
-    with rasterio.open(dem) as ds:
-        _G["dem"], _G["dem_t"], _G["dem_nd"] = ds.read(1), ds.transform, ds.nodata
+    _G["dem"] = DemReader(cfg)
+
+
+class DemReader:
+    """Windowed DEM reads: one merged GeoTIFF (<slug>_dem.tif) or a set of local 1:10000 tiles
+    (<slug>_dem_tiles.json, large areas). Datasets open lazily, once per worker process."""
+
+    def __init__(self, cfg: dict):
+        d, slug = cfg["storage"]["dir"], area_slug(cfg)
+        tif, index = os.path.join(d, f"{slug}_dem.tif"), os.path.join(d, f"{slug}_dem_tiles.json")
+        if os.path.exists(tif):
+            self.tiles = [{"path": tif, "bounds": None}]
+        else:
+            with open(index) as fh:
+                self.tiles = json.load(fh)["tiles"]
+        self._open: dict = {}
+
+    def _ds(self, path):
+        import rasterio
+        if path not in self._open:
+            self._open[path] = rasterio.open(path)
+        return self._open[path]
+
+    def window(self, bounds):
+        """(array, transform, nodata) covering `bounds`; nodata where no tile has data."""
+        from rasterio.merge import merge
+        from rasterio.windows import from_bounds
+        minx, miny, maxx, maxy = bounds
+        hit = [t for t in self.tiles if t["bounds"] is None or
+               (t["bounds"][0] < maxx and t["bounds"][2] > minx and t["bounds"][1] < maxy and t["bounds"][3] > miny)]
+        if not hit:
+            return np.full((1, 1), -9999.0), None, -9999.0
+        if len(hit) == 1:
+            ds = self._ds(hit[0]["path"])
+            win = from_bounds(minx, miny, maxx, maxy, transform=ds.transform).round_offsets().round_lengths()
+            nd = ds.nodata if ds.nodata is not None else -9999.0
+            arr = ds.read(1, window=win, boundless=True, fill_value=nd)
+            return arr, ds.window_transform(win), nd
+        arr, t = merge([self._ds(h["path"]) for h in hit], bounds=bounds, nodata=-9999.0)
+        return arr[0], t, -9999.0
 
 
 def _place_one(rec):
@@ -183,7 +220,7 @@ def _place_one(rec):
             d[f"fits_nogarage_{key}"] = place(b_nogarage, prod["footprints"], cfg).fits
         if pl.fits:
             fp = pl.polygon
-            ms, mx = slope_under(fp, _G["dem"], _G["dem_t"], _G["dem_nd"])
+            ms, mx = slope_under(fp, *_G["dem"].window(fp.buffer(4).bounds))
             hd = None
             if _G["haz_tree"] is not None:
                 idx = _G["haz_tree"].query(fp.buffer(pc["hazard_search_m"]))
