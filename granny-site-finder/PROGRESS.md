@@ -1,13 +1,13 @@
-# TIER 1 SITES SO FAR: 790
+# TIER 1 SITES SO FAR: 318
 
 | Area | Sites processed / total | Tier 1 | Tier 2 | Likely | Review | Fail | % done | Current stage | Est. finish (NZ) | Last updated (NZ) |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| Henderson | 12,165 / 12,165 | 318 | 662 | 270 | 3,303 | 5,321 | 100.0% | done | done | Mon 21 Dec 01:40 |
-| West Auckland | 37,251 / 82,081 | 472 | 1,137 | 0 | 48,666 | 20,171 | 79.7% | 5/5 placement 17,080/61,910 | ~Mon 21 Dec 02:36 | Mon 21 Dec 01:40 |
-| North Shore | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 01:40 |
-| Central Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 01:40 |
-| East Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 01:40 |
-| South Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 01:40 |
+| Henderson | 12,165 / 12,165 | 318 | 662 | 270 | 3,303 | 5,321 | 100.0% | done | done | Mon 21 Dec 02:10 |
+| West Auckland | 0 / 82,081 | 0 | 0 | 0 | 0 | 0 | 0.0% | 1/5 LINZ lookups | — | Mon 21 Dec 02:10 |
+| North Shore | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 02:10 |
+| Central Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 02:10 |
+| East Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 02:10 |
+| South Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 02:10 |
 
 - *Processed* = sites with a final answer: failed at the rules stage, or run through placement.
 - *Tier 1* = `presets.tier1` (clearance ≥ 0.5 m, rear yard, coverage ≤ 45%, parcel ≥ 500 m², mean slope ≤ 1:8, hazard ≥ 3 m, narrow access OK with a crane); *Tier 2* = `presets.tier2` (pass + a flat fits within the standard filters) minus Tier 1. Pass sites only, excluding fits within 3 m of an overland flow path.
@@ -23,3 +23,4 @@
 - Sun 20 Dec 23:23 NZ — progress counter restarted
 - Mon 21 Dec 00:10 NZ — progress counter restarted
 - Mon 21 Dec 00:10 NZ — container reclaimed while the session was idle (~10:33 UTC); batch run restarted from cache as a tracked background task
+- Mon 21 Dec 02:10 NZ — batch hit the 2-hour task limit during West Auckland placement (45,160/61,910); relaunched, placement resumes from checkpoint
