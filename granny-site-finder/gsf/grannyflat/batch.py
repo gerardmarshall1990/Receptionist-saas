@@ -58,7 +58,11 @@ def run_area(key: str, workers: int) -> bool:
     cfg = load(area=key)
     slug = area_slug(cfg)
     lp = log_path(key)
+    sdir = cfg["storage"]["dir"]
     for stage in STAGES:
+        mark = os.path.join(sdir, f"{slug}.stage_{stage}")
+        if stage in ("ingest", "classify", "rents", "rules") and os.path.exists(mark):
+            continue                       # finished in an earlier batch run (place resumes from its checkpoint)
         args = [sys.executable, "-m", "gsf.grannyflat.run", stage, "--area", key]
         if stage == "place":
             args += ["--workers", str(workers)]
@@ -66,6 +70,8 @@ def run_area(key: str, workers: int) -> bool:
             with open(lp, "a") as fh:
                 rc = subprocess.run(args, stdout=fh, stderr=subprocess.STDOUT).returncode
             if rc == 0:
+                with open(mark, "w") as fh:
+                    fh.write(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
                 break
             with open(lp, "a") as fh:
                 fh.write(f"{time.strftime('%H:%M:%S', time.gmtime())} batch: {stage} failed (exit {rc}), "
