@@ -11,6 +11,7 @@ import psycopg
 
 from leads_engine.config_loader import AppConfig
 from leads_engine.universe.build import EXCLUSION_ORDER
+from leads_engine.universe.overture import census_files
 
 
 def _pct(n: float, d: float) -> str:
@@ -404,11 +405,10 @@ def niche_report(
     subs: dict[str, set[str]],
     raw_dir: Path,
     per_niche: int,
+    country: str = "US",
 ) -> str:
     """Before any crawl: Overture codes per niche, kept/excluded counts, and kept rows per state."""
-    prim, _, _ = census_counts(
-        raw_dir / "census_primary.parquet", raw_dir / "census_alternates.parquet"
-    )
+    prim, _, _ = census_counts(*census_files(raw_dir, country))
     con = duckdb.connect()
     path = str(built).replace("'", "''")
     con.execute(f"create view b as select * from read_parquet('{path}')")  # noqa: S608 (our own path)
@@ -458,7 +458,7 @@ def niche_report(
     short = [k.split(":")[-1] for k in keys]
     return "\n".join(
         [
-            f"# Tier 1 niche universe (US), Overture {cfg.global_.overture_release}",
+            f"# Niche universe ({country}), Overture {cfg.global_.overture_release}",
             "",
             f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M} UTC by `leads universe niches`, from `{built.name}`.",
             "No crawl, no paid API: open data only. *Kept* = not excluded (closed, chain/franchise, brand,",

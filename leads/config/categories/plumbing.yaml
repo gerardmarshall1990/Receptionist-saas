@@ -78,6 +78,7 @@ exclusions:
     - benjamin franklin plumbing
     - zoom drain
     - 1-tom-plumber
+    - drain master
   chain_name_contains:
     - ars rescue rooter
     - rescue rooter

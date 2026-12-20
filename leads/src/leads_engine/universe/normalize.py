@@ -340,14 +340,40 @@ US_STATES = frozenset(
 )
 
 
+CA_PROVINCES = frozenset(
+    ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"]
+)
+AU_STATES = frozenset(["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"])
+# States/provinces/territories by country. Countries without a list keep no region (blocked at the
+# gate as no_state until one is added).
+REGIONS: dict[str, frozenset[str]] = {"US": US_STATES, "CA": CA_PROVINCES, "AU": AU_STATES}
+ALL_REGIONS = frozenset(c for codes in REGIONS.values() for c in codes)
+
+
 def state_code(region: str | None, country: str = "US") -> str | None:
-    """'US-FL' or 'FL' -> 'FL'. Anything that isn't a real state -> None."""
+    """'US-FL' or 'FL' -> 'FL'; 'CA-QC' -> 'QC' for Canada. Anything that isn't a real region of
+    that country -> None."""
     if not region:
         return None
     code = region.strip().upper()
     if code.startswith(f"{country}-"):
         code = code[len(country) + 1 :]
-    return code if country == "US" and code in US_STATES else None
+    return code if code in REGIONS.get(country, frozenset()) else None
+
+
+_CA_POSTCODE = re.compile(r"^\s*([A-Za-z]\d[A-Za-z])\s*-?\s*(\d[A-Za-z]\d)\s*$")
+
+
+def postcode_for(postcode: str | None, country: str = "US") -> str | None:
+    """Country-aware postcode key: US ZIP5, Canadian 'A1A 1A1', else trimmed upper case."""
+    if country == "US":
+        return zip5(postcode)
+    if not postcode or not postcode.strip():
+        return None
+    if country == "CA":
+        m = _CA_POSTCODE.match(postcode)
+        return f"{m.group(1)} {m.group(2)}".upper() if m else None
+    return " ".join(postcode.upper().split())
 
 
 def zip5(postcode: str | None) -> str | None:

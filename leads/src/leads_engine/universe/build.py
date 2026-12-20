@@ -150,9 +150,10 @@ def normalize_row(
     cat = cfg.categories[category]
     flags: list[str] = []
 
+    country = raw.get("country") or "US"
     phones: dict[str, dict[str, Any]] = {}
     for p in raw.get("phones") or []:
-        ph = nz.normalize_phone(p)
+        ph = nz.normalize_phone(p, country)
         if ph is None:
             continue
         key = ph.e164 or f"raw:{ph.raw}"
@@ -194,10 +195,10 @@ def normalize_row(
         "confidence": raw.get("confidence"),
         "operating_status": raw.get("operating_status"),
         "country": raw.get("country"),
-        "state": nz.state_code(raw.get("region")),
+        "state": nz.state_code(raw.get("region"), country),
         "city": nz.clean_city(raw.get("city")),
         "address": (raw.get("address") or "").strip() or None,
-        "postcode": nz.zip5(raw.get("postcode")),
+        "postcode": nz.postcode_for(raw.get("postcode"), country),
         "lat": raw.get("lat"),
         "lng": raw.get("lng"),
         "tz": nz.timezone_for(raw.get("lat"), raw.get("lng")),

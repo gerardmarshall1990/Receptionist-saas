@@ -27,7 +27,18 @@ LICENSE_NOTE = "Overture Maps Foundation; per-record source licenses stored with
 COUNTRY_BOXES: dict[str, list[tuple[float, float, float, float]]] = {
     # Lower 48 + Alaska + Hawaii, plus the Aleutians west of the antimeridian.
     "US": [(-180.0, -60.0, 15.0, 72.0), (172.0, 180.0, 50.0, 54.0)],
+    "CA": [(-142.0, -52.0, 41.5, 84.0)],
+    "GB": [(-9.0, 2.5, 49.5, 61.0)],
+    "IE": [(-11.0, -5.5, 51.3, 55.5)],
+    "AU": [(112.0, 154.5, -44.5, -9.0), (158.0, 160.0, -32.0, -31.0)],
+    "NZ": [(165.0, 179.9, -48.0, -33.5), (-180.0, -175.0, -45.0, -43.0)],
 }
+
+
+def census_files(out_dir: Path, country: str) -> tuple[Path, Path]:
+    """Census output paths. US keeps its original names (existing reports point at them)."""
+    tag = "" if country == "US" else f"_{country}"
+    return out_dir / f"census{tag}_primary.parquet", out_dir / f"census{tag}_alternates.parquet"
 
 
 @dataclass(frozen=True)
@@ -137,7 +148,7 @@ def taxonomy_census(
     con: duckdb.DuckDBPyConnection, sources: list[str], country: str, out_dir: Path
 ) -> tuple[Path, Path]:
     """Count every taxonomy code in the country, by primary code and by alternates."""
-    primary, alternates = out_dir / "census_primary.parquet", out_dir / "census_alternates.parquet"
+    primary, alternates = census_files(out_dir, country)
     if not primary.exists():
         _copy_to_parquet(
             con,

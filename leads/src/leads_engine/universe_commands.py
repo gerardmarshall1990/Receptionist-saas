@@ -13,7 +13,7 @@ from leads_engine.config_loader import AppConfig, load_config
 from leads_engine.log import get_logger
 from leads_engine.runs import recorded_run
 from leads_engine.settings import PROJECT_ROOT, Settings, get_settings
-from leads_engine.universe import pipeline
+from leads_engine.universe import overture, pipeline
 from leads_engine.universe import report as rpt
 from leads_engine.universe.load import load, load_additive, sample_rows
 
@@ -23,7 +23,10 @@ REPORTS_DIR = PROJECT_ROOT / "docs" / "reports"
 def _ctx(args: argparse.Namespace) -> tuple[Settings, AppConfig, pipeline.Paths, list[str]]:
     s = get_settings()
     cfg = load_config(s.config_dir)
-    paths = pipeline.Paths(s.data_dir, cfg.global_.overture_release, "US")
+    country = (getattr(args, "country", None) or "US").upper()
+    if country not in overture.COUNTRY_BOXES:
+        raise ValueError(f"unsupported country {country!r}; add it to overture.COUNTRY_BOXES")
+    paths = pipeline.Paths(s.data_dir, cfg.global_.overture_release, country)
     cats = (
         args.categories.split(",")
         if getattr(args, "categories", None)
@@ -60,7 +63,8 @@ def cmd_census(args: argparse.Namespace) -> int:
         prim, _, total = rpt.census_counts(primary, alternates)
         run.counts = {"places": total, "codes": len(prim)}
         REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-        out = REPORTS_DIR / f"taxonomy-{paths.release}.md"
+        tag = "" if paths.country == "US" else f"-{paths.country}"
+        out = REPORTS_DIR / f"taxonomy{tag}-{paths.release}.md"
         out.write_text(rpt.taxonomy_report(cfg, paths.release, paths.country, primary, alternates))
         missing = rpt.missing_codes(cfg, prim)
     print(f"census: {total:,} places, {len(prim):,} codes -> {out}")
@@ -146,7 +150,9 @@ def cmd_niches(args: argparse.Namespace) -> int:
         raise FileNotFoundError(f"built file missing, run `leads universe build`: {built}")
     subs = _subcategories(args.subcategories)
     out = REPORTS_DIR / f"{args.name}-universe.md"
-    out.write_text(rpt.niche_report(cfg, built, cats, subs, paths.raw_dir, args.per_niche))
+    out.write_text(
+        rpt.niche_report(cfg, built, cats, subs, paths.raw_dir, args.per_niche, paths.country)
+    )
     print(f"niche report -> {out}")
     return 0
 
@@ -158,9 +164,7 @@ def cmd_report(args: argparse.Namespace) -> int:
     stats = json.loads(paths.stats(built).read_text())
     meta = raw.with_suffix(".meta.json")
     secs = json.loads(meta.read_text())["seconds"] if meta.exists() else None
-    prim, _, _ = rpt.census_counts(
-        paths.raw_dir / "census_primary.parquet", paths.raw_dir / "census_alternates.parquet"
-    )
+    prim, _, _ = rpt.census_counts(*overture.census_files(paths.raw_dir, paths.country))
     universe = {
         c.slug: sum(prim.get(code, 0) for code in c.included_codes) for c in cfg.categories.values()
     }
@@ -169,7 +173,8 @@ def cmd_report(args: argparse.Namespace) -> int:
         {"pilot_rows_in_parquet": len(sample_rows(built))}, universe,
     )  # fmt: skip
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    out = REPORTS_DIR / f"stage1-pilot-{paths.release}.md"
+    tag = "" if paths.country == "US" else f"-{paths.country}"
+    out = REPORTS_DIR / f"stage1-pilot{tag}-{paths.release}.md"
     out.write_text(text)
     print(f"report -> {out}")
     return 0
@@ -234,3 +239,4 @@ def add_parser(groups: Any) -> None:
             help="only these subcategories, split into niches: law_small=immigration+bankruptcy",
         )
         sp.add_argument("--name", default="tier1", help="niches: report name")
+        sp.add_argument("--country", default="US", help="ISO country code (US, CA, GB, AU, NZ, IE)")

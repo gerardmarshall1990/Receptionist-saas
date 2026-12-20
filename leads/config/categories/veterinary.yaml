@@ -63,6 +63,7 @@ exclusions:
     - heart + paw
     - bond vet
     - modern animal
+    - vetstrategy
   chain_name_contains:
     - university of
     - school of veterinary

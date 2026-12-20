@@ -73,7 +73,7 @@ def test_clean_record_passes_with_honest_warnings() -> None:
         ({"suppression": {"phone_e164": {"+15125550123"}}}, "suppressed:phone_e164"),
         ({"suppression": {"email": {"office@joesplumbing.com"}}}, "suppressed:email"),
         ({"suppression": {"domain": {"joesplumbing.com"}}}, "suppressed:domain"),
-        ({"country": "CA"}, "country_not_enabled:CA"),
+        ({"country": "GB"}, "country_not_enabled:GB"),
         (
             {"dead_reason": "disqualified: uses_answering_service"},
             "dead:disqualified: uses_answering_service",

@@ -131,6 +131,15 @@ exclusions:
     - sears auto
     - walmart auto care
     - costco tire
+    - mr. lube
+    - mr lube
+    - kal tire
+    - speedy auto service
+    - fix auto
+    - carstar
+    - ok tire
+    - active green + ross
+    - canadian tire
   chain_name_contains: []
   keywords:
     - dealership

@@ -71,6 +71,8 @@ exclusions:
     - "one hour heating & air"
     - one hour heating and air
     - aire serv
+    - enercare
+    - reliance home comfort
   chain_name_contains:
     - service experts
     - ars rescue rooter

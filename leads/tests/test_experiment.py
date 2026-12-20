@@ -104,7 +104,7 @@ def test_control_profile_ignores_score_but_keeps_safety() -> None:
         replace(weak, phone_flags=("toll_free",)),
         replace(weak, suppression={"phone_e164": {weak.phone_e164 or ""}}),
         replace(weak, phone_e164=None, phone_status="none"),
-        replace(weak, country="CA"),
+        replace(weak, country="GB"),
     ):
         assert evaluate(unsafe, CFG.compliance, "control").status == "blocked"
 

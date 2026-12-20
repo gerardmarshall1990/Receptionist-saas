@@ -30,6 +30,7 @@ from leads_engine.universe import normalize as nz
 # Flags this stage owns (replaced on every run).
 STAGE2_FLAGS = {
     "website_mismatch", "phone_not_on_site", "uses_answering_service", "franchise_disclaimer",
+    "phone_from_site", "site_phone_shared",
     "crawl_blocked", "robots_disallowed", "website_parked", "website_offsite", "crawl_failed",
     "thin_homepage", "promises_live_answer", "name_not_on_site",
 }  # fmt: skip
@@ -112,9 +113,10 @@ def _write(
                 list(e.flags),
             ),
         )
+    region = b.get("country") or "US"
     # Phone corroboration: the website is an independent source (spec section 6).
     for e164 in ex.phones:
-        ph = nz.normalize_phone(e164)
+        ph = nz.normalize_phone(e164, region)
         if ph is None or not ph.valid:
             continue
         cur.execute(
@@ -129,6 +131,14 @@ def _write(
         "update phones set status = 'likely' where business_id = %s and agree_count >= 2 and status = 'unverified'",
         (bid,),
     )
+    # The site's own main number (owner decision 2026-12-20): confirmed by the business itself.
+    if ex.site_main_phone:
+        cur.execute(
+            "update phones set status = 'likely',"
+            " sources = (select array_agg(distinct s) from unnest(sources || array['website_main']) s)"
+            " where business_id = %s and e164 = %s and status in ('unverified', 'likely')",
+            (bid, ex.site_main_phone),
+        )
     flags = [f for f in (b["flags"] or []) if f not in STAGE2_FLAGS] + ex.flags
     if status in STATUS_FLAG:
         flags.append(STATUS_FLAG[status])
@@ -141,11 +151,13 @@ def _write(
     is_chain = bool(ex.signals.get("is_chain"))
     if ex.signals.get("is_chain"):
         flags.append("franchise_disclaimer")
-    first_usable = next((p for p in ex.phones if (n := nz.normalize_phone(p)) and n.usable), None)
+    first_usable = next(
+        (p for p in ex.phones if (n := nz.normalize_phone(p, region)) and n.usable), None
+    )
     cur.execute(
         "update businesses set flags = %s, is_chain = %s, crawled_at = now(), updated_at = now(),"
-        " phone = coalesce(phone, %s) where id = %s",
-        (sorted(set(flags)), is_chain, first_usable, bid),
+        " phone = coalesce(%s, phone, %s) where id = %s",
+        (sorted(set(flags)), is_chain, ex.site_main_phone, first_usable, bid),
     )
     cur.execute(
         "update businesses b set"
@@ -216,6 +228,15 @@ def run_extract(
             )
             conn.commit()
             log.info("extract_progress", done=min(i + batch, len(sites)), total=len(sites))
+        # A number adopted from a website must belong to that business alone: the same number as
+        # the main phone of a business with another website blocks both (call centres, agencies).
+        counts["site_phone_shared"] = conn.execute(
+            "update businesses b set flags = array_append(b.flags, 'site_phone_shared')"
+            " where 'phone_from_site' = any(b.flags) and not ('site_phone_shared' = any(b.flags))"
+            " and exists (select 1 from businesses o where o.phone = b.phone and o.id <> b.id"
+            "             and coalesce(o.domain, '') <> coalesce(b.domain, ''))"
+        ).rowcount
+        conn.commit()
         conn.execute("analyze signals; analyze reasons")
     return dict(counts)
 
@@ -249,7 +270,7 @@ def _extract_chunk(
     """Parsing is CPU-bound: worker processes parse and extract, this process writes to Postgres."""
     by_domain: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for b in conn.execute(
-        "select id, name, name_key, category, phone, domain, flags, is_chain from businesses"
+        "select id, name, name_key, category, country, phone, domain, flags, is_chain from businesses"
         " where domain = any(%s)",
         ([s["domain"] for s in sites],),
     ):

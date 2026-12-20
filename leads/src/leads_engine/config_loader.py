@@ -101,7 +101,7 @@ class Normalization(Strict):
 
 class GlobalConfig(Strict):
     version: int
-    countries_enabled: list[Literal["US", "CA", "AU", "GB"]]
+    countries_enabled: list[Literal["US", "CA", "AU", "GB", "NZ", "IE"]]
     universe_target: Annotated[int, Field(gt=0)]
     # Pinned for reproducibility; bump deliberately and re-run the census.
     overture_release: Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}\.\d+$")]
@@ -478,7 +478,7 @@ class CrawlConfig(Strict):
 
 PHONE_RANK = {"verified": 3, "likely": 2, "unverified": 1, "invalid": 0, "none": 0}
 TIER_RANK = {"A": 4, "B": 3, "C": 2, "D": 1}
-CountryCode = Literal["US", "CA", "AU", "GB"]
+CountryCode = Literal["US", "CA", "AU", "GB", "NZ", "IE"]
 LineType = Literal["landline", "mobile", "voip"]
 
 
@@ -487,6 +487,8 @@ class CountryRules(Strict):
     min_phone_status: Literal["verified", "likely", "unverified"]
     require_dnc_check: bool
     ai_voice_line_types: list[LineType]
+    # First legal local calling time when it is later than the global bound (e.g. Canada 09:00).
+    calling_earliest: time | None = None
 
 
 class ExportRules(Strict):

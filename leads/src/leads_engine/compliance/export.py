@@ -14,7 +14,7 @@ import json
 import uuid
 from collections import Counter
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from pathlib import Path
 from typing import Any
 
@@ -86,12 +86,18 @@ where {where}
 _DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 
-def best_call_window(cat: CategoryConfig | None, tz: str | None) -> str | None:
-    """'Mon-Fri 08:00-09:00, 16:00-18:00 (America/Chicago)' from the category config."""
+def best_call_window(
+    cat: CategoryConfig | None, tz: str | None, earliest: time | None = None
+) -> str | None:
+    """'Mon-Fri 08:00-09:00, 16:00-18:00 (America/Chicago)' from the category config. `earliest`:
+    the country's first legal calling time; windows are clipped to it (and dropped if empty)."""
     if cat is None or tz is None:
         return None
     parts = []
     for w in cat.best_call_windows:
+        start = max(w.start, earliest) if earliest else w.start
+        if start >= w.end:
+            continue
         idx = sorted(_DAYS.index(d.value) for d in w.days)
         contiguous = idx == list(range(idx[0], idx[-1] + 1))
         days = (
@@ -99,7 +105,9 @@ def best_call_window(cat: CategoryConfig | None, tz: str | None) -> str | None:
             if contiguous and len(idx) > 1
             else ",".join(_DAYS[i].title() for i in idx)
         )
-        parts.append((days, f"{w.start:%H:%M}-{w.end:%H:%M}"))
+        parts.append((days, f"{start:%H:%M}-{w.end:%H:%M}"))
+    if not parts:
+        return None
     grouped: dict[str, list[str]] = {}
     for days, span in parts:
         grouped.setdefault(days, []).append(span)
@@ -142,6 +150,11 @@ def gate_input(row: dict[str, Any], suppression: dict[str, set[str]]) -> GateInp
     )
 
 
+def _earliest(cfg: AppConfig, country: str | None) -> time | None:
+    rules = cfg.compliance.countries.get(country or "")  # type: ignore[call-overload]
+    return rules.calling_earliest if rules else None
+
+
 def _iso(v: datetime | None) -> str | None:
     return v.isoformat() if v else None
 
@@ -154,7 +167,10 @@ def contract_record(row: dict[str, Any], cfg: AppConfig) -> dict[str, Any]:
     # another name, and an opener that names the wrong business is worse than none.
     opener = (
         None
+        # Quebec: the opener templates are English; a French-speaking owner gets no opener until
+        # French templates exist (owner decision 2026-12-20: Quebec included).
         if "name_not_on_site" in (row["flags"] or ())
+        or (row["country"] == "CA" and row["state"] == "QC")
         else pick_opener(
             cat,
             (r["signal"] for r in row["reasons"]),
@@ -182,7 +198,7 @@ def contract_record(row: dict[str, Any], cfg: AppConfig) -> dict[str, Any]:
         "tier": row["tier"],
         "why_reasons": reasons,
         "opener": opener[0] if opener else None,
-        "best_call_window": best_call_window(cat, row["tz"]),
+        "best_call_window": best_call_window(cat, row["tz"], _earliest(cfg, row["country"])),
         "source": row["source"],
         "license": ", ".join(row["licenses"]),
         "crawled_at": _iso(row["crawled_at"]),

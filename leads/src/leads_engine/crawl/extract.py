@@ -56,6 +56,8 @@ class Hit:
 class Extraction:
     signals: dict[str, Hit] = field(default_factory=dict)
     phones: list[str] = field(default_factory=list)  # E.164 found on the site
+    # The site's own main number, adopted when the listing has none or its number isn't on the site.
+    site_main_phone: str | None = None
     emails: list[tuple[str, str]] = field(default_factory=list)  # (email, source_url)
     flags: list[str] = field(default_factory=list)
 
@@ -325,18 +327,70 @@ def _signature(sigs: list[str], pages: list[Page]) -> tuple[str, str] | None:
     return None
 
 
-def _site_phones(pages: list[Page]) -> list[str]:
+def _site_phones(pages: list[Page], region: str = "US") -> list[str]:
     found: list[str] = []
     for p in pages:
         candidates = list(p.tel)
         candidates += [
-            m.raw_string for m in phonenumbers.PhoneNumberMatcher(p.text[:200_000], "US")
+            m.raw_string for m in phonenumbers.PhoneNumberMatcher(p.text[:200_000], region)
         ]
         for raw in candidates:
-            ph = nz.normalize_phone(raw)
+            ph = nz.normalize_phone(raw, region)
             if ph and ph.e164 and ph.e164 not in found:
                 found.append(ph.e164)
     return found
+
+
+_FAX_BEFORE = re.compile(r"\b(?:fax|facsimile|f)\s*[:.#-]?\s*$", re.I)
+MAX_HOME_NUMBERS = (
+    3  # more distinct numbers on the homepage reads as a directory or multi-site page
+)
+
+
+def _site_main_phone(pages: list[Page], region: str = "US") -> str | None:
+    """The business's own main number: on the homepage (click-to-call link, or text on 2+ pages),
+    not labelled fax, usable (valid, not toll-free/premium, not suspicious, in-country). None when
+    the homepage shows more than MAX_HOME_NUMBERS numbers or no number qualifies."""
+    if not pages:
+        return None
+
+    def numbers(p: Page) -> tuple[set[str], set[str]]:
+        tel = {ph.e164 for raw in p.tel if (ph := nz.normalize_phone(raw, region)) and ph.e164}
+        text: set[str] = set()
+        for m in phonenumbers.PhoneNumberMatcher(p.text[:200_000], region):
+            if _FAX_BEFORE.search(p.text[max(0, m.start - 14) : m.start]):
+                continue
+            if (ph := nz.normalize_phone(m.raw_string, region)) and ph.e164:
+                text.add(ph.e164)
+        return tel, text
+
+    per_page = [numbers(p) for p in pages]
+    home_tel, home_text = per_page[0]
+    home = home_tel | home_text
+    if not home or len(home) > MAX_HOME_NUMBERS:
+        return None
+    on_pages = {n: sum(1 for t, x in per_page if n in t or n in x) for n in home}
+    fax = {
+        ph.e164
+        for p in pages
+        for m in phonenumbers.PhoneNumberMatcher(p.text[:200_000], region)
+        if _FAX_BEFORE.search(p.text[max(0, m.start - 14) : m.start])
+        and (ph := nz.normalize_phone(m.raw_string, region))
+        and ph.e164
+    }
+    ok = [
+        n
+        for n in home
+        if n not in fax
+        and (n in home_tel or on_pages[n] >= 2)
+        and (ph := nz.normalize_phone(n, region))
+        and ph.usable
+        and not any(f.startswith("foreign:") for f in ph.flags)
+    ]
+    if not ok:
+        return None
+    # Most pages first, then a click-to-call link, then the lowest number for a stable choice.
+    return sorted(ok, key=lambda n: (-on_pages[n], n not in home_tel, n))[0]
 
 
 def _plausible_text_email(e: str) -> bool:
@@ -452,8 +506,9 @@ def extract(pages: list[Page], business: dict[str, Any], cfg: AppConfig) -> Extr
         sig["owner_operated"] = h
 
     # --- contacts ----------------------------------------------------------
-    ex.phones = _site_phones(pages)
-    usable = [p for p in ex.phones if (ph := nz.normalize_phone(p)) and ph.usable]
+    region = business.get("country") or "US"
+    ex.phones = _site_phones(pages, region)
+    usable = [p for p in ex.phones if (ph := nz.normalize_phone(p, region)) and ph.usable]
     if usable:
         sig["single_phone_number"] = Hit(
             len(usable) == 1,
@@ -474,7 +529,14 @@ def extract(pages: list[Page], business: dict[str, Any], cfg: AppConfig) -> Extr
     site_text = re.sub(r"['\u2019`]", "", " ".join((p.title + " " + p.text).lower() for p in pages))
     name_match = any(re.search(rf"\b{re.escape(w)}\b", site_text) for w in words) if words else None
     phone_match = bool(listed and listed in ex.phones)
-    if listed and ex.phones and not phone_match:
+    # Owner decision 2026-12-20: a number the business publishes as its main number on its own site
+    # is accepted when the listing has none, or the listed number isn't on the site. Only when the
+    # business's name is on the site (otherwise it may be another firm's site).
+    main = _site_main_phone(pages, region) if not phone_match and name_match else None
+    if main:
+        ex.site_main_phone = main
+        ex.flags.append("phone_from_site")
+    elif listed and ex.phones and not phone_match:
         ex.flags.append("phone_not_on_site")
     if name_match is False and not phone_match:
         ex.flags.append("website_mismatch")

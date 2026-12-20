@@ -1,0 +1,141 @@
+"""Stage 8 (multi-country): Canadian normalization, the website main-phone rule, calling windows,
+Quebec openers."""
+
+from __future__ import annotations
+
+from datetime import time
+from pathlib import Path
+
+import psycopg
+import pytest
+
+from leads_engine import db
+from leads_engine.compliance.export import best_call_window
+from leads_engine.config_loader import load_config
+from leads_engine.crawl.extract import _site_main_phone, extract
+from leads_engine.crawl.html import Page, parse
+from leads_engine.universe import normalize as nz
+from leads_engine.universe.build import build
+from leads_engine.universe.load import load
+from tests.conftest import REAL_CONFIG, needs_db
+from tests.test_build import raw
+
+CFG = load_config(REAL_CONFIG)
+
+
+def page(body: str, url: str = "https://acmeplumbing.ca/") -> Page:
+    return parse(f"<html><head><title>Acme Plumbing</title></head><body>{body}</body></html>", url)
+
+
+# ------------------------------------------------------------ normalization
+
+
+@pytest.mark.parametrize(
+    ("region", "country", "expected"),
+    [("CA-QC", "CA", "QC"), ("ON", "CA", "ON"), ("CA-XX", "CA", None), ("US-TX", "US", "TX"),
+     ("CA", "US", "CA"), ("TX", "CA", None), ("NSW", "AU", "NSW")],
+)  # fmt: skip
+def test_state_code_by_country(region: str, country: str, expected: str | None) -> None:
+    assert nz.state_code(region, country) == expected
+
+
+def test_canadian_postcodes_and_phones() -> None:
+    assert nz.postcode_for("m5v3l9", "CA") == "M5V 3L9"
+    assert nz.postcode_for("H2X 1Y4", "CA") == "H2X 1Y4"
+    assert nz.postcode_for("12345", "CA") is None
+    assert nz.postcode_for("78701-1234", "US") == "78701"
+    toronto = nz.normalize_phone("(416) 362-4170", "CA")
+    assert toronto is not None
+    assert toronto.e164 == "+14163624170"
+    assert not [f for f in toronto.flags if f.startswith("foreign:")]
+    # A Canadian number on a US listing is still flagged foreign (and the reverse).
+    us_view = nz.normalize_phone("(416) 362-4170", "US")
+    assert us_view is not None
+    assert "foreign:CA" in us_view.flags
+
+
+# ------------------------------------------------------- website main phone
+
+HOME_TEL = '<header><a href="tel:+14163624170">Call (416) 362-4170</a></header><p>Acme Plumbing</p>'
+
+
+def test_main_phone_from_click_to_call_on_homepage() -> None:
+    assert _site_main_phone([page(HOME_TEL)], "CA") == "+14163624170"
+
+
+def test_main_phone_from_text_needs_two_pages() -> None:
+    home = page("<p>Acme Plumbing, call 416-362-4170 today.</p>")
+    contact = page("<p>Phone: 416-362-4170</p>", "https://acmeplumbing.ca/contact")
+    assert _site_main_phone([home], "CA") is None
+    assert _site_main_phone([home, contact], "CA") == "+14163624170"
+
+
+def test_main_phone_skips_fax_toll_free_and_directories() -> None:
+    fax = page('<a href="tel:+14163624171">x</a><p>Fax: 416-362-4171</p>')
+    assert _site_main_phone([fax], "CA") is None
+    toll = page('<a href="tel:+18005550199">1-800-555-0199</a>')
+    assert _site_main_phone([toll], "CA") is None
+    many = page("".join(f'<a href="tel:+1416362417{i}">x</a>' for i in range(5)))
+    assert _site_main_phone([many], "CA") is None
+
+
+def test_extract_adopts_site_phone_only_when_name_matches() -> None:
+    biz = {"name_key": "acme plumbing", "category": "plumbing", "country": "CA", "phone": None}
+    ex = extract([page(HOME_TEL)], biz, CFG)
+    assert ex.site_main_phone == "+14163624170"
+    assert "phone_from_site" in ex.flags
+    other = {**biz, "name_key": "zephyr heating"}
+    ex2 = extract([page(HOME_TEL)], other, CFG)
+    assert ex2.site_main_phone is None
+    assert "phone_from_site" not in ex2.flags
+
+
+def test_listed_number_off_site_is_replaced_by_the_site_main_number() -> None:
+    biz = {"name_key": "acme plumbing", "category": "plumbing", "country": "CA",
+           "phone": "+14165550000"}  # fmt: skip
+    ex = extract([page(HOME_TEL)], biz, CFG)
+    assert ex.site_main_phone == "+14163624170"
+    assert "phone_not_on_site" not in ex.flags
+    # Listed number on the site: nothing changes.
+    same = extract([page(HOME_TEL)], {**biz, "phone": "+14163624170"}, CFG)
+    assert same.site_main_phone is None
+    assert "phone_from_site" not in same.flags
+
+
+# ---------------------------------------------------- windows and openers
+
+
+def test_call_windows_clip_to_the_country_start() -> None:
+    plumbing = CFG.categories["plumbing"]  # windows 08:00-09:00 and 16:00-18:00
+    us = best_call_window(plumbing, "America/Chicago")
+    ca = best_call_window(plumbing, "America/Toronto", time(9, 0))
+    assert us is not None
+    assert "08:00-09:00" in us
+    assert ca == "Mon-Fri 16:00-18:00 (America/Toronto)"
+    assert CFG.compliance.countries["CA"].calling_earliest == time(9, 0)
+
+
+# ------------------------------------------------------------- end to end
+
+
+@pytest.mark.db
+@needs_db
+def test_canadian_rows_load_with_provinces(fresh_db: str, tmp_path: Path) -> None:
+    db.migrate(fresh_db)
+    rows = [
+        raw("c1", "Acme Plumbing", country="CA", region="CA-ON", city="Toronto", postcode="M5V 3L9",
+            lat=43.64, lng=-79.39, websites=["acmeplumbing.ca"], phones=["+14163624170"]),
+        raw("c2", "Plomberie Lavoie", country="CA", region="CA-QC", city="Montreal", postcode="H2X1Y4",
+            lat=45.51, lng=-73.57, websites=["plomberielavoie.ca"], phones=None),
+    ]  # fmt: skip
+    out = tmp_path / "built_ca.parquet"
+    build(tmp_path / "x", CFG, ["plumbing"], "2026-11-18.0", out, "seed", rows_in=rows)
+    load(fresh_db, out, "all")
+    with psycopg.connect(fresh_db) as c:
+        got = c.execute(
+            "select name, country, state, postcode, phone, tz from businesses order by name"
+        ).fetchall()
+    assert got == [
+        ("Acme Plumbing", "CA", "ON", "M5V 3L9", "+14163624170", "America/Toronto"),
+        ("Plomberie Lavoie", "CA", "QC", "H2X 1Y4", None, "America/Toronto"),
+    ]

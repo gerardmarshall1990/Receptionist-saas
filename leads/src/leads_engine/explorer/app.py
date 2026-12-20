@@ -32,7 +32,7 @@ from leads_engine.explorer import google as gx
 from leads_engine.explorer import queries as qx
 from leads_engine.log import get_logger
 from leads_engine.settings import Settings
-from leads_engine.universe.normalize import US_STATES
+from leads_engine.universe.normalize import ALL_REGIONS
 
 STATIC = Path(__file__).parent / "static"
 COOKIE = "leads_token"
@@ -143,7 +143,7 @@ def create_app(
         checks = (
             ("category", category, set(cfg.categories)),
             ("subcategory", subcategory, subs),
-            ("state", state, US_STATES),
+            ("state", state, ALL_REGIONS),
             ("tier", tier, {"A", "B", "C", "D"}),
             ("flag", flag, set(qx.FLAG_LABELS)),
             ("not_flag", not_flag, set(qx.FLAG_LABELS)),
@@ -241,7 +241,7 @@ def create_app(
                 }
                 for c in sorted(cfg.categories.values(), key=lambda c: c.rank)
             ],
-            "states": sorted(US_STATES),
+            "states": sorted(ALL_REGIONS),
             "flags": [{"key": k, "label": v} for k, v in qx.FLAG_LABELS.items()],
             "signals": [{"key": k, "label": v} for k, v in qx.SIGNAL_FILTERS.items()],
             "sorts": [{"key": k, "label": s.label} for k, s in qx.SORTS.items()],
