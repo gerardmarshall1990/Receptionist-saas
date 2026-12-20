@@ -139,3 +139,33 @@ def test_canadian_rows_load_with_provinces(fresh_db: str, tmp_path: Path) -> Non
         ("Acme Plumbing", "CA", "ON", "M5V 3L9", "+14163624170", "America/Toronto"),
         ("Plomberie Lavoie", "CA", "QC", "H2X 1Y4", None, "America/Toronto"),
     ]
+
+
+# v20: the precision sample's four misses (weak, generic-word name matches).
+@pytest.mark.parametrize(
+    ("name_key", "url", "title", "body", "adopt"),
+    [
+        ("jd lawyers llp", "https://tpilawyers.com/", "TPI Lawyers", "TPI Lawyers. Call 905-361-1500", False),
+        ("capital immigrant consultant inc", "https://capic.ca/", "CAPIC",
+         "Canadian Association of Professional Immigration Consultants. Phone: 416.483.7044", False),
+        ("access immigration", "https://nexthomeimmigration.com/", "NextHome Immigration",
+         "Easy access to services. NextHome Immigration (416) 833-0295", False),
+        ("get pr", "https://getsetgoimmigration.com/", "Get Set Go", "Get Set Go Immigration 604-617-7786", False),
+        ("stock family law llp", "https://stockfamilylaw.ca/", "Stock Family Law",
+         "Stock Family Law. Call: (403) 767-2001", True),
+        ("mckiggan hebert lawyers", "https://apmlawyers.com/", "McKiggan Hebert Lawyers",
+         "McKiggan Hebert Lawyers CALL FOR A FREE CASE EVALUATION (902) 706-6684", True),
+    ],
+)  # fmt: skip
+def test_v20_site_phone_needs_a_strong_name_match(
+    name_key: str, url: str, title: str, body: str, adopt: bool
+) -> None:
+    num = body.rsplit(" ", 2)[-2:]
+    pg = parse(
+        f"<html><head><title>{title}</title></head><body><p>{body}</p>"
+        f'<a href="tel:{"".join(num)}">call</a></body></html>',
+        url,
+    )
+    biz = {"name_key": name_key, "category": "law_small", "country": "CA", "phone": None}
+    ex = extract([pg], biz, CFG)
+    assert (ex.site_main_phone is not None) is adopt

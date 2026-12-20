@@ -1,6 +1,9 @@
 """Build the lead-list page's data from a gated export.
 
-    uv run python scripts/build_lead_list.py [export_dir] [out_dir]
+    uv run python scripts/build_lead_list.py [export_dir] [out_dir] [--append-to published_index.json]
+
+--append-to: keep the data sets of an already-published index.json (e.g. the US list) and add this
+export as one more set (multi-country page). Only the new set's files are written and published.
 
 Writes, under out_dir:
 - <export8>/list-NNN.json   light rows for the table and filters (~150 bytes a lead)
@@ -55,8 +58,14 @@ def dump(path: Path, obj: object) -> None:
 
 
 def main() -> None:
-    src = Path(sys.argv[1]) if len(sys.argv) > 1 else newest_export()
-    out = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "data" / "lead_list"
+    argv = [a for a in sys.argv[1:]]
+    append_to: Path | None = None
+    if "--append-to" in argv:
+        i = argv.index("--append-to")
+        append_to = Path(argv[i + 1])
+        del argv[i : i + 2]
+    src = Path(argv[0]) if argv else newest_export()
+    out = Path(argv[1]) if len(argv) > 1 else ROOT / "data" / "lead_list"
     out.mkdir(parents=True, exist_ok=True)
     m = json.loads((src / "manifest.json").read_text())
     folder = m["export_id"][:8]
@@ -64,6 +73,8 @@ def main() -> None:
         json.loads((out / "index.json").read_text()) if (out / "index.json").exists() else {}
     )
     old_files = [*old_index.get("list", []), *old_index.get("shard_files", [])]
+    for s in old_index.get("sets", []):
+        old_files += [*s["list"], *s.get("shard_files", [])]
     old_files += [f for f in old_index.get("parts", [])]  # pre-shard layout
     if old_index.get("parts"):
         old_files.append("leads.json")
@@ -99,6 +110,7 @@ def main() -> None:
             "g": [x["signal"] for x in r["why_reasons"]],
             "e": bool(r["email"]),
             "o": bool(r["opener"]),
+            "co": r["country"],
         }
         for r in rows
     ]
@@ -120,9 +132,25 @@ def main() -> None:
         dump(out / name, shard)
         shard_files.append(name)
 
-    index = {"export_id": m["export_id"], "attribution": m["attribution"], "counts": m["counts"],
-             "generated": m["created_at"], "total": len(rows), "list": list_files, "shard_dir": folder,
-             "shards": SHARDS, "shard_files": shard_files}  # fmt: skip
+    countries = sorted({r["country"] for r in rows})
+    this_set = {"name": "+".join(countries), "country": countries[0] if len(countries) == 1 else None,
+                "export_id": m["export_id"], "attribution": m["attribution"], "counts": m["counts"],
+                "generated": m["created_at"], "total": len(rows), "list": list_files,
+                "shard_dir": folder, "shards": SHARDS, "shard_files": shard_files}  # fmt: skip
+    if append_to is not None:
+        prev = json.loads(append_to.read_text())
+        sets = prev.get("sets") or [{  # older single-set index: the US list
+            "name": "US", "country": "US", "export_id": prev["export_id"],
+            "attribution": prev["attribution"], "counts": prev.get("counts", {}),
+            "generated": prev["generated"], "total": prev["total"], "list": prev["list"],
+            "shard_dir": prev["shard_dir"], "shards": prev["shards"],
+            "shard_files": prev.get("shard_files", []),
+        }]  # fmt: skip
+        sets = [s for s in sets if s["shard_dir"] != folder] + [this_set]
+        old_files = []  # appending: nothing of the previous sets is removed
+    else:
+        sets = [this_set]
+    index = {"sets": sets, "total": sum(s["total"] for s in sets)}
     (out / "index.json").write_text(json.dumps(index, indent=1), encoding="utf-8")
     shutil.copy(ROOT / "web" / "lead_list" / "index.html", out / "index.html")
 

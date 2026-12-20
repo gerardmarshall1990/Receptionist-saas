@@ -16,7 +16,7 @@ import phonenumbers
 
 from leads_engine.config_loader import AppConfig, CategoryConfig
 from leads_engine.crawl.compact import signature_in
-from leads_engine.crawl.html import Page
+from leads_engine.crawl.html import Page, _host
 from leads_engine.universe import normalize as nz
 
 # v4: competitor context ignored, a form = online channel, franchise wording must be about them.
@@ -40,7 +40,7 @@ from leads_engine.universe import normalize as nz
 # v14: electrical sample: "multiple locations" needs serving context (not "Multiple locations? Explore
 #      enterprise" or a 3-way switch "from multiple locations"); "speak with our customer service reps" isn't
 #      a job; a review's "someone call to set up appointment" isn't phone-only booking; "bill went from $320".
-EXTRACTOR_VERSION = "stage2-v19"
+EXTRACTOR_VERSION = "stage2-v20"
 SNIPPET = 300
 
 
@@ -341,6 +341,159 @@ def _site_phones(pages: list[Page], region: str = "US") -> list[str]:
     return found
 
 
+# v20: words that say what a business does or where, not who it is. A website's number is adopted
+# only when the name's distinctive words (not these) are on the site and one is in its domain or
+# title (precision sample: "Jd Lawyers" matched another firm's site through "lawyers").
+_TRADE_WORDS = frozenset(
+    [
+        "law",
+        "lawyer",
+        "lawyers",
+        "legal",
+        "attorney",
+        "attorneys",
+        "counsel",
+        "firm",
+        "llp",
+        "immigration",
+        "immigrant",
+        "consultant",
+        "consultants",
+        "consulting",
+        "paralegal",
+        "notary",
+        "estate",
+        "estates",
+        "probate",
+        "wills",
+        "trust",
+        "trusts",
+        "bankruptcy",
+        "family",
+        "injury",
+        "criminal",
+        "defence",
+        "defense",
+        "roofing",
+        "roofer",
+        "roofers",
+        "restoration",
+        "mold",
+        "water",
+        "fire",
+        "damage",
+        "plumbing",
+        "plumber",
+        "plumbers",
+        "drain",
+        "drains",
+        "heating",
+        "cooling",
+        "hvac",
+        "electric",
+        "electrical",
+        "electrician",
+        "electricians",
+        "dental",
+        "dentist",
+        "dentists",
+        "dentistry",
+        "orthodontics",
+        "orthodontist",
+        "smile",
+        "smiles",
+        "teeth",
+        "auto",
+        "autos",
+        "automotive",
+        "repair",
+        "repairs",
+        "collision",
+        "body",
+        "tire",
+        "tires",
+        "lube",
+        "garage",
+        "doors",
+        "door",
+        "locksmith",
+        "locksmiths",
+        "lock",
+        "locks",
+        "keys",
+        "towing",
+        "tow",
+        "septic",
+        "pest",
+        "pests",
+        "control",
+        "chiropractic",
+        "chiropractor",
+        "chiro",
+        "wellness",
+        "health",
+        "veterinary",
+        "veterinarian",
+        "animal",
+        "animals",
+        "hospital",
+        "clinic",
+        "pets",
+        "services",
+        "service",
+        "company",
+        "group",
+        "associates",
+        "partners",
+        "solutions",
+        "centre",
+        "center",
+        "canada",
+        "canadian",
+        "ontario",
+        "quebec",
+        "alberta",
+        "toronto",
+        "vancouver",
+        "calgary",
+        "edmonton",
+        "montreal",
+        "ottawa",
+        "limited",
+        "corp",
+        "corporation",
+        "incorporated",
+        "home",
+        "homes",
+        "professional",
+        "professionals",
+        "expert",
+        "experts",
+        "best",
+        "quality",
+        "express",
+        "premier",
+        "first",
+    ]
+)
+
+
+def _strong_name_match(name_key: str, pages: list[Page]) -> bool:
+    words = [
+        w
+        for w in name_key.split()
+        if len(w) >= 4 and w not in nz._GENERIC_WORDS and w not in _TRADE_WORDS
+    ]
+    if not words:
+        return False
+    text = re.sub(r"['\u2019`]", "", " ".join((p.title + " " + p.text).lower() for p in pages))
+    if not all(re.search(rf"\b{re.escape(w)}\b", text) for w in words):
+        return False
+    host = _host(pages[0].url)
+    title = pages[0].title.lower()
+    return any(w in host or w in title for w in words)
+
+
 _FAX_BEFORE = re.compile(r"\b(?:fax|facsimile|f)\s*[:.#-]?\s*$", re.I)
 MAX_HOME_NUMBERS = (
     3  # more distinct numbers on the homepage reads as a directory or multi-site page
@@ -532,7 +685,13 @@ def extract(pages: list[Page], business: dict[str, Any], cfg: AppConfig) -> Extr
     # Owner decision 2026-12-20: a number the business publishes as its main number on its own site
     # is accepted when the listing has none, or the listed number isn't on the site. Only when the
     # business's name is on the site (otherwise it may be another firm's site).
-    main = _site_main_phone(pages, region) if not phone_match and name_match else None
+    main = (
+        _site_main_phone(pages, region)
+        if not phone_match
+        and name_match
+        and _strong_name_match(business.get("name_key") or "", pages)
+        else None
+    )
     if main:
         ex.site_main_phone = main
         ex.flags.append("phone_from_site")

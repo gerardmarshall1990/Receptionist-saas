@@ -97,6 +97,7 @@ footer { color: var(--muted); font-size: 12px; padding-block: 0 30px; display: g
     <div class="controls">
       <input type="search" id="q" placeholder="Search name, city, state or phone" aria-label="Search leads" autocomplete="off">
       <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+      <select id="country" aria-label="Country"><option value="">All countries</option></select>
       <select id="batch" aria-label="Batch"><option value="">All batches</option></select>
       <div class="seg" role="group" aria-label="Tier" id="tier"></div>
       <select id="state" aria-label="State"><option value="">All states</option></select>
@@ -136,15 +137,16 @@ const SIGNAL = {
   multiple_locations: "More than one location", owner_operated: "Owner / family operated", review_hard_to_reach: "Review says hard to reach",
   new_patients_welcome: "Accepting new patients",
 };
-const BATCH = { "core-7": "Original 7 niches", "tier1-pilot": "Tier 1 pilot (new niches)" };
+const BATCH = { "core-7": "Original 7 niches", "tier1-pilot": "Tier 1 pilot (new niches)", ca: "Canada" };
 const label = (g) => SIGNAL[g] || g.replaceAll("_", " ");
 const STRONG = new Set(["leave_message_text", "hiring_receptionist", "phone_only_booking"]);
 const isStrong = (d) => d.g.some((g) => STRONG.has(g));
 // Details (reasons, email, website, call window, opener) live in 64 shards fetched on demand.
 const shardCache = new Map();
-function shardFor(id) {
-  const n = parseInt(id.slice(0, 2), 16) % DATA.shards;
-  const name = `${DATA.shard_dir}/d-${String(n).padStart(2, "0")}.json`;
+function shardFor(id, set) {
+  const s = DATA.sets[set || 0];
+  const n = parseInt(id.slice(0, 2), 16) % s.shards;
+  const name = `${s.shard_dir}/d-${String(n).padStart(2, "0")}.json`;
   if (!shardCache.has(name)) shardCache.set(name, fetch(name).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }));
   return shardCache.get(name);
 }
@@ -158,7 +160,8 @@ function safeUrl(u) { try { const x = new URL(u); return x.protocol === "https:"
 function host(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } }
 
 let DATA = null, rows = [], shown = 100, selected = null;
-const state = { q: "", cat: "", batch: "", tier: "", st: "", email: false, opener: false, strong: false };
+const COUNTRY = { US: "United States", CA: "Canada", GB: "United Kingdom", AU: "Australia", NZ: "New Zealand", IE: "Ireland" };
+const state = { q: "", co: "", cat: "", batch: "", tier: "", st: "", email: false, opener: false, strong: false };
 const isPending = (d) => d.cs === "pending";
 
 function copy(text, btn) {
@@ -175,7 +178,7 @@ function apply() {
   const q = state.q.trim().toLowerCase();
   const digits = q.replace(/\D/g, "");
   rows = DATA.leads.filter((d) =>
-    (!state.cat || d.c === state.cat) && (!state.batch || (d.b || "core-7") === state.batch) && (!state.tier || d.t === state.tier) && (!state.st || d.st === state.st) &&
+    (!state.co || d.co === state.co) && (!state.cat || d.c === state.cat) && (!state.batch || (d.b || "core-7") === state.batch) && (!state.tier || d.t === state.tier) && (!state.st || d.st === state.st) &&
     (!state.email || d.e) && (!state.opener || d.o) && (!state.strong || isStrong(d)) &&
     (!q || `${d.n} ${d.ci} ${d.st}`.toLowerCase().includes(q) || (digits.length >= 4 && (d.ph || "").includes(digits))));
   shown = 100;
@@ -223,7 +226,7 @@ function open(d) {
   sheet.hidden = false;
   sheet.scrollTop = 0;
   sheet.querySelector(".close").focus();
-  shardFor(d.id).then((shard) => {
+  shardFor(d.id, d._s).then((shard) => {
     if (selected !== d.id) return;
     const x = shard[d.id] || { r: [] };
     const site = x.w && safeUrl(x.w);
@@ -251,15 +254,25 @@ async function init() {
     res = await fetch("index.json");
     if (!res.ok) throw new Error(res.status);
     DATA = await res.json();
-    const parts = await Promise.all(DATA.list.map(async (name) => {
+    // Several data sets (e.g. the US export as published, then Canada) or the older single-set index.
+    DATA.sets = DATA.sets || [{ name: "US", list: DATA.list, shard_dir: DATA.shard_dir, shards: DATA.shards,
+      export_id: DATA.export_id, generated: DATA.generated, attribution: DATA.attribution, country: "US" }];
+    const parts = await Promise.all(DATA.sets.flatMap((s, i) => s.list.map(async (name) => {
       const r = await fetch(name);
       if (!r.ok) throw new Error(r.status);
-      return r.json();
-    }));
+      return (await r.json()).map((d) => { d._s = i; d.co = d.co || s.country || "US"; return d; });
+    })));
     DATA.leads = parts.flat();
   } catch (e) { $("#meta").textContent = "The lead files didn't load. Reload the page to try again."; return; }
   const n = DATA.leads.length;
-  $("#meta").textContent = `${fmt.format(n)} leads ready to call · export ${DATA.export_id.slice(0, 8)} · ${new Date(DATA.generated).toLocaleDateString()}`;
+  const newest = DATA.sets.map((s) => s.generated).sort().at(-1);
+  $("#meta").textContent = `${fmt.format(n)} leads ready to call · ${DATA.sets.length > 1 ? `${DATA.sets.length} data sets` : `export ${DATA.sets[0].export_id.slice(0, 8)}`} · ${new Date(newest).toLocaleDateString()}`;
+  const coCount = {};
+  for (const d of DATA.leads) coCount[d.co] = (coCount[d.co] || 0) + 1;
+  $("#country").append(...Object.keys(coCount).sort((a, b) => coCount[b] - coCount[a])
+    .map((c) => el("option", { value: c }, `${COUNTRY[c] || c} (${fmt.format(coCount[c])})`)));
+  $("#country").hidden = Object.keys(coCount).length < 2;
+  $("#country").addEventListener("change", (e) => { state.co = e.target.value; apply(); });
   const catCount = {};
   for (const d of DATA.leads) catCount[d.c] = (catCount[d.c] || 0) + 1;
   $("#cat").append(...Object.keys(catCount).sort((a, b) => catCount[b] - catCount[a])
@@ -283,7 +296,7 @@ async function init() {
   $("#foot").replaceChildren(
     el("div", {}, "Every lead passed the compliance gate: tier A or B, phone confirmed on the business's own website, not shared, not suppressed, at least one reason quoted from their site."),
     batchCount["tier1-pilot"] ? el("div", {}, "Tier 1 pilot leads (new niches) passed the same checks and are marked “compliance pending”: Do-Not-Call, line type and country rules have not been checked for that batch yet.") : null,
-    el("div", {}, DATA.attribution));
+    ...[...new Set(DATA.sets.map((s) => s.attribution))].map((a) => el("div", {}, a)));
   apply();
 }
 init();
