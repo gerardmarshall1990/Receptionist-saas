@@ -90,7 +90,9 @@ def test_apply_vision():
     amb = {"building_id": 1, "area_m2": 60, "cls": "ambiguous", "decided_by": "pending", "evidence": "x",
            "vision_label": None, "vision_confidence": None}
     assert apply_vision(amb, None, CFG)["cls"] == "unknown"
-    assert "no API key" in apply_vision(amb, None, CFG)["evidence"]
+    assert "not visually classified" in apply_vision(amb, None, CFG)["evidence"]
+    r = apply_vision(amb, {"label": "other", "confidence": 0.9, "rationale": "tennis court", "source": "aerial_review"}, CFG)
+    assert (r["cls"], r["decided_by"]) == ("shed", "aerial_review")
     assert apply_vision(amb, {"label": "garage", "confidence": 0.9, "rationale": ""}, CFG)["cls"] == "garage"
     assert apply_vision(amb, {"label": "sleepout", "confidence": 0.8, "rationale": ""}, CFG)["cls"] == "sleepout"
     assert apply_vision(amb, {"label": "dwelling", "confidence": 0.95, "rationale": ""}, CFG)["cls"] == "second_dwelling"
@@ -282,3 +284,13 @@ def test_vision_budget_stops_calls(tmp_path):
     assert v.classify("b", str(png), 50) is not None          # $0.014 < $0.02: still allowed
     assert v.classify("c", str(png), 50) is None              # $0.028 >= budget: stopped
     assert len(calls) == 2 and v.budget_hit and round(v.spent(), 3) == 0.028
+
+
+def test_rent_used_applies_basis_adjustment_and_min_bonds():
+    from gsf.grannyflat.rents import rent_used
+    fin = {**CFG["finance"], "rent_basis": "lower_quartile", "rent_adjustment": 0.0, "min_bonds": 30}
+    row = {"rent_2bed_lq": 540.0, "rent_2bed_median": 570.0, "rent_2bed_uq": 600.0, "bonds_2bed": 54}
+    assert rent_used(row, "2bed", fin) == (540.0, "ok")
+    assert rent_used(row, "2bed", {**fin, "rent_basis": "median", "rent_adjustment": -0.10}) == (513.0, "ok")
+    assert rent_used({**row, "bonds_2bed": 18}, "2bed", fin) == (None, "only 18 bonds (< 30)")
+    assert rent_used({**row, "rent_2bed_lq": None}, "2bed", fin)[0] is None

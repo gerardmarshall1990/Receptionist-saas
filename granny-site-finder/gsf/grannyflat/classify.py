@@ -106,24 +106,40 @@ def classify_geometry(outlines: list[dict], n_addresses: int, frontage, access, 
 
 
 def apply_vision(entry: dict, result: dict | None, cfg: dict) -> dict:
-    """Resolve an ambiguous entry with a vision result ({label, confidence, rationale}) or None (unavailable)."""
+    """Resolve an ambiguous entry with a visual result ({label, confidence, rationale, source?}) or None.
+
+    source is "vision" (Claude API call) or "aerial_review" (labels from a reviewed aerial-crop file).
+    label "other" (court, pool cover, greenhouse, pergola, open carport, no building visible) -> shed class:
+    not a dwelling, an obstacle without clearance."""
     e = dict(entry)
     if e["cls"] != AMBIGUOUS:
         return e
     if not result:
-        e.update(cls=UNKNOWN, decided_by="none", evidence=e["evidence"] + "; vision unavailable (no API key)")
+        e.update(cls=UNKNOWN, decided_by="none",
+                 evidence=e["evidence"] + "; not visually classified (no API key / outside aerial review scope)")
         return e
+    src = result.get("source", "vision")
     label, conf = result["label"], float(result["confidence"])
     e["vision_label"], e["vision_confidence"] = label, conf
-    vmap = {"garage": GARAGE, "sleepout": SLEEPOUT, "dwelling": SECOND}
+    vmap = {"garage": GARAGE, "sleepout": SLEEPOUT, "dwelling": SECOND, "other": SHED}
     minc = cfg["buildings"]["vision"]["min_confidence"]
+    note = (result.get("rationale") or "").strip()
     if label in vmap and conf >= minc:
-        e.update(cls=vmap[label], decided_by="vision")
-        e["evidence"] += f"; vision: {label} ({conf:.2f}) {result.get('rationale', '')}".rstrip()
+        e.update(cls=vmap[label], decided_by=src)
+        e["evidence"] += f"; {src}: {label} ({conf:.2f}) {note}".rstrip()
     else:
-        e.update(cls=UNKNOWN, decided_by="vision")
-        e["evidence"] += f"; vision: {label} ({conf:.2f} < {minc:.2f} or unsure) {result.get('rationale', '')}".rstrip()
+        e.update(cls=UNKNOWN, decided_by=src)
+        e["evidence"] += f"; {src}: {label} ({conf:.2f}; below {minc:.2f} or unsure) {note}".rstrip()
     return e
+
+
+def load_aerial_review(path: str) -> dict:
+    """{building_id: {label, confidence, rationale, source}} from a reviewed-labels CSV (if it exists)."""
+    if not path or not os.path.exists(path):
+        return {}
+    df = pd.read_csv(path, dtype={"building_id": str})
+    return {r.building_id: {"label": r.label, "confidence": float(r.confidence), "rationale": str(r.note or ""),
+                            "source": "aerial_review"} for r in df.itertuples()}
 
 
 # --------------------------------------------------------------------------------------------- vision ---
@@ -334,7 +350,13 @@ def run_classify(cfg: dict, workers: int = 4) -> gpd.GeoDataFrame:
             context[r.building_id] = [g for g in grp.geometry if g is not r.geometry]
 
     vis = Vision(cfg)
-    amb = [e for e in entries if e["cls"] == AMBIGUOUS]
+    reviewed = load_aerial_review(cfg["buildings"].get("aerial_review_file", ""))
+    for e in entries:
+        e["building_id"] = str(e["building_id"])
+    geoms = {str(k): v for k, v in geoms.items()}
+    context = {str(k): v for k, v in context.items()}
+    amb = [e for e in entries if e["cls"] == AMBIGUOUS and e["building_id"] not in reviewed]
+    log(f"  aerial review labels: {len(reviewed):,} ({sum(1 for e in entries if e['building_id'] in reviewed):,} used)")
     log(f"  {len(entries):,} outlines; {len(amb):,} ambiguous -> "
         + ("vision model" if vis.enabled else "review (no ANTHROPIC_API_KEY: vision unavailable)"))
     results = {}
@@ -353,6 +375,7 @@ def run_classify(cfg: dict, workers: int = 4) -> gpd.GeoDataFrame:
     else:
         for e in amb:                                   # still use anything cached from an earlier keyed run
             results[e["building_id"]] = vis.cached(e["building_id"])
+    results.update(reviewed)
     final = [apply_vision(e, results.get(e["building_id"]), cfg) for e in entries]
     df = pd.DataFrame(final)
     df["n_addresses"] = df["site_id"].map(n_addr).fillna(0).astype(int)

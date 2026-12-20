@@ -383,6 +383,11 @@ def export_leads(cfg: dict, path: str | None = None) -> str:
     from pyproj import Transformer
     to_wgs = Transformer.from_crs(2193, 4326, always_xy=True).transform
     res = _read(cfg, "results")
+    try:
+        rents = pd.DataFrame(_read(cfg, "rents").drop(columns="geometry"))
+        res = res.merge(rents, on="site_id", how="left")
+    except Exception:  # noqa: BLE001  (rents stage not run yet)
+        rents = None
     keys = list(cfg["products"])
     res["_s"] = res["status"].map({"pass": 0, "review": 1, "fail": 2})
     res["_l"] = res["lead_type"].fillna("").map({"FITS": 0, "FITS_IF_GARAGE_REMOVED": 1, "NO_FIT": 2}).fillna(3)
@@ -405,6 +410,12 @@ def export_leads(cfg: dict, path: str | None = None) -> str:
                         f"{lbl}_slope_mean": getattr(r, f"slope_mean_{k}", None), f"{lbl}_access_m": getattr(r, f"access_{k}", None),
                         f"{lbl}_hazard_m": getattr(r, f"hazard_dist_{k}", None), f"{lbl}_flowpath_m": getattr(r, f"olfp_dist_{k}", None),
                         f"{lbl}_coverage": getattr(r, f"coverage_{k}", None)})
+        if rents is not None:
+            row.update({"sa2": f"{r.sa2_code} {r.sa2_name}" if isinstance(r.sa2_code, str) else ""})
+            for k in keys:
+                row.update({f"rent_{k}_lq": getattr(r, f"rent_{k}_lq", None), f"rent_{k}_median": getattr(r, f"rent_{k}_median", None),
+                            f"rent_{k}_uq": getattr(r, f"rent_{k}_uq", None), f"bonds_{k}": getattr(r, f"bonds_{k}", None),
+                            f"rent_{k}_source": getattr(r, f"rent_{k}_source", None)})
         row.update({"nztm_x": round(pt.x), "nztm_y": round(pt.y), "lat": round(lat, 6), "lon": round(lon, 6),
                     "geomaps": "https://geomapspublic.aucklandcouncil.govt.nz/viewer/index.html",
                     "satellite": f"https://www.google.com/maps/@{lat:.6f},{lon:.6f},40m/data=!3m1!1e3",

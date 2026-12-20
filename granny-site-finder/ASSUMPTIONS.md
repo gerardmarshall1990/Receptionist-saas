@@ -108,3 +108,27 @@ Every judgement call made while building the scanner. Values marked *config* liv
 ## Hand-check
 - Auckland GeoMaps has no documented deep-link format, so each row gives the GeoMaps viewer link, the address to
   search, NZTM coordinates for its Locate tool, and a satellite-view link.
+
+## Aerial review (instead of the vision API)
+- No API key: per the user's instruction the unclear outlines were classified by Claude (in-session subagents)
+  looking at the aerial crops, **only for review sites where a flat fits** (855 outlines on 746 sites). Crops were
+  tiled 9 per contact sheet (`data/grannyflat/review_sheets/`). Labels: garage / sleepout / dwelling / other /
+  unsure + confidence + note, saved in `reviews/henderson_aerial_review.csv` (committed, auditable) and used by
+  `classify` with `decided_by = aerial_review`. Same 0.70 confidence cut-off as the vision model.
+- Added label **other** (tennis court, pool cover, greenhouse, pergola, open carport, outline with no building):
+  classed as `shed` (not a dwelling; obstacle without clearance; still in coverage). Not removable for
+  FITS_IF_GARAGE_REMOVED.
+- Unclear outlines on other sites (fails, or review sites where nothing fits) stay `unknown`.
+
+## M4 rents
+- Tenancy Services bond data (published quarterly CSV; no scraping), joined by Stats NZ SA2 2018 polygon
+  (representative point of the site). Rents looked up once per SA2 for 2-bed and 3-bed with `BondRents` from the
+  house + 2 units tool: dwelling type House then ALL; this SA2 latest quarter, else pooled over 4 quarters, else
+  pooled with SA2s within 1.5 km (bond-weighted).
+- **Pooling threshold raised from 10 to 30 bonds** (= the live filter's default minimum): with 10, half of
+  Henderson pooled to 15–18 bonds and would then fail the live 30-bond test. The live filter still applies
+  `finance.min_bonds` to the stored bond count, so raising the minimum in the UI still excludes thin figures.
+- Every figure in Henderson is pooled (no SA2 has 30 house bonds for a bed count in one quarter). Waiatarua (97
+  sites) has no figure; Ranui Domain / Ranui North have no 2-bed figure: shown as "unavailable".
+- The bond CSV already downloaded by the house + 2 units tool (`data/bond_quarterly.csv`, Jul–Sep 2026 latest) is
+  loaded instead of re-downloading.

@@ -19,7 +19,7 @@ from .config import load
 def main(argv=None) -> int:
     load_env()
     ap = argparse.ArgumentParser(prog="gsf.grannyflat")
-    ap.add_argument("stage", choices=["ingest", "classify", "rules", "place", "handcheck", "export", "all"])
+    ap.add_argument("stage", choices=["ingest", "classify", "rules", "place", "rents", "handcheck", "export", "all"])
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--passes", type=int, default=50, help="handcheck: random passes")
@@ -41,6 +41,9 @@ def main(argv=None) -> int:
     if a.stage in ("place", "all"):
         from .pipeline import run_place
         run_place(cfg, workers=a.workers, limit=a.limit)
+    if a.stage in ("rents", "all"):
+        from .rents import run_rents
+        run_rents(cfg)
     if a.stage in ("handcheck", "all"):
         from .pipeline import handcheck
         handcheck(cfg, a.passes, a.fails, include=a.include, name=a.name, n_vision=a.vision)
