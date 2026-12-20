@@ -75,6 +75,15 @@ def _import(args: argparse.Namespace) -> int:
     return 0
 
 
+def _import_dialer(args: argparse.Namespace) -> int:
+    from leads_engine.experiment.dialer import import_dialer
+
+    counts = import_dialer(get_settings().database_url, Path(args.file), args.source)
+    for k, v in counts.items():
+        print(f"  {k:<28} {v:>7,}")
+    return 0
+
+
 def _snapshot(args: argparse.Namespace) -> int:
     print(f"snapshot: {_snap(get_settings().database_url, args.name)}")
     return 0
@@ -124,6 +133,7 @@ COMMANDS: dict[tuple[str, str], Callable[[argparse.Namespace], int]] = {
     ("experiment", "snapshot"): _snapshot,
     ("experiment", "restore"): _restore,
     ("outcomes", "import"): _import,
+    ("outcomes", "import-dialer"): _import_dialer,
 }
 
 
@@ -156,3 +166,8 @@ def add_parser(groups: Any) -> None:
     im.add_argument("file")
     im.add_argument("--experiment", required=True)
     im.add_argument("--source", required=True, help="dialer/CRM the file came from")
+    idl = op.add_parser(
+        "import-dialer", help="AlphaCall dialer CSV (docs/ALPHACALL-OUTCOMES.md), any lead"
+    )
+    idl.add_argument("file")
+    idl.add_argument("--source", default="alphacall")

@@ -248,3 +248,44 @@ def test_band2_file_holds_weak_signal_leads(fresh_db: str, tmp_path: Path) -> No
             "select count(*) from export_items where status = 'band2' and business_id = %s",
             (delta,),
         ).fetchone() == (1,)
+
+
+@pytest.mark.db
+@needs_db
+def test_alphacall_dialer_import(fresh_db: str, tmp_path: Path) -> None:
+    from leads_engine.experiment.dialer import import_dialer
+
+    ids = _seed(fresh_db, tmp_path)
+    res = _export(fresh_db, tmp_path)
+    alpha = ids["Alpha Plumbing LLC"]
+    assert alpha in {r["business_id"] for r in res.records}
+    with psycopg.connect(fresh_db) as c:
+        bravo_phone = c.execute(
+            "select phone from businesses where id = %s", (ids["Bravo Plumbing"],)
+        ).fetchone()
+    assert bravo_phone is not None
+    f = tmp_path / "alphacall.csv"
+    f.write_text(
+        "lead_id,phone,called_at,result,caller,notes\n"
+        f"{alpha},,2099-01-02T10:00:00-05:00,voicemail,maria,\n"
+        f"{alpha},,2099-01-03T15:00:00-05:00,Trial Started,maria,booked\n"
+        f",{bravo_phone[0]},2099-01-03T11:00:00-05:00,DNC,ai-1,\n"
+    )
+    counts = import_dialer(fresh_db, f, "alphacall")
+    assert counts["inserted"] == 3
+    assert counts["suppression_rows_added"] >= 1
+    assert import_dialer(fresh_db, f, "alphacall")["already_imported"] == 3  # idempotent
+    with psycopg.connect(fresh_db) as c:
+        rows = c.execute(
+            "select disposition, trial_started, dial_band from outcomes where business_id = %s"
+            " order by called_at",
+            (alpha,),
+        ).fetchall()
+        assert rows == [("voicemail", False, "1-strong"), ("decision_maker", True, "1-strong")]
+        assert c.execute(
+            "select count(*) from suppression where match_value = %s", (ids["Bravo Plumbing"],)
+        ).fetchone() == (1,)
+    bad = tmp_path / "bad.csv"
+    bad.write_text(f"lead_id,called_at,result\n{alpha},2099-01-02T10:00:00,connected\n")
+    with pytest.raises(ValueError, match="time zone"):
+        import_dialer(fresh_db, bad, "alphacall")
