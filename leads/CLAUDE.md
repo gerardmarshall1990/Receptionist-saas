@@ -22,8 +22,17 @@ Read first: `docs/MASTER-SPEC.md` (the spec), `docs/ICP.md` (who we target), `do
 One stage at a time (spec §9): explore -> plan -> **wait for approval** -> implement with tests -> verify -> report
 (done / tested / untested / gaps / open questions) -> **wait for "verified"**. Commit after each green stage. Ask before adding scope.
 
-Current status: **Tier 1 niche pilot in review** (`docs/reports/tier1-pilot.md`; Tier 2 waits for "verified"). Stage 7 (USA core 83,503 leads) done.
-Stages 0-6 verified (Stage 3 redirected: no paid phone lookups). Calling at scale still waits for the pilot1 readout.
+Current status (2026-12-20): **$0 cloud mode.** Everything runs in this cloud workspace via
+`scripts/run_all.sh`, best first:
+1. US rebuild (core + Tier 1);
+2. crawl, with pages pruned after extraction;
+3. Canada fixes;
+4. Tier 2 + insurance pilot;
+5. crawl.
+
+**After any workspace restart, one command resumes it: `leads/scripts/resume.sh`** (progress:
+`tail -f leads/data/run.log`; finished phases: `data/.phase-*`). Don't edit `config/` while phase 1 or 4 is
+building: the built-file name carries the config hash. Stages 0-6 verified; Tier 1 verified; Canada built.
 Reports: `docs/reports/stage1-pilot-*.md`, `explorer-benchmark.md`, `stage2-crawl-pilot.md`, `stage2-precision.md`,
 `stage4-scoring-pilot.md`, `stage5-export.md`, `stage6-pilot-setup.md`, `stage6-readout-pilot1.md`,
 `stage7-scale-out.md`, `tier1-universe.md`, `tier1-pilot.md`.
