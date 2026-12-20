@@ -1,0 +1,10 @@
+[Unit]
+Description=AlphaCall leads: run the Postgres backup daily at 07:20 UTC (02:20 US Eastern)
+
+[Timer]
+OnCalendar=*-*-* 07:20:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

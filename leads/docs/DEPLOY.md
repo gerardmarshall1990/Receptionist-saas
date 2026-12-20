@@ -1,5 +1,10 @@
 # Deploying the leads engine on a lasting host
 
+**Step-by-step for the chosen host (Hetzner US East, Tailscale, daily backups): `deploy/README-server.md`.**
+Scripts: `deploy/bootstrap.sh` (harden + install), `deploy/rebuild.sh` (US + Canada build, start),
+`deploy/backup.sh` + `deploy/leads-backup.timer` (daily backup), `deploy/restore-test.sh`.
+The notes below describe the stack in general.
+
 The cloud session that built this runs in a temporary container: Postgres stops on every restart, the disk
 holds about the best 200k crawled sites, and anything not in git disappears when the container is reclaimed.
 A small VM with this stack removes all three limits.
