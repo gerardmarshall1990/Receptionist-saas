@@ -258,3 +258,27 @@ def test_vision_parses_and_caches(tmp_path, monkeypatch):
     assert r == {"label": "garage", "confidence": 0.86, "rationale": "door to driveway"}
     assert calls[0]["output_config"]["format"]["type"] == "json_schema"
     assert v.classify("b1", str(png), 60)["label"] == "garage" and len(calls) == 1    # cached
+
+
+def test_vision_budget_stops_calls(tmp_path):
+    import copy
+    from types import SimpleNamespace
+    from gsf.grannyflat.classify import Vision
+    cfg = copy.deepcopy(CFG)
+    cfg["storage"]["dir"] = str(tmp_path)
+    cfg["buildings"]["vision"]["budget_usd"] = 0.02
+    v = Vision(cfg)
+    png = tmp_path / "c.png"
+    png.write_bytes(b"x")
+    calls = []
+
+    def create(**kw):
+        calls.append(1)                     # 1,000 in + 500 out tokens = $0.014 per call at $4 / $20 per MTok
+        return SimpleNamespace(stop_reason="end_turn", usage=SimpleNamespace(input_tokens=1000, output_tokens=500),
+                               content=[SimpleNamespace(type="text", text='{"label": "garage", "confidence": 0.9, "rationale": ""}')])
+
+    v.enabled, v.client = True, SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    assert v.classify("a", str(png), 50) is not None
+    assert v.classify("b", str(png), 50) is not None          # $0.014 < $0.02: still allowed
+    assert v.classify("c", str(png), 50) is None              # $0.028 >= budget: stopped
+    assert len(calls) == 2 and v.budget_hit and round(v.spent(), 3) == 0.028

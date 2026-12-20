@@ -58,6 +58,11 @@ Every judgement call made while building the scanner. Values marked *config* liv
     (garage / sleepout / dwelling / unsure + confidence; `claude-opus-5-5`, effort low, structured JSON output,
     server-side refusal fallback on). Confidence < 0.70 (*config*) or unsure → unknown → review
     `SECOND_OUTLINE_REVIEW`. Results cached in `state.sqlite` table `vision`, crops in `data/grannyflat/crops/`.
+  - Spend guard: estimated cost (usage tokens × $4 / $20 per MTok, *config*) is accumulated across runs in
+    `state.sqlite` kv `vision_spend_usd`; calls stop at $30 (*config* `budget_usd`), remaining outlines → review.
+    With 4 worker threads it can overshoot by at most a few calls (cents).
+  - The Claude API key cannot be a network secret: the environment proxy never adds secrets to requests to
+    api.anthropic.com. It must be a real `ANTHROPIC_API_KEY` environment variable (or in `.env`).
   - **No `ANTHROPIC_API_KEY` in this container**: vision is skipped and every ambiguous outline is `unknown` →
     review, as instructed. Re-running `classify` with a key fills them in (cached results are reused).
   - Aerial imagery: LINZ "Auckland 0.075m Urban Aerial Photos (2024-2025)" from the open nz-imagery S3 bucket

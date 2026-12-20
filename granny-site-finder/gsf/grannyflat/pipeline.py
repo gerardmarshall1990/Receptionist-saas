@@ -308,7 +308,7 @@ def apply_olfp_near(out: pd.DataFrame, cfg: dict) -> pd.DataFrame:
 
 # --------------------------------------------------------------------------------------------- hand-check ---
 def handcheck(cfg: dict, n_pass: int = 50, n_fail: int = 20, seed: int = 7, include: list[str] = (),
-              name: str | None = None) -> str:
+              name: str | None = None, n_vision: int = 0) -> str:
     """Random passes (pass + a product fits) and fails (failed rules, or passed but nothing fits), plus any
     addresses in `include` (matched case-insensitively by prefix), which count towards their own category."""
     from pyproj import Transformer
@@ -322,9 +322,27 @@ def handcheck(cfg: dict, n_pass: int = 50, n_fail: int = 20, seed: int = 7, incl
     res["check"] = np.where((res["status"] == "pass") & (res["lead_type"] == "FITS"), "PASS",
                             np.where((res["status"] == "fail") | ((res["status"] == "pass") & (res["lead_type"] == "NO_FIT")),
                                      "FAIL", "REVIEW"))
+    vis = bc[bc["decided_by"] == "vision"]
+    crops = {sid: "; ".join(f"{r.cls}: {os.path.join(cfg['storage']['dir'], 'crops', f'{r.building_id}.png')}"
+                            for r in g.itertuples())
+             for sid, g in vis.groupby("site_id")}
     forced = pd.concat([res[res["address"].str.lower().str.startswith(a.lower())].head(1) for a in include]) if include else res.head(0)
     pool = res[~res["site_id"].isin(forced["site_id"])]
     parts = [forced]
+    if n_vision:
+        # vision-decided sites, spread across the classes the model chose (garage / sleepout / dwelling / unknown)
+        picked = []
+        groups = [g for _, g in vis[vis["site_id"].isin(pool["site_id"])].groupby("cls")]
+        per = [list(g.sample(frac=1, random_state=seed)["site_id"].unique()) for g in groups]
+        while len(picked) < n_vision and any(per):
+            for lst in per:
+                while lst and lst[0] in picked:
+                    lst.pop(0)
+                if lst and len(picked) < n_vision:
+                    picked.append(lst.pop(0))
+        vrows = pool[pool["site_id"].isin(picked)].assign(check="VISION")
+        parts.append(vrows)
+        pool = pool[~pool["site_id"].isin(picked)]
     for chk, n in (("PASS", n_pass), ("FAIL", n_fail)):
         n_left = max(0, n - int((forced["check"] == chk).sum()))
         cand = pool[pool["check"] == chk]
@@ -343,15 +361,57 @@ def handcheck(cfg: dict, n_pass: int = 50, n_fail: int = 20, seed: int = 7, incl
             why = "no product fits" + (f"; {r.reasons}" if r.reasons else "")
         else:
             why = r.reasons or ""
-        rows.append({"check": r.check, "address": r.address, "zone": r.zone, "title": r.title_type,
+        rows.append({"check": r.check, "status": r.status, "address": r.address, "zone": r.zone, "title": r.title_type,
                      "site_m2": r.site_area_m2, "addresses": r.n_addresses, "outlines": r.outline_classes,
                      "lead_type": r.lead_type, "placement": prods, "reasons": why, "reason_codes": r.reason_codes,
                      "geomaps": "https://geomapspublic.aucklandcouncil.govt.nz/viewer/index.html",
                      "geomaps_search": r.address, "nztm_xy": f"{pt.x:.0f}, {pt.y:.0f}",
                      "satellite": f"https://www.google.com/maps/@{lat:.6f},{lon:.6f},40m/data=!3m1!1e3",
                      "building_evidence": evidence.get(r.site_id, ""),
+                     "vision_crops": crops.get(r.site_id, ""),
                      "your_verdict": "", "notes": ""})
     path = os.path.join(cfg["storage"]["dir"], name or f"{area_slug(cfg)}_handcheck.csv")
     pd.DataFrame(rows).to_csv(path, index=False)
     log(f"hand-check pack: {len(rows)} sites -> {path}")
+    return path
+
+
+# ----------------------------------------------------------------------------------------------- export ---
+def export_leads(cfg: dict, path: str | None = None) -> str:
+    """All sites, passes first. Sort: status (pass, review, fail), then lead type (FITS, FITS_IF_GARAGE_REMOVED,
+    NO_FIT), then best spare clearance (largest first). Addresses and parcels only: no owner data."""
+    from pyproj import Transformer
+    to_wgs = Transformer.from_crs(2193, 4326, always_xy=True).transform
+    res = _read(cfg, "results")
+    keys = list(cfg["products"])
+    res["_s"] = res["status"].map({"pass": 0, "review": 1, "fail": 2})
+    res["_l"] = res["lead_type"].fillna("").map({"FITS": 0, "FITS_IF_GARAGE_REMOVED": 1, "NO_FIT": 2}).fillna(3)
+    res["best_clearance_m"] = res[[f"clearance_{k}" for k in keys if f"clearance_{k}" in res]].max(axis=1)
+    res = res.sort_values(["_s", "_l", "best_clearance_m"], ascending=[True, True, False])
+    rows = []
+    for r in res.itertuples():
+        pt = r.geometry.representative_point()
+        lon, lat = to_wgs(pt.x, pt.y)
+        row = {"rank": len(rows) + 1, "address": r.address, "suburb": r.suburb, "status": r.status,
+               "lead_type": r.lead_type or "", "reason_codes": r.reason_codes or "", "reasons": r.reasons or "",
+               "zone": r.zone, "title_type": r.title_type, "legal_description": r.legal_description,
+               "site_m2": r.site_area_m2, "n_addresses": r.n_addresses, "outline_classes": r.outline_classes,
+               "best_clearance_m": r.best_clearance_m}
+        for k in keys:
+            lbl = k
+            row.update({f"{lbl}_fits": bool(getattr(r, f"fits_{k}")),
+                        f"{lbl}_footprint": getattr(r, f"footprint_{k}", None), f"{lbl}_rotation": getattr(r, f"rotation_{k}", None),
+                        f"{lbl}_clearance_m": getattr(r, f"clearance_{k}", None), f"{lbl}_rear_yard": getattr(r, f"rear_yard_{k}", None),
+                        f"{lbl}_slope_mean": getattr(r, f"slope_mean_{k}", None), f"{lbl}_access_m": getattr(r, f"access_{k}", None),
+                        f"{lbl}_hazard_m": getattr(r, f"hazard_dist_{k}", None), f"{lbl}_flowpath_m": getattr(r, f"olfp_dist_{k}", None),
+                        f"{lbl}_coverage": getattr(r, f"coverage_{k}", None)})
+        row.update({"nztm_x": round(pt.x), "nztm_y": round(pt.y), "lat": round(lat, 6), "lon": round(lon, 6),
+                    "geomaps": "https://geomapspublic.aucklandcouncil.govt.nz/viewer/index.html",
+                    "satellite": f"https://www.google.com/maps/@{lat:.6f},{lon:.6f},40m/data=!3m1!1e3",
+                    "site_id": r.site_id})
+        rows.append(row)
+    path = path or os.path.join("output", f"{area_slug(cfg)}_leads.csv")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    pd.DataFrame(rows).to_csv(path, index=False)
+    log(f"leads: {len(rows):,} sites -> {path}")
     return path

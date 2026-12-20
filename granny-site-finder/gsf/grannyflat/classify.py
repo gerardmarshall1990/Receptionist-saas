@@ -165,12 +165,28 @@ class Vision:
                          label TEXT, confidence REAL, rationale TEXT, crop TEXT, at TEXT,
                          PRIMARY KEY (building_id, model, prompt_version))""")
         self.key = os.environ.get("ANTHROPIC_API_KEY", "")
+        self.budget_hit = False
         self.enabled = bool(self.v.get("enabled") and self.key)
         self.client = None
         if self.enabled:
             import anthropic
             # base_url set explicitly: the container's ANTHROPIC_BASE_URL belongs to the Claude Code harness
             self.client = anthropic.Anthropic(api_key=self.key, base_url=self.v["api_base_url"], max_retries=4)
+
+    def spent(self) -> float:
+        with sqlite3.connect(self.db) as c:
+            c.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)")
+            r = c.execute("SELECT v FROM kv WHERE k='vision_spend_usd'").fetchone()
+        return float(r[0]) if r else 0.0
+
+    def _add_spend(self, usage) -> float:
+        cost = (usage.input_tokens * self.v["price_in_per_mtok"] + usage.output_tokens * self.v["price_out_per_mtok"]) / 1e6
+        with self._lock, sqlite3.connect(self.db) as c:
+            c.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)")
+            r = c.execute("SELECT v FROM kv WHERE k='vision_spend_usd'").fetchone()
+            total = (float(r[0]) if r else 0.0) + cost
+            c.execute("INSERT OR REPLACE INTO kv VALUES ('vision_spend_usd', ?)", (str(total),))
+        return total
 
     def cached(self, building_id) -> dict | None:
         with sqlite3.connect(self.db) as c:
@@ -182,6 +198,11 @@ class Vision:
         hit = self.cached(building_id)
         if hit or not self.enabled or not png_path:
             return hit
+        if self.spent() >= self.v["budget_usd"]:
+            if not self.budget_hit:
+                log(f"  vision: budget ${self.v['budget_usd']} reached; remaining ambiguous outlines -> review")
+            self.budget_hit, self.enabled = True, False
+            return None
         import anthropic
         with open(png_path, "rb") as fh:
             data = base64.standard_b64encode(fh.read()).decode()
@@ -203,6 +224,8 @@ class Vision:
         except anthropic.APIConnectionError:
             log(f"  vision: {building_id} connection error")
             return None
+        if getattr(resp, "usage", None) is not None:
+            self._add_spend(resp.usage)
         if resp.stop_reason == "refusal":
             out = {"label": "unsure", "confidence": 0.0, "rationale": "model declined"}
         else:

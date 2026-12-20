@@ -131,6 +131,9 @@ buildings:
     min_confidence: 0.70              # below this -> unsure -> review (SECOND_OUTLINE_REVIEW)
     api_base_url: "https://api.anthropic.com"
     workers: 4
+    budget_usd: 30                    # stop calling the API once estimated spend (all runs, cumulative) reaches this
+    price_in_per_mtok: 4.00           # claude-opus-5-5 list prices, USD per million tokens
+    price_out_per_mtok: 20.00
     crop_padding_m: 15
     crop_max_px: 768
     imagery: "https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193"

@@ -19,11 +19,12 @@ from .config import load
 def main(argv=None) -> int:
     load_env()
     ap = argparse.ArgumentParser(prog="gsf.grannyflat")
-    ap.add_argument("stage", choices=["ingest", "classify", "rules", "place", "handcheck", "all"])
+    ap.add_argument("stage", choices=["ingest", "classify", "rules", "place", "handcheck", "export", "all"])
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--passes", type=int, default=50, help="handcheck: random passes")
     ap.add_argument("--fails", type=int, default=20, help="handcheck: random fails")
+    ap.add_argument("--vision", type=int, default=0, help="handcheck: sites whose class the vision model decided")
     ap.add_argument("--include", action="append", default=[], help="handcheck: address prefix to always include")
     ap.add_argument("--name", default=None, help="handcheck: output file name")
     a = ap.parse_args(argv)
@@ -42,7 +43,10 @@ def main(argv=None) -> int:
         run_place(cfg, workers=a.workers, limit=a.limit)
     if a.stage in ("handcheck", "all"):
         from .pipeline import handcheck
-        handcheck(cfg, a.passes, a.fails, include=a.include, name=a.name)
+        handcheck(cfg, a.passes, a.fails, include=a.include, name=a.name, n_vision=a.vision)
+    if a.stage in ("export", "all"):
+        from .pipeline import export_leads
+        export_leads(cfg)
     return 0
 
 
