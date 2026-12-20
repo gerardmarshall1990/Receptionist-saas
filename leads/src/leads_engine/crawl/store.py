@@ -290,8 +290,13 @@ def _extract_chunk(
     """Parsing is CPU-bound: worker processes parse and extract, this process writes to Postgres."""
     by_domain: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for b in conn.execute(
-        "select id, name, name_key, category, country, phone, domain, flags, is_chain from businesses"
-        " where domain = any(%s)",
+        # `phone` is the LISTING's number (Overture), not one adopted from the website earlier:
+        # the extractor decides adoption afresh on every run.
+        "select b.id, b.name, b.name_key, b.category, b.country, b.domain, b.flags, b.is_chain,"
+        " (select p.e164 from phones p where p.business_id = b.id and 'overture' = any(p.sources)"
+        "  and p.status <> 'invalid' order by p.e164 = b.phone desc, p.e164 limit 1) as phone"
+        " from businesses b"
+        " where b.domain = any(%s)",
         ([s["domain"] for s in sites],),
     ):
         by_domain[b["domain"]].append(b)
