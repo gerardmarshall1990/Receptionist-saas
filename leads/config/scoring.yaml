@@ -1,6 +1,6 @@
 # Scoring rules (spec section 5). These are STARTING GUESSES; Stage 8 refits
 # them from outcomes. Bump `version` on any change.
-version: 5
+version: 6
 
 # Total = 0.35*pain + 0.25*value + 0.25*reachability + 0.15*fit (each 0-100).
 weights:
@@ -16,6 +16,8 @@ tiers:
   A: 70
   B: 60
   C: 40
+# v6 (owner, 2026-12-20): tier A also needs strong pain evidence; limited hours alone caps at B.
+tier_a_requires_any: [leave_message_text, hiring_receptionist, phone_only_booking]
 
 # Zero in either of these means the lead is dead regardless of pain.
 zero_kills: [reachability, fit]

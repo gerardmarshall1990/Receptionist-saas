@@ -181,3 +181,26 @@ def test_gate_requires_pain_evidence() -> None:
     assert "no_pain_evidence" in evaluate(weak, CFG.compliance).blocks
     pain = replace(GOOD, reason_signals=("limited_hours_text", "single_phone_number"))
     assert evaluate(pain, CFG.compliance).status == "pass"
+
+
+# ---------------------------------------------- owner rules A-C (2026-12-20)
+
+
+def test_tier_a_needs_a_strong_pain_signal() -> None:
+    sc = CFG.scoring
+    assert sc.tier_for(85, {"limited_hours_text", "single_phone_number"}) == "B"
+    assert sc.tier_for(85, {"phone_only_booking"}) == "A"
+    assert sc.tier_for(85, {"leave_message_text", "limited_hours_text"}) == "A"
+    assert sc.tier_for(65, {"limited_hours_text"}) == "B"
+
+
+def test_quebec_is_never_dialled() -> None:
+    from dataclasses import replace
+
+    from leads_engine.compliance.gate import evaluate
+    from tests.test_compliance import GOOD
+
+    qc = replace(GOOD, country="CA", state="QC")
+    assert "do_not_dial:language" in evaluate(qc, CFG.compliance).blocks
+    on = replace(GOOD, country="CA", state="ON")
+    assert evaluate(on, CFG.compliance).status == "pass"

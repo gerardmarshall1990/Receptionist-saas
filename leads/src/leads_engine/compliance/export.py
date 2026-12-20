@@ -147,6 +147,7 @@ def gate_input(row: dict[str, Any], suppression: dict[str, set[str]]) -> GateInp
         email_origin=row["email_origin"],
         niche_batch=row.get("niche_batch"),
         reason_signals=tuple(r["signal"] for r in row["reasons"]),
+        state=row.get("state"),
         suppression=suppression,
     )
 
@@ -154,6 +155,11 @@ def gate_input(row: dict[str, Any], suppression: dict[str, set[str]]) -> GateInp
 def _earliest(cfg: AppConfig, country: str | None) -> time | None:
     rules = cfg.compliance.countries.get(country or "")  # type: ignore[call-overload]
     return rules.calling_earliest if rules else None
+
+
+# Rows that pass every check except required_pain_signals: written beside the export as
+# tier_c_no_pain.{parquet,csv}, never mixed into leads.*.
+TIER_C_STATUS = "tier_c_no_pain"
 
 
 def _iso(v: datetime | None) -> str | None:
@@ -333,6 +339,7 @@ def run_export(
     warned: Counter[str] = Counter()
     attributions: set[str] = set()
     items: list[tuple[GateInput, GateResult, dict[str, Any] | None]] = []
+    tier_c: list[dict[str, Any]] = []
 
     with psycopg.connect(url) as rconn, psycopg.connect(url) as conn:
         supp = load_suppression(conn)
@@ -344,6 +351,16 @@ def run_export(
             if res.status == "pass":
                 rec = contract_record(row, cfg)
                 attributions.update(row["source_datasets"] or ())
+            elif res.blocks == ("no_pain_evidence",):
+                # Passes everything but the pain-evidence rule: kept as a separate, labelled set.
+                tier_c.append(
+                    {
+                        **contract_record(row, cfg),
+                        "tier": "C",
+                        "opener": None,
+                        "compliance_status": TIER_C_STATUS,
+                    }
+                )
             items.append((inp, res, rec))
         cur.close()
 
@@ -369,6 +386,7 @@ def run_export(
             records = [rec for _, _, rec in final if rec is not None]
             path: Path | None = None
             if not dry_run:
+                counts["tier_c_no_pain"] = len(tier_c)
                 path = _write_files(
                     out_root,
                     export_id,
@@ -380,6 +398,10 @@ def run_export(
                     attributions,
                     request or {},
                 )
+                pq.write_table(
+                    pa.Table.from_pylist(tier_c, schema=SCHEMA), path / "tier_c_no_pain.parquet"
+                )
+                (path / "tier_c_no_pain.csv").write_text(to_csv(tier_c), encoding="utf-8")
                 conn.execute(
                     "insert into exports (id, run_id, origin, params, config_hash, compliance_version,"
                     " n_candidates, n_passed, n_blocked, path) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
@@ -452,7 +474,12 @@ def prune_exports(url: str, keep: int) -> dict[str, int]:
             items += conn.execute(
                 "delete from export_items where export_id = %s", (export_id,)
             ).rowcount
-            for name in ("leads.parquet", "leads.csv"):
+            for name in (
+                "leads.parquet",
+                "leads.csv",
+                "tier_c_no_pain.parquet",
+                "tier_c_no_pain.csv",
+            ):
                 f = Path(path) / name if path else None
                 if f and f.exists():
                     f.unlink()

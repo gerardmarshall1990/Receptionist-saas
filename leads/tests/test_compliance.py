@@ -267,7 +267,13 @@ def test_export_writes_only_passing_records(fresh_db: str, tmp_path: Path) -> No
     assert alpha["owner_name"] is None
 
     files = {p.name for p in res.path.iterdir()}
-    assert files == {"leads.parquet", "leads.csv", "manifest.json"}
+    assert files == {
+        "leads.parquet",
+        "leads.csv",
+        "manifest.json",
+        "tier_c_no_pain.parquet",
+        "tier_c_no_pain.csv",
+    }
     table = pq.read_table(res.path / "leads.parquet")
     assert table.schema.names == list(CONTRACT_FIELDS)
     assert set(table.column("business_id").to_pylist()) == {

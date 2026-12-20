@@ -191,6 +191,9 @@ class ScoringConfig(Strict):
     opener_top_fraction: Annotated[float, Field(gt=0, le=0.05)]
     signal_weights: dict[str, Annotated[float, Field(ge=0)]]
     prescore: PreScore
+    # Owner rule (2026-12-20): tier A needs at least one of these signals; otherwise the lead caps
+    # at B whatever its total (limited hours alone is real pain, but not top-priority pain).
+    tier_a_requires_any: list[str] = []
 
     @field_validator("signal_weights")
     @classmethod
@@ -209,8 +212,16 @@ class ScoringConfig(Strict):
             raise ValueError("funnel must narrow: llm >= paid_verify >= opener fractions")
         return self
 
-    def tier_for(self, total: float) -> Literal["A", "B", "C", "D"]:
+    def tier_for(
+        self, total: float, signals: set[str] | None = None
+    ) -> Literal["A", "B", "C", "D"]:
         if total >= self.tiers.A:
+            if (
+                self.tier_a_requires_any
+                and signals is not None
+                and not (signals & set(self.tier_a_requires_any))
+            ):
+                return "B"
             return "A"
         if total >= self.tiers.B:
             return "B"
@@ -507,6 +518,8 @@ class ExportRules(Strict):
     # reason from this list. Weak signals (one phone line, no online booking) still add to the
     # score but can't carry a lead alone. Empty = no requirement.
     required_pain_signals: list[str] = []
+    # Regions never put on a call list (kept in the database): {"CA": {"QC": "language"}}.
+    do_not_dial_regions: dict[str, dict[str, str]] = {}
 
     @model_validator(mode="after")
     def _reasons(self) -> Self:

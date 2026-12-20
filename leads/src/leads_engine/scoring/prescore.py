@@ -104,4 +104,4 @@ def score(b: dict[str, Any], true_signals: set[str], cfg: AppConfig) -> Score:
         dead = "no reachable phone"
     elif fit <= 0:
         dead = "no fit"
-    return Score(pain, value, reach, fit, total, sc.tier_for(total), dead, comp)
+    return Score(pain, value, reach, fit, total, sc.tier_for(total, true_signals), dead, comp)

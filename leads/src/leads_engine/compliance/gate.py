@@ -32,6 +32,7 @@ class GateInput:
     dnc_checked: bool = False
     niche_batch: str | None = None
     reason_signals: tuple[str, ...] = ()
+    state: str | None = None
     # Suppression values as stored: {"business_id": {...}, "phone_e164": {...}, ...}
     suppression: dict[str, set[str]] = field(default_factory=dict)
 
@@ -69,6 +70,8 @@ def evaluate(
     control = profile == "control"
 
     blocks += suppression_hits(inp)
+    if reason := ex.do_not_dial_regions.get(inp.country, {}).get(inp.state or ""):
+        blocks.append(f"do_not_dial:{reason}")
 
     rules = cfg.countries.get(inp.country)  # type: ignore[call-overload]
     if rules is None or not rules.enabled:

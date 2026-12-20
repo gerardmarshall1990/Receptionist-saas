@@ -1,6 +1,6 @@
 # Stage 5 compliance gate (spec section 7). An ENGINEERING gate, not legal advice:
 # counsel must review before calling at scale. Bump `version` on any change.
-version: 6
+version: 7
 
 # Who places the calls. "human": a person dials (pilot). "ai_voice": an AI/artificial
 # voice dials; then only line types in `ai_voice_line_types` may pass (FCC 2024: AI
@@ -25,6 +25,10 @@ export:
   # Stage 8: at least one missed-call/phone-dependence reason. Applies to every export from v6 on;
   # rows already published (US list, export a5f7a83c) are unchanged.
   required_pain_signals: [leave_message_text, hiring_receptionist, phone_only_booking, limited_hours_text]
+  # v7 (owner, 2026-12-20): AlphaCall speaks English and Spanish only, so French-language Quebec is
+  # never dialled. The rows stay in the database (blocked with do_not_dial:language).
+  do_not_dial_regions:
+    CA: {QC: language}
 
 # Stage 6 control arm ("a random, unscored list"). Uses NO score information: no tier,
 # reason or disqualifier rules, and the phone only needs to be a valid listed number
