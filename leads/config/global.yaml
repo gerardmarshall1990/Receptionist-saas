@@ -1,6 +1,6 @@
 # Global rules that apply across every category. Versioned: bump `version` on
 # any change so runs record which rules they used (config_hash also changes).
-version: 3
+version: 4
 
 # Rollout order per spec section 0. Only US is enabled until Stage 7.
 countries_enabled: [US, CA]
@@ -97,6 +97,18 @@ normalization:
     - 411.ca
     - ratemds.com
     - homestars.com
+    # Directory/locator pages listed as the business's website (Canada chain review, 2026-12-20):
+    # low name share AND low label share. Treated as "no own website", not as a chain.
+    - yp.ca
+    - pj.ca
+    - pagesjaunes.ca
+    - 411sante.com
+    - myvetstore.ca
+    # Banner networks of independently owned shops: the listed page is the network's locator.
+    - autovalue.com
+    - napacanada.com
+    - csncollision.com
+    - csninc.ca
     - mapquest.com
     - manta.com
     - healthgrades.com
