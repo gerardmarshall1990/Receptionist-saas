@@ -1,15 +1,13 @@
 # TIER 1 SITES SO FAR: 318
 
-| Area | Sites processed / total | Tier 1 | Tier 2 | Likely | Review | Fail | % done | Est. finish (NZ) | Last updated (NZ) |
-|---|---|---:|---:|---:|---:|---:|---:|---|---|
-| Henderson | 12,165 / 12,165 | 318 | 662 | 270 | 3,303 | 5,321 | 100.0% | done | Sun 20 Dec 23:23 |
-| West Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | — | Sun 20 Dec 23:23 |
-| North Shore | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | — | Sun 20 Dec 23:23 |
-| Central Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | — | Sun 20 Dec 23:23 |
-| East Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | — | Sun 20 Dec 23:23 |
-| South Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | — | Sun 20 Dec 23:23 |
-
-Current stage: Henderson: done; West Auckland: M1 ingest; North Shore: not started; Central Auckland: not started; East Auckland: not started; South Auckland: not started
+| Area | Sites processed / total | Tier 1 | Tier 2 | Likely | Review | Fail | % done | Current stage | Est. finish (NZ) | Last updated (NZ) |
+|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| Henderson | 12,165 / 12,165 | 318 | 662 | 270 | 3,303 | 5,321 | 100.0% | done | done | Mon 21 Dec 00:10 |
+| West Auckland | 0 / 82,081 | 0 | 0 | 0 | 0 | 0 | 40.6% | 1/5 LINZ lookups 74,000/82,081 | ~Mon 21 Dec 21:29 | Mon 21 Dec 00:10 |
+| North Shore | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 00:10 |
+| Central Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 00:10 |
+| East Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 00:10 |
+| South Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 00:10 |
 
 - *Processed* = sites with a final answer: failed at the rules stage, or run through placement.
 - *Tier 1* = `presets.tier1` (clearance ≥ 0.5 m, rear yard, coverage ≤ 45%, parcel ≥ 500 m², mean slope ≤ 1:8, hazard ≥ 3 m, narrow access OK with a crane); *Tier 2* = `presets.tier2` (pass + a flat fits within the standard filters) minus Tier 1. Pass sites only, excluding fits within 3 m of an overland flow path.
@@ -23,3 +21,5 @@ Current stage: Henderson: done; West Auckland: M1 ingest; North Shore: not start
 - Sun 20 Dec 23:24 NZ — switched to the batch driver (West Auckland, then North Shore, Central, East, South)
 - Sun 20 Dec 23:23 NZ — batch run restarted from cache (west_auckland, north_shore, central, east, south)
 - Sun 20 Dec 23:23 NZ — progress counter restarted
+- Mon 21 Dec 00:10 NZ — progress counter restarted
+- Mon 21 Dec 00:10 NZ — container reclaimed while the session was idle (~10:33 UTC); batch run restarted from cache as a tracked background task
