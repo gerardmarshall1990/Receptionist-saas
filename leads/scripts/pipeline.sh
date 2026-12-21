@@ -27,7 +27,7 @@ mkdir -p "$DATA_DIR"
 free_gb() { df -BG --output=avail "$DATA_DIR" | tail -1 | tr -dc '0-9'; }
 pending() {
   psql "$LEADS_DATABASE_URL" -Atc \
-    "select count(*) from crawl_sites where status = 'pending' or (status = 'error' and attempts < 3)"
+    "select count(*) from crawl_sites where status = 'pending' or (status = 'error' and attempts < 3 and next_attempt_at <= now())"
 }
 
 crawl_worker() {
