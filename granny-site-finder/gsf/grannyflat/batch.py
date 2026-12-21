@@ -54,6 +54,31 @@ def publish(paths: list[str], msg: str) -> bool:
     return False
 
 
+def publishable_leads(cfg: dict, slug: str) -> list[str]:
+    """Paths to commit for an area's leads. GitHub rejects files over 100 MB, so a CSV bigger than
+    storage.publish_max_mb is committed gzipped (<slug>_leads.csv.gz) and any older plain copy is untracked."""
+    import gzip
+    import shutil
+    leads = os.path.join("output", f"{slug}_leads.csv")
+    gz = leads + ".gz"
+    if os.path.getsize(leads) <= cfg["storage"]["publish_max_mb"] * 1e6:
+        if os.path.exists(gz):
+            os.remove(gz)
+            git("rm", "-q", "--cached", "--ignore-unmatch", gz)
+            return [leads, gz]
+        return [leads]
+    with open(leads, "rb") as src, gzip.open(gz, "wb", compresslevel=9) as dst:
+        shutil.copyfileobj(src, dst)
+    if git("ls-files", "--error-unmatch", leads).returncode == 0:
+        # `commit --only <path>` would re-add the plain file from the working tree, so untrack it in its own
+        # index commit (the batch stages nothing else); it is pushed with the gzipped copy.
+        git("rm", "-q", "--cached", leads)
+        git("commit", "-q", "-m", f"Untrack {os.path.basename(leads)} (over GitHub's 100 MB limit; gzipped copy follows)"
+            "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+            "\nClaude-Session: https://claude.ai/code/session_015dt5Qd9YTox4yXr2qsjBHU")
+    return [gz]
+
+
 def run_area(key: str, workers: int) -> bool:
     cfg = load(area=key)
     slug = area_slug(cfg)
@@ -79,10 +104,9 @@ def run_area(key: str, workers: int) -> bool:
             time.sleep(60 * attempt)
         else:
             return False
-    leads = os.path.join("output", f"{slug}_leads.csv")
     co = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     sess = "Claude-Session: https://claude.ai/code/session_015dt5Qd9YTox4yXr2qsjBHU"
-    publish([leads], f"{cfg['area']['name']} leads exported\n\n{co}\n{sess}")
+    publish(publishable_leads(cfg, slug), f"{cfg['area']['name']} leads exported\n\n{co}\n{sess}")
     with open(done_marker(key), "w") as fh:
         fh.write(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     return True

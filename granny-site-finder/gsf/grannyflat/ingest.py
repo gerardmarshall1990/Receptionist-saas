@@ -275,6 +275,10 @@ class Ingest:
                 b_rows.append(attrs)
                 b_geoms.append(bg)
         sites_out = gpd.GeoDataFrame(site_rows, geometry=site_geoms, crs=2193)
+        errs = sites_out["lookup_error"].dropna()
+        if len(errs) > max(10, self.cfg["sources"]["max_lookup_error_share"] * len(sites_out)):
+            raise LookupFailed(f"LINZ per-site: {len(errs):,}/{len(sites_out):,} lookups failed "
+                               f"(most common: {errs.astype(str).str[:80].mode().iloc[0]}); layers not written")
         bld = gpd.GeoDataFrame(b_rows, geometry=b_geoms, crs=2193) if b_rows else gpd.GeoDataFrame(geometry=[], crs=2193)
         self.write(sites_out, "sites", "LINZ NZ Primary Parcels + Property Titles", "layers 50772, 50804",
                    {"errors": int(sites_out["lookup_error"].notna().sum())})

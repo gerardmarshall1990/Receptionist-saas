@@ -37,8 +37,15 @@ class HttpClient:
             c.execute("CREATE TABLE IF NOT EXISTS http_cache (k TEXT PRIMARY KEY, url TEXT, body TEXT, fetched REAL)")
 
     def _db(self):
-        c = sqlite3.connect(self.db_path, timeout=30)
-        c.execute("PRAGMA journal_mode=WAL")
+        """One connection per thread, reused. (`with sqlite3.connect(...)` only commits; it never closes, so a fresh
+        connection per request leaked file handles under many threads and failed with "unable to open database
+        file".) Use as `with self._db() as c:` — that commits or rolls back on the shared connection."""
+        tl = self.__dict__.setdefault("_tl", threading.local())
+        c = getattr(tl, "conn", None)
+        if c is None:
+            c = sqlite3.connect(self.db_path, timeout=60)
+            c.execute("PRAGMA journal_mode=WAL")
+            tl.conn = c
         return c
 
     @staticmethod

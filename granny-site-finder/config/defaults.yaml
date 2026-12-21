@@ -55,6 +55,7 @@ sources:
     sea: Significant_Ecological_Areas_Overlay
     onf: Outstanding_Natural_Features_Overlay
     onl: Outstanding_Natural_Landscapes_Overlay
+  max_lookup_error_share: 0.01        # a LINZ stage with more failed lookups than this stops instead of writing
   council_tile_over: 60000            # bigger council queries are split into tiles (deep offsets fail)
   council_tile_m: 5000
   linz_query: "https://data.linz.govt.nz/services/query/v1/vector.json"
@@ -209,4 +210,5 @@ buildings:
     imagery_label: "LINZ Auckland 0.075m Urban Aerial Photos (2024-2025), CC BY 4.0"
 
 storage:
+  publish_max_mb: 95                  # leads CSVs bigger than this are committed gzipped (GitHub limit 100 MB)
   dir: data/grannyflat

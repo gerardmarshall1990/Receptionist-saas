@@ -311,7 +311,7 @@ def fetch_addresses(cfg: dict, workers: int = 12) -> gpd.GeoDataFrame:
                     log(f"    first address lookup error: {str(e)[:150]}")
             if i % 2000 == 0:
                 log(f"    addresses {i:,}/{len(sites):,}")
-    if errors > max(10, 0.01 * len(sites)):
+    if errors > max(10, cfg["sources"]["max_lookup_error_share"] * len(sites)):
         raise RuntimeError(f"LINZ addresses: {errors:,}/{len(sites):,} lookups failed (LINZ_API_KEY set?); layer not written")
     df = pd.DataFrame(rows, columns=["site_id", "address_id", "full_address", "unit", "suffix", "x", "y"]).drop_duplicates(
         ["site_id", "address_id"])

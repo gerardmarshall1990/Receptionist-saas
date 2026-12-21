@@ -196,3 +196,17 @@ Every judgement call made while building the scanner. Values marked *config* liv
   (clipped hazards and buffered buildings). Invalid cut shapes are now repaired with make_valid before the union;
   if GEOS still fails, all shapes are snapped to a 1 cm grid and the union is retried. A 1 cm snap has no
   practical effect on setbacks or footprint fits.
+
+## LINZ lookup failures and the full rerun (21 Dec)
+- The HTTP response cache opened a new SQLite connection per request and never closed it. Under 12 lookup
+  threads this intermittently ran out of file handles ("unable to open database file"), and those per-site
+  LINZ lookups were stored as errors: West 30,689, North Shore 13,020, Central 8,938, East 15,022 sites.
+  Henderson had none. South also lost 91,767 sites to the LINZ key outage (HTTP 403).
+- The per-site stage wrote its layers anyway, so those sites were exported with "title unverified" and no
+  building outlines (mostly landing in review). The first West/North Shore/Central/East leads files are superseded.
+- Fixes: one reused SQLite connection per thread; the per-site stage now stops without writing when more than
+  `sources.max_lookup_error_share` of lookups fail (the address stage already did this; both now use the config value).
+- All five areas were reset to their council layers and rerun. Successful LINZ responses come from the cache;
+  failed ones are not cached, so only those were fetched again.
+- Leads CSVs larger than `storage.publish_max_mb` are committed gzipped (`<slug>_leads.csv.gz`), since GitHub
+  rejects files over 100 MB.
