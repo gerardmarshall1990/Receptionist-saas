@@ -1,11 +1,11 @@
 # Leads engine status (GCP VM `alphacall-leads`)
 
-Updated 2026-12-21 17:05 UTC, hourly by `deploy/gcp/status.sh`. Counts only: no contact data.
+Updated 2026-12-21 18:01 UTC, hourly by `deploy/gcp/status.sh`. Counts only: no contact data.
 
 - **Phase now:** `phase-2-us-crawl`
 - **Phases done:** phase-1-us-load
-- **Sites left to crawl (pending):** 509,237
-- **Crawl queue:** blocked 3,775, done 49,527, error 16,535, offsite 3,937, parked 56, pending 509,237, robots_disallowed 5,803, running 287
+- **Sites left to crawl (pending):** 486,453
+- **Crawl queue:** blocked 4,908, done 63,875, error 20,902, offsite 5,040, parked 71, pending 486,453, robots_disallowed 7,574, running 334
 - **Businesses loaded:** US 907,254
 - **Disk free:** 129 GB
 - **Last error:** 2026-12-21T13:33:48.553280Z `command_failed`: 8 of 2000 leads are not in this database (load the same Overture release and categories first); e.g. [('overture', '043fba07-afb2-45ec-a69a-b<number>'), ('overture', '4b31d58e-92c3-488e-a172-b2e85a
