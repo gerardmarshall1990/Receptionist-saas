@@ -58,9 +58,12 @@ def decode(body: bytes, content_type: str | None) -> str:
         if k.lower() == "charset" and v:
             charset = v.strip("\"' ").lower()
     try:
-        return body.decode(charset, errors="replace")
+        text = body.decode(charset, errors="replace")
     except LookupError:  # unknown charset name
-        return body.decode("utf-8", errors="replace")
+        text = body.decode("utf-8", errors="replace")
+    # Some declared charsets (utf-7, unicode-escape...) can yield lone surrogates, which can't be
+    # stored or compressed as UTF-8 and crashed a crawl worker (2026-12-21): replace them.
+    return text.encode("utf-8", errors="replace").decode("utf-8")
 
 
 @dataclass

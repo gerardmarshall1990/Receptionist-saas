@@ -140,3 +140,18 @@ def find_duplicates(members: Iterable[Member]) -> tuple[dict[str, str], Counter[
 
 def _neg(s: str) -> tuple[int, ...]:
     return tuple(-ord(c) for c in s)
+
+
+def merge_locations(
+    rec: dict[str, Any], own: Mapping[str, Any], extra: Iterable[Mapping[str, Any]]
+) -> None:
+    """Add more duplicate listings to a kept record's `locations` / `other_locations` (same rule as
+    `add_locations`: a listing at a place already counted is not another location)."""
+    seen = {_place(own), *(_place(x) for x in rec.get("other_locations") or [])}
+    others = list(rec.get("other_locations") or [])
+    for loc in extra:
+        if _place(loc) not in seen:
+            seen.add(_place(loc))
+            others.append(dict(loc))
+    rec["other_locations"] = others
+    rec["locations"] = 1 + len(others)

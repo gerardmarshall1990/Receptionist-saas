@@ -672,3 +672,11 @@ def test_v15_auto_repair_sample(text: str, signal: str, expected: bool) -> None:
     assert (
         signal in extract(_p(text), {"name_key": "x", "category": "auto_repair"}, CFG).signals
     ) is expected
+
+
+def test_decode_never_returns_lone_surrogates() -> None:
+    # A page declaring unicode-escape with an escaped lone surrogate crashed a crawl worker.
+    text = decode(b"Hi \\uda97 there", "text/html; charset=unicode-escape")
+    text.encode("utf-8")  # must not raise
+    assert text.startswith("Hi ")
+    assert text.endswith(" there")

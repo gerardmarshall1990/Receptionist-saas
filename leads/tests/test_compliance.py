@@ -485,10 +485,11 @@ def test_band3_holds_no_signal_leads_once_and_hard_blocks_stay_out(
     assert res.counts["band3"] == 1
     b2 = pq.read_table(res.path / "band2_weak_signals.parquet").to_pylist()
     assert ids["Charlie Plumbing"] not in {r["business_id"] for r in b2}
-    with psycopg.connect(fresh_db) as c:  # Band 3 is never audited row by row
+    with psycopg.connect(fresh_db) as c:  # audited like bands 1 and 2: outcomes get the band
         assert c.execute(
-            "select count(*) from export_items where business_id = %s", (ids["Delta Plumbing"],)
-        ).fetchone() == (0,)
+            "select status, row->>'dial_band' from export_items where business_id = %s",
+            (ids["Delta Plumbing"],),
+        ).fetchall() == [("band3", "3")]
     assert not list((tmp_path / "exports").glob(".band3-*"))  # spool removed
 
 
@@ -509,3 +510,52 @@ def test_lower_band_rules() -> None:
         assert lower_band(GateResult("blocked", ("tier_below_B", hard), ()), inp(0)) is None, hard
     assert lower_band(low, inp(0, phone=None)) is None
     assert lower_band(GateResult("pass", (), ()), inp(3)) is None
+
+
+@pytest.mark.db
+@needs_db
+def test_band3_duplicate_listings_count_as_locations(fresh_db: str, tmp_path: Path) -> None:
+    ids = _seed(fresh_db, tmp_path)
+    with psycopg.connect(fresh_db, autocommit=True) as c:
+        # Delta: no signal (Band 3), with a second listing in another city on Bravo's domain and
+        # name (Band 3 duplicate of a Band 1 lead), and Charlie a Band 3 twin of Delta by phone.
+        for name in ("Delta Plumbing", "Charlie Plumbing"):
+            c.execute("delete from reasons where business_id = %s", (ids[name],))
+            c.execute(
+                "update scores set tier = 'D', total = 20 where business_id = %s", (ids[name],)
+            )
+        c.execute(
+            "update phones set status = 'likely', e164 = '+13053740104' where business_id = %s",
+            (ids["Charlie Plumbing"],),
+        )
+        c.execute(
+            "update businesses set phone = '+13053740104', phone_status = 'likely' where id = %s",
+            (ids["Charlie Plumbing"],),
+        )
+        c.execute("update scores set total = 10 where business_id = %s", (ids["Charlie Plumbing"],))
+    res = _export(fresh_db, tmp_path)
+    b3 = pq.read_table(res.path / "band3_no_signal.parquet").to_pylist()
+    assert [r["name"] for r in b3] == ["Delta Plumbing"]  # Charlie folded into Delta
+    assert b3[0]["locations"] == 2
+    assert b3[0]["other_locations"][0]["city"] == "Tampa"
+    assert res.counts["band3_duplicates"] == 1
+    assert res.counts["multi_location_leads"] >= 1
+    with psycopg.connect(fresh_db) as c:
+        assert c.execute(
+            "select row->>'locations' from export_items where business_id = %s",
+            (ids["Delta Plumbing"],),
+        ).fetchone() == ("2",)
+        assert c.execute(
+            "select count(*) from export_items where business_id = %s",
+            (ids["Charlie Plumbing"],),
+        ).fetchone() == (0,)
+
+
+def test_merge_locations_skips_places_already_counted() -> None:
+    from leads_engine.compliance.dedupe import merge_locations
+
+    own = {"city": "Austin", "state": "TX", "postcode": "78701", "address": "1 Main St"}
+    rec: dict[str, Any] = {"locations": 1, "other_locations": []}
+    merge_locations(rec, own, [dict(own, phone_e164="+1"), {**own, "address": "9 Oak Ave"}])
+    assert rec["locations"] == 2
+    assert [x["address"] for x in rec["other_locations"]] == ["9 Oak Ave"]

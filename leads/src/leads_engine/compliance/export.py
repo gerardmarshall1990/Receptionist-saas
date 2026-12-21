@@ -13,7 +13,7 @@ import io
 import json
 import uuid
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, time
 from pathlib import Path
@@ -32,6 +32,7 @@ from leads_engine.compliance.dedupe import (
     find_duplicates,
     list_keys,
     member,
+    merge_locations,
 )
 from leads_engine.compliance.gate import GateInput, GateResult, evaluate, suppression_hits
 from leads_engine.compliance.openers import pick_opener
@@ -478,7 +479,8 @@ def run_export(
                 counts["band3_candidates"] += 1
                 if not dry_run:
                     keys = [json.dumps(k) for k in list_keys(row)]
-                    b3.add({**band_record(row, cfg, "3"), "_keys": keys, "_domain": row["domain"]})
+                    b3.add({**band_record(row, cfg, "3"), "_keys": keys, "_domain": row["domain"],
+                            "_postcode": row["postcode"], "_address": row["address"]})  # fmt: skip
                     attributions.update(row["source_datasets"] or ())
                 continue  # streamed to disk, never audited (it can run to millions of rows)
             elif row["tier"] not in tiers:
@@ -499,7 +501,22 @@ def run_export(
             del band2[bid]
             counts["band2_candidates"] -= 1
         kept = {inp.business_id: rec for inp, _, rec in items if rec is not None} | band2
-        add_locations(kept, dup_of, {m.business_id: m for m in members})
+        by_id = {m.business_id: m for m in members}
+        add_locations(kept, dup_of, by_id)
+        # Band 3, best score first: a row whose phone, name+postcode or domain is already on the
+        # list (any band) is a duplicate listing; it counts as another location of the kept lead.
+        owner = {
+            json.dumps(k): m.business_id
+            for m in members
+            if m.business_id not in dup_of
+            for k in m.keys
+        }
+        b3_dups, b3_locs = b3.resolve(owner)
+        counts["band3_duplicates"] = len(b3_dups)
+        for bid, locs in list(b3_locs.items()):
+            if bid in kept:
+                merge_locations(kept[bid], by_id[bid].location, locs)
+                del b3_locs[bid]
         counts["multi_location_leads"] = sum(1 for r in kept.values() if r["locations"] > 1)
 
         with conn.transaction():
@@ -565,20 +582,41 @@ def run_export(
                                       json.dumps(rec) if rec else None])  # fmt: skip
                     for bid, b2 in band2_final:
                         cp.write_row([export_id, bid, "band2", [], [], json.dumps(b2)])
-                # Band 3, best score first: a row whose phone, name+postcode or domain is already
-                # on the list (any band) is a duplicate listing and is skipped.
-                seen = {
-                    json.dumps(k) for m in members if m.business_id not in dup_of for k in m.keys
-                }
-                counts.update(b3.finish(path / BAND3_FILE, seen, fresh))
+                # Band 3 is audited like bands 1 and 2, so every call outcome records its band. The
+                # audit row is compact (who was handed out, under which band): Band 3 runs to
+                # millions of rows and the full record is in band3_no_signal.parquet.
+                with conn.cursor().copy(
+                    "copy export_items (export_id, business_id, status, blocks, warnings, row) from stdin"
+                ) as cp3:
+
+                    def audit(rows: list[dict[str, Any]]) -> None:
+                        for r in rows:
+                            mini = {k: r[k] for k in BAND3_AUDIT_FIELDS}
+                            cp3.write_row(
+                                [export_id, r["business_id"], "band3", [], [], json.dumps(mini)]
+                            )
+
+                    b3c = b3.finish(path / BAND3_FILE, b3_dups, b3_locs, fresh, audit)
+                counts.update(b3c)
+                counts["multi_location_leads"] += b3c["band3_multi_location"]
     b3.discard()
     counts.update({f"warning:{k}": v for k, v in warned.items()})
     return ExportResult(export_id, dict(counts), dict(blocked_by), path, records)
 
 
 _BAND3_SPOOL_SCHEMA = pa.schema(
-    [*SCHEMA, pa.field("_keys", pa.list_(pa.string())), pa.field("_domain", pa.string())]
-)
+    [*SCHEMA, pa.field("_keys", pa.list_(pa.string())), pa.field("_domain", pa.string()),
+     pa.field("_postcode", pa.string()), pa.field("_address", pa.string())]
+)  # fmt: skip
+BAND3_AUDIT_FIELDS = (
+    "business_id", "name", "category", "country", "state", "city", "phone_e164", "phone_status",
+    "score", "tier", "compliance_status", "dial_band", "band", "niche_value", "walk_in", "locations",
+)  # fmt: skip
+
+
+def _loc(r: dict[str, Any]) -> dict[str, Any]:
+    return {"city": r["city"], "state": r["state"], "postcode": r["_postcode"],
+            "address": r["_address"], "phone_e164": r["phone_e164"]}  # fmt: skip
 
 
 class _Band3Spool:
@@ -604,37 +642,67 @@ class _Band3Spool:
         self.writer.write_table(pa.Table.from_pylist(self.buf, schema=_BAND3_SPOOL_SCHEMA))
         self.buf = []
 
-    def finish(self, out: Path, seen: set[str], suppression: dict[str, set[str]]) -> Counter[str]:
+    def _batches(self) -> Iterator[list[dict[str, Any]]]:
         self._flush()
         if self.writer is not None:
             self.writer.close()
             self.writer = None
-        counts: Counter[str] = Counter({"band3": 0})
-        with pq.ParquetWriter(out, SCHEMA) as w:
-            if not self.tmp.exists():
-                return counts
+        if self.tmp.exists():
             for batch in pq.ParquetFile(self.tmp).iter_batches(batch_size=20_000):
+                yield batch.to_pylist()
+
+    def resolve(self, owner: dict[str, str]) -> tuple[set[str], dict[str, list[dict[str, Any]]]]:
+        """Pass 1, in score order. `owner`: list key -> kept business id (bands 1 and 2). Returns
+        the duplicate Band 3 ids and, per kept business (any band), its duplicates' locations."""
+        dups: set[str] = set()
+        locs: dict[str, list[dict[str, Any]]] = {}
+        for rows in self._batches():
+            for r in rows:
+                keys = r["_keys"] or []
+                hit = next((owner[k] for k in keys if k in owner), None)
+                if hit is not None:
+                    dups.add(r["business_id"])
+                    locs.setdefault(hit, []).append(_loc(r))
+                    continue
+                for k in keys:
+                    owner[k] = r["business_id"]
+        return dups, locs
+
+    def finish(
+        self,
+        out: Path,
+        dups: set[str],
+        locs: dict[str, list[dict[str, Any]]],
+        suppression: dict[str, set[str]],
+        audit: Callable[[list[dict[str, Any]]], None],
+    ) -> Counter[str]:
+        """Pass 2: write the kept Band 3 rows (with their other locations), minus suppression."""
+        counts: Counter[str] = Counter({"band3": 0, "band3_multi_location": 0})
+        with pq.ParquetWriter(out, SCHEMA) as w:
+            for rows in self._batches():
                 keep: list[dict[str, Any]] = []
-                for r in batch.to_pylist():
-                    keys = r.pop("_keys") or []
-                    domain = r.pop("_domain")
-                    if any(k in seen for k in keys):
-                        counts["band3_duplicates"] += 1
+                for r in rows:
+                    if r["business_id"] in dups:
                         continue
-                    seen.update(keys)
+                    if r["business_id"] in locs:
+                        merge_locations(r, _loc(r), locs[r["business_id"]])
+                        counts["band3_multi_location"] += 1
                     probe = GateInput(
                         business_id=r["business_id"], country=r["country"], tier=r["tier"],
                         dead_reason=None, phone_e164=r["phone_e164"],
                         phone_status=r["phone_status"], phone_flags=(), line_type=None,
                         business_flags=(), source=r["source"], licenses=(), n_reasons=0,
-                        domain=domain, email=r["email"], suppression=suppression,
+                        domain=r["_domain"], email=r["email"], suppression=suppression,
                     )  # fmt: skip
                     if suppression_hits(probe):
                         counts["band3_suppressed"] += 1
                         continue
+                    for k in ("_keys", "_domain", "_postcode", "_address"):
+                        r.pop(k)
                     keep.append(r)
                 counts["band3"] += len(keep)
                 w.write_table(pa.Table.from_pylist(keep, schema=SCHEMA))
+                audit(keep)
         return counts
 
     def discard(self) -> None:
