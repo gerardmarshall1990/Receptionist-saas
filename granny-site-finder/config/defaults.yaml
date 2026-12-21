@@ -55,6 +55,8 @@ sources:
     sea: Significant_Ecological_Areas_Overlay
     onf: Outstanding_Natural_Features_Overlay
     onl: Outstanding_Natural_Landscapes_Overlay
+  council_tile_over: 60000            # bigger council queries are split into tiles (deep offsets fail)
+  council_tile_m: 5000
   linz_query: "https://data.linz.govt.nz/services/query/v1/vector.json"
   linz_layers:
     suburbs: 113764

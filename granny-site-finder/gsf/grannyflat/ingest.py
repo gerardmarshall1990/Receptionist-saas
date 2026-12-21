@@ -23,7 +23,7 @@ from shapely.ops import transform as shp_transform, unary_union
 
 from ..lookups.http import HttpClient, LookupFailed
 from ..lookups.linz import norm_appellation, own_lots
-from ..scan import log, paged
+from ..scan import log, paged, q
 from ..titles import title_fact_from_linz
 from .config import area_slug
 from .store import State
@@ -103,11 +103,7 @@ class Ingest:
     def council_layer(self, key: str, area_geom, where: str = "1=1", page: int = 1000) -> gpd.GeoDataFrame:
         if self.has(key):
             return self.read(key)
-        minx, miny, maxx, maxy = area_geom.buffer(250).bounds
-        env = json.dumps({"xmin": minx, "ymin": miny, "xmax": maxx, "ymax": maxy, "spatialReference": {"wkid": 2193}})
-        feats = paged(self.L[key], {"where": where, "outFields": "*", "returnGeometry": "true", "outSR": 2193,
-                                    "geometry": env, "geometryType": "esriGeometryEnvelope", "inSR": 2193,
-                                    "spatialRel": "esriSpatialRelIntersects"}, page=page, label=key)
+        feats = self._council_feats(key, area_geom, where, page)
         rows, geoms = [], []
         for f in feats:
             g = f.get("geometry") or {}
@@ -126,6 +122,52 @@ class Ingest:
         gdf = gdf[gdf.intersects(area_geom.buffer(250))]
         self.write(gdf, key, "Auckland Council open data", self.L[key])
         return gdf
+
+    def _council_feats(self, key: str, area_geom, where: str, page: int) -> list[dict]:
+        """One envelope query, or, when it matches more than sources.council_tile_over features (ArcGIS rejects
+        deep result offsets), a grid of sources.council_tile_m tiles that touch the area. For urban_only areas,
+        tiles more than 250 m from any non-rural zone are skipped (their sites are dropped anyway)."""
+        url = self.L[key]
+        base = {"where": where, "outFields": "*", "returnGeometry": "true", "outSR": 2193,
+                "geometryType": "esriGeometryEnvelope", "inSR": 2193, "spatialRel": "esriSpatialRelIntersects"}
+
+        def env(b):
+            return json.dumps({"xmin": b[0], "ymin": b[1], "xmax": b[2], "ymax": b[3], "spatialReference": {"wkid": 2193}})
+        bounds = area_geom.buffer(250).bounds
+        src = self.cfg["sources"]
+        if q(url, {**base, "geometry": env(bounds), "returnCountOnly": "true"})["count"] <= src["council_tile_over"]:
+            return paged(url, {**base, "geometry": env(bounds)}, page=page, label=key)
+        from shapely.geometry import box
+        keep = area_geom.buffer(250)
+        urban = None
+        if self.cfg["area"].get("urban_only") and key != "zone" and self.has("zone"):
+            from .pipeline import _zone_names
+            r = self.cfg["rules"]
+            zones = self.read("zone")
+            name = zones["ZONE"].map(_zone_names(self.cfg)).fillna("")
+            rural = name.map(lambda z: z.startswith(tuple(r["review_zone_prefixes"])) or z in r["review_zones"])
+            urban = zones[~rural].geometry.reset_index(drop=True)
+        t = src["council_tile_m"]
+        tiles = []
+        x = bounds[0]
+        while x < bounds[2]:
+            y = bounds[1]
+            while y < bounds[3]:
+                b = (x, y, min(x + t, bounds[2]), min(y + t, bounds[3]))
+                tb = box(*b)
+                if tb.intersects(keep) and (urban is None or len(urban.sindex.query(tb.buffer(250), "intersects"))):
+                    tiles.append(b)
+                y += t
+            x += t
+        log(f"  {key}: tiled query, {len(tiles)} tiles of {t:,} m")
+        seen, out = set(), []
+        for i, b in enumerate(tiles):
+            for f in paged(url, {**base, "geometry": env(b)}, page=page, label=f"{key} tile {i + 1}/{len(tiles)}"):
+                oid = f["attributes"].get("OBJECTID")
+                if oid is None or oid not in seen:
+                    seen.add(oid)
+                    out.append(f)
+        return out
 
     def sites(self, area_geom) -> gpd.GeoDataFrame:
         """Council property records (one per rating site) whose interior point lies in the area."""

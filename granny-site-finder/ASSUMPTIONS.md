@@ -183,3 +183,10 @@ Every judgement call made while building the scanner. Values marked *config* liv
 - The batch runs the areas in order; each finished area's leads CSV is committed and pushed automatically. An
   hourly check-in (`python -m gsf.grannyflat.watchdog`) restarts the batch or the progress counter from cache if
   either has stopped and records it under "Restarts" in PROGRESS.md.
+
+## Tiled council queries
+- South Auckland's board union includes all of Franklin, so a single-envelope overland-flow query matched ~471k
+  features and ArcGIS rejected the deep result offsets (HTTP 400). Council queries matching more than
+  `sources.council_tile_over` features are now split into `sources.council_tile_m` grid tiles (deduped by OBJECTID).
+- For `urban_only` areas, tiles more than 250 m from any non-rural zone are skipped. Their sites are dropped by the
+  urban filter anyway, and the 250 m margin keeps hazards near the urban edge.
