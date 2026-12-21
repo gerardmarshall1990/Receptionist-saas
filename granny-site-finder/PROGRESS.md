@@ -1,13 +1,13 @@
-# TIER 1 SITES SO FAR: 2,754
+# TIER 1 SITES SO FAR: 7,379
 
 | Area | Sites processed / total | Tier 1 | Tier 2 | Likely | Review | Fail | % done | Current stage | Est. finish (NZ) | Last updated (NZ) |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| Henderson | 12,165 / 12,165 | 310 | 658 | 271 | 3,298 | 5,321 | 100.0% | done | done | Tue 22 Dec 08:14 |
-| West Auckland | 82,081 / 82,081 | 2,375 | 5,801 | 0 | 32,895 | 28,848 | 100.0% | done | done | Tue 22 Dec 08:14 |
-| North Shore | 36,729 / 100,945 | 69 | 272 | 0 | 33,291 | 35,129 | 72.7% | 5/5 placement 1,600/65,816 | ~Tue 22 Dec 08:15 | Tue 22 Dec 08:14 |
-| Central Auckland | 49,095 / 99,436 | 0 | 0 | 0 | 31,244 | 49,095 | 72.0% | 5/5 placement 0/50,341 | — | Tue 22 Dec 08:14 |
-| East Auckland | 20,529 / 46,546 | 0 | 0 | 0 | 13,012 | 20,529 | 72.0% | 5/5 placement 0/26,017 | — | Tue 22 Dec 08:14 |
-| South Auckland | 43,556 / 112,494 | 0 | 0 | 0 | 45,110 | 43,556 | 72.0% | 5/5 placement 0/68,938 | — | Tue 22 Dec 08:14 |
+| Henderson | 12,165 / 12,165 | 310 | 658 | 271 | 3,298 | 5,321 | 100.0% | done | done | Tue 22 Dec 08:45 |
+| West Auckland | 82,081 / 82,081 | 2,375 | 5,801 | 0 | 32,895 | 28,848 | 100.0% | done | done | Tue 22 Dec 08:45 |
+| North Shore | 100,945 / 100,945 | 2,988 | 11,162 | 0 | 34,560 | 35,129 | 100.0% | done | done | Tue 22 Dec 08:45 |
+| Central Auckland | 76,075 / 99,436 | 1,706 | 3,169 | 0 | 31,244 | 49,095 | 87.0% | 5/5 placement 26,980/50,341 | ~Tue 22 Dec 08:45 | Tue 22 Dec 08:45 |
+| East Auckland | 20,529 / 46,546 | 0 | 0 | 0 | 13,012 | 20,529 | 72.0% | 5/5 placement 0/26,017 | — | Tue 22 Dec 08:45 |
+| South Auckland | 43,556 / 112,494 | 0 | 0 | 0 | 45,110 | 43,556 | 72.0% | 5/5 placement 0/68,938 | — | Tue 22 Dec 08:45 |
 
 - *Processed* = sites with a final answer: failed at the rules stage, or run through placement.
 - *Tier 1* = `presets.tier1` (clearance ≥ 0.5 m, rear yard, coverage ≤ 45%, parcel ≥ 500 m², mean slope ≤ 1:8, hazard ≥ 3 m, narrow access OK with a crane); *Tier 2* = `presets.tier2` (pass + a flat fits within the standard filters) minus Tier 1. Pass sites only, excluding fits within 3 m of an overland flow path.
