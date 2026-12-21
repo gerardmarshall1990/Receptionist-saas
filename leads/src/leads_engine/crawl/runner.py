@@ -13,6 +13,7 @@ import os
 import socket
 import time
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -21,7 +22,7 @@ import psycopg
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from leads_engine.config_loader import CrawlConfig
+from leads_engine.config_loader import CategoryConfig, CrawlConfig
 from leads_engine.crawl.compact import compact_html
 from leads_engine.crawl.fetcher import (
     LOCAL_ERROR,
@@ -56,6 +57,16 @@ PAGE_SCHEMA = pa.schema(
 )
 
 log = get_logger("crawl")
+
+
+WAVE_STEP = 10.0  # x100 in the priority: any earlier-wave site beats every later-wave site
+
+
+def crawl_weights(categories: Mapping[str, CategoryConfig]) -> dict[str, float]:
+    """Per-category weight for `enqueue`: value_weight plus a bonus per earlier crawl wave
+    (owner, 2026-12-21: health, trades, legal, property, auto, insurance, accounting first;
+    beauty, restaurants, events, fitness last). Within a wave, value orders the sites."""
+    return {slug: c.value_weight + WAVE_STEP * (3 - c.crawl_wave) for slug, c in categories.items()}
 
 
 def enqueue(

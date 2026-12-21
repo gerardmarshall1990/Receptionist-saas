@@ -82,3 +82,13 @@ def test_crawl_queue_claims_the_most_valuable_sites_first(fresh_db: str, tmp_pat
         got = [runner.claim(c, "w1", 1, 3)[0][0] for _ in range(3)]
     # law (0.95) + phone beats auto repair (0.55) + phone beats plumbing (0.80) without a phone.
     assert got == ["leelaw.com", "smithauto.com", "nophone.com"]
+
+
+def test_crawl_waves_order_categories_before_value() -> None:
+    w = runner.crawl_weights(CFG.categories)
+    # Every wave-1 category beats every wave-2, which beats every wave-3, whatever the value.
+    by_wave = {k: [w[s] for s, c in CFG.categories.items() if c.crawl_wave == k] for k in (1, 2, 3)}
+    assert min(by_wave[1]) > max(by_wave[2])
+    assert min(by_wave[2]) > max(by_wave[3])
+    assert w["real_estate_agent"] > w["home_care"]  # wave 1 at 0.25 beats wave 2 at 0.65
+    assert w["health_medical"] > w["real_estate_agent"]  # within a wave, value decides

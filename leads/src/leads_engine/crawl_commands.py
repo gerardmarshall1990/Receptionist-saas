@@ -22,7 +22,7 @@ REPORTS_DIR = PROJECT_ROOT / "docs" / "reports"
 def cmd_enqueue(args: argparse.Namespace) -> int:
     s = get_settings()
     cfg = load_config(s.config_dir)
-    weights = {slug: c.value_weight for slug, c in cfg.categories.items()}
+    weights = runner.crawl_weights(cfg.categories)
     n = runner.enqueue(s.database_url, "all" if args.all else "pilot", weights)
     print(f"enqueued or re-prioritised {n} sites (best first)")
     return 0
