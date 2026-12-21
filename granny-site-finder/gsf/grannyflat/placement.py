@@ -50,7 +50,16 @@ def buildable_area(site: Polygon, dwellings: list, others: list, hazards: list, 
         else:
             cut.append(h)
     if cut:
-        b = b.difference(unary_union(cut))
+        # clip_by_rect can return invalid polygons from complex hazard shapes; repair before the union
+        # (GEOS raises "unable to assign free hole to a shell" otherwise).
+        cut = [c if c.is_valid else shapely.make_valid(c) for c in cut]
+        try:
+            b = b.difference(unary_union(cut))
+        except shapely.errors.GEOSException:
+            # last resort for robustness failures: snap everything to a 1 cm grid and retry
+            g = 0.01
+            u = unary_union([shapely.set_precision(c, g) for c in cut])
+            b = shapely.set_precision(b, g).difference(u)
     return b if b.is_valid else b.buffer(0)
 
 

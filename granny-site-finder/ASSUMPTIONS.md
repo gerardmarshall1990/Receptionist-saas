@@ -190,3 +190,9 @@ Every judgement call made while building the scanner. Values marked *config* liv
   `sources.council_tile_over` features are now split into `sources.council_tile_m` grid tiles (deduped by OBJECTID).
 - For `urban_only` areas, tiles more than 250 m from any non-rural zone are skipped. Their sites are dropped by the
   urban filter anyway, and the 250 m margin keeps hazards near the urban edge.
+
+## Geometry repair in placement
+- South Auckland hit a GEOS "unable to assign free hole to a shell" error when unioning a site's cut shapes
+  (clipped hazards and buffered buildings). Invalid cut shapes are now repaired with make_valid before the union;
+  if GEOS still fails, all shapes are snapped to a 1 cm grid and the union is retried. A 1 cm snap has no
+  practical effect on setbacks or footprint fits.
