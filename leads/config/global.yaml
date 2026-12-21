@@ -1,9 +1,9 @@
 # Global rules that apply across every category. Versioned: bump `version` on
 # any change so runs record which rules they used (config_hash also changes).
-version: 5
+version: 6
 
 # Rollout order per spec section 0. Only US is enabled until Stage 7.
-countries_enabled: [US, CA]
+countries_enabled: [US, CA, AU]
 # Universe size the cost projections assume (spec: ~3M across US/CA/AU/UK).
 universe_target: 3000000
 # Overture Maps release used for T0. Bumping it requires re-running
@@ -109,6 +109,19 @@ normalization:
     - napacanada.com
     - csncollision.com
     - csninc.ca
+    # Australia (2026-12-21): directories and booking platforms, not the business's own site.
+    - yellowpages.com.au
+    - truelocal.com.au
+    - hotfrog.com.au
+    - localsearch.com.au
+    - startlocal.com.au
+    - oneflare.com.au
+    - hipages.com.au
+    - healthengine.com.au
+    - hotdoc.com.au
+    - whitecoat.com.au
+    - wordofmouth.com.au
+    - yelp.com.au
     - mapquest.com
     - manta.com
     - healthgrades.com

@@ -69,4 +69,22 @@ if ! done_ 5-tier2-crawl; then
   scripts/pipeline.sh 20 6
   mark 5-tier2-crawl
 fi
+# Australia (owner, 2026-12-21): same rules as US/CA. Core + Tier 1 + Tier 2 niches, no insurance.
+if ! done_ 6-au-load; then
+  echo "== phase 6: Australia"
+  $LEADS universe census --country AU || true  # codes missing in AU are reported, not fatal
+  for cat in ${CORE_T1//,/ } "${TIER2_FULL[@]}"; do
+    $LEADS universe extract --country AU --categories "$cat"
+    $LEADS universe build --country AU --categories "$cat"
+    $LEADS universe load --country AU --categories "$cat" --add --batch au --per-niche 10000000
+  done
+  $LEADS crawl enqueue --all
+  mark 6-au-load
+fi
+
+if ! done_ 7-au-crawl; then
+  echo "== phase 7: crawl Australia until the queue is empty"
+  scripts/pipeline.sh 20 6
+  mark 7-au-crawl
+fi
 echo "== all phases done $(date -u +%FT%TZ)"

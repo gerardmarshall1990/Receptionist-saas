@@ -86,7 +86,7 @@ def test_every_opener_is_one_sentence_and_tied_to_an_eligible_signal() -> None:
 
 def test_watch_list_and_global_rules() -> None:
     cfg = load_config(REAL_CONFIG)
-    assert cfg.global_.countries_enabled == ["US", "CA"]
+    assert cfg.global_.countries_enabled == ["US", "CA", "AU"]
     assert "veterinary" not in cfg.global_.watch_list  # configured in the Tier 1 pilot
     assert "med_spa_salon" in cfg.global_.watch_list
     assert "ai receptionist" in cfg.global_.global_exclusion_keywords
