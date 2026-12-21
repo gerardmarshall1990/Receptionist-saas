@@ -2,12 +2,12 @@
 
 | Area | Sites processed / total | Tier 1 | Tier 2 | Likely | Review | Fail | % done | Current stage | Est. finish (NZ) | Last updated (NZ) |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| Henderson | 12,165 / 12,165 | 318 | 662 | 270 | 3,303 | 5,321 | 100.0% | done | done | Mon 21 Dec 22:10 |
-| West Auckland | 82,081 / 82,081 | 1,500 | 3,626 | 0 | 49,229 | 20,171 | 100.0% | done | done | Mon 21 Dec 22:10 |
-| North Shore | 100,945 / 100,945 | 2,590 | 9,751 | 0 | 42,199 | 31,514 | 100.0% | done | done | Mon 21 Dec 22:10 |
-| Central Auckland | 99,436 / 99,436 | 2,861 | 5,208 | 0 | 37,186 | 45,723 | 100.0% | done | done | Mon 21 Dec 22:10 |
-| East Auckland | 46,546 / 46,546 | 933 | 2,071 | 0 | 23,467 | 14,609 | 100.0% | done | done | Mon 21 Dec 22:10 |
-| South Auckland | 0 / 112,494 | 0 | 0 | 0 | 0 | 0 | 56.0% | 2/5 address lookups + classes 56,000/112,494 | ~Tue 22 Dec 00:26 | Mon 21 Dec 22:10 |
+| Henderson | 12,165 / 12,165 | 318 | 662 | 270 | 3,303 | 5,321 | 100.0% | done | done | Mon 21 Dec 22:40 |
+| West Auckland | 82,081 / 82,081 | 1,500 | 3,626 | 0 | 49,229 | 20,171 | 100.0% | done | done | Mon 21 Dec 22:40 |
+| North Shore | 100,945 / 100,945 | 2,590 | 9,751 | 0 | 42,199 | 31,514 | 100.0% | done | done | Mon 21 Dec 22:40 |
+| Central Auckland | 99,436 / 99,436 | 2,861 | 5,208 | 0 | 37,186 | 45,723 | 100.0% | done | done | Mon 21 Dec 22:40 |
+| East Auckland | 46,546 / 46,546 | 933 | 2,071 | 0 | 23,467 | 14,609 | 100.0% | done | done | Mon 21 Dec 22:40 |
+| South Auckland | 0 / 112,494 | 0 | 0 | 0 | 0 | 0 | 66.1% | 2/5 address lookups + classes 108,000/112,494 | ~Tue 22 Dec 00:21 | Mon 21 Dec 22:40 |
 
 - *Processed* = sites with a final answer: failed at the rules stage, or run through placement.
 - *Tier 1* = `presets.tier1` (clearance ≥ 0.5 m, rear yard, coverage ≤ 45%, parcel ≥ 500 m², mean slope ≤ 1:8, hazard ≥ 3 m, narrow access OK with a crane); *Tier 2* = `presets.tier2` (pass + a flat fits within the standard filters) minus Tier 1. Pass sites only, excluding fits within 3 m of an overland flow path.
