@@ -2,7 +2,7 @@
 
     uv run python scripts/build_lead_list.py [export_dir] [out_dir] [--append-to published_index.json] [--band2]
 
---band2: also list the Band 2 test arm (tier B rows with reasons but no pain signal), tagged dial band "2".
+--band2: also list a Band 2 sample (best tier A/B rows with weak signals, up to BAND2_SAMPLE), dial band "2".
 
 --append-to: keep the data sets of an already-published index.json (e.g. the US list) and add this
 export as one more set (multi-country page). Only the new set's files are written and published.
@@ -31,6 +31,7 @@ import pyarrow.parquet as pq
 ROOT = Path(__file__).resolve().parents[1]
 LIST_PART = 25_000
 SHARDS = 64
+BAND2_SAMPLE = 60_000  # page = Band 1 + this many Band 2 rows
 BATCH_BYTES = 55_000_000
 
 
@@ -90,11 +91,15 @@ def main() -> None:
         if r["compliance_status"] in ("pass", "pending")  # pending: new niche batch (merge export)
     ]
     if band2 and (src / "band2_weak_signals.parquet").exists():
-        rows += [
+        # A Band 2 sample (owner, 2026-12-21): its best-scored tier A/B rows, capped so the page
+        # stays light. Every band goes to Drive as CSV slices in full.
+        b2 = [
             r
             for r in pq.read_table(src / "band2_weak_signals.parquet").to_pylist()
             if r["tier"] in ("A", "B")
         ]
+        b2.sort(key=lambda r: -r["score"])
+        rows += b2[:BAND2_SAMPLE]
     rows.sort(key=lambda r: -r["score"])
     for d in out.iterdir():  # one export folder at a time locally
         if d.is_dir() and d.name != folder:
@@ -123,6 +128,10 @@ def main() -> None:
             "o": bool(r["opener"]),
             "co": r["country"],
             "db": r.get("dial_band"),
+            "bd": r.get("band") or ("2" if r.get("dial_band") == "2" else "1"),
+            "nv": r.get("niche_value"),
+            "wi": bool(r.get("walk_in")),
+            "ps": r.get("phone_status"),
             "lc": r.get("locations") or 1,
         }
         for r in rows
