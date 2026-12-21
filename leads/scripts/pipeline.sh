@@ -25,9 +25,11 @@ LEADS="${LEADS_CMD:-uv run leads}"
 DATA_DIR="${LEADS_DATA_DIR:-data}"
 mkdir -p "$DATA_DIR"
 free_gb() { df -BG --output=avail "$DATA_DIR" | tail -1 | tr -dc '0-9'; }
+# Only never-tried sites keep the crawl going (owner, 2026-12-21): a site that failed is retried
+# only alongside new sites (claim() takes due retries when no pending site is left in a batch),
+# never one at a time on its own, and a site that failed 3 times is done.
 pending() {
-  psql "$LEADS_DATABASE_URL" -Atc \
-    "select count(*) from crawl_sites where status = 'pending' or (status = 'error' and attempts < 3 and next_attempt_at <= now())"
+  psql "$LEADS_DATABASE_URL" -Atc "select count(*) from crawl_sites where status = 'pending'"
 }
 
 crawl_worker() {
