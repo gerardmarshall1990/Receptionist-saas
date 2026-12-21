@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Daily Drive refresh (alphacall-drive.timer): newest export -> CSV slices (scripts/drive_slices.py)
-# -> "AlphaCall Leads/<YYYY-MM-DD>/<country>/Band N/<niche>.csv" + totals.json.
+# -> "AlphaCall Leads (VM)/<YYYY-MM-DD>/<country>/Band N/<niche>.csv" + totals.json.
 # Upload only: never deletes, never replaces (--ignore-existing). The owner clears old folders.
-# Needs the rclone remote `gdrive` whose root is the "AlphaCall Leads" folder (deploy/gcp/README.md).
+# Needs the rclone remote `gdrive` (scope drive.file: it sees only files it created itself).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 REMOTE="${DRIVE_REMOTE:-gdrive}"
+FOLDER="${DRIVE_FOLDER:-AlphaCall Leads (VM)}"
 if ! rclone listremotes | grep -qx "$REMOTE:"; then
   echo "drive: rclone remote '$REMOTE' not set up yet; skipped"; exit 0
 fi
@@ -16,7 +17,7 @@ src=data/drive
 for d in "$src"/*/band-*; do
   [[ -d $d ]] || continue
   c=$(basename "$(dirname "$d")"); b=${d##*band-}
-  rclone copy --ignore-existing "$d" "$REMOTE:$day/$c/Band $b"
+  rclone copy --ignore-existing "$d" "$REMOTE:$FOLDER/$day/$c/Band $b"
 done
-rclone copy --ignore-existing "$src/totals.json" "$REMOTE:$day"
+rclone copy --ignore-existing "$src/totals.json" "$REMOTE:$FOLDER/$day"
 echo "drive ok: $day ($(jq -c .by_country_band "$src/totals.json"))"

@@ -34,7 +34,7 @@ Then `scripts/run_max.sh` (owner, 2026-12-21: maximum database, filter at dial t
 (`scripts/gen_max_categories.py`), US waves 1-3, then Canada, then Australia (UK held for CTPS); bands 1/2/3 on
 every lead; Band 3 in `band3_no_signal.parquet`; Drive CSVs via `scripts/drive_slices.py` (folder "AlphaCall
 Leads"): each refresh goes in a new dated subfolder ("AlphaCall Leads/<YYYY-MM-DD>/<country>/Band N"),
-uploads only, NEVER trash or replace Drive files (owner clears old folders). Disk stop: `data/.max-DISK-STOP` means stopped for the owner, nothing deleted.
+uploads only, NEVER trash or replace Drive files (owner clears old folders). The VM uploads to its own folder "AlphaCall Leads (VM)" (rclone, drive.file scope). Disk stop: `data/.max-DISK-STOP` means stopped for the owner, nothing deleted.
 **Since 2026-12-21 the engine is the GCP VM `alphacall-leads`** (the only engine; nothing else pushes this branch):
 systemd units in `deploy/gcp/` start Postgres, the pipeline and the explorer on boot; don't use `resume.sh` there
 (`systemctl status alphacall-pipeline`, `deploy/gcp/README.md`). pilot1 is dropped (DECISIONS 2026-12-21).
