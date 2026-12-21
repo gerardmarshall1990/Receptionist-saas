@@ -3,7 +3,8 @@
     uv run python scripts/drive_slices.py [export_dir] [out_dir]
 
 Writes <out_dir>/<country>/band-<n>/<niche>.csv (contract columns; JSON columns as JSON text),
-dialling order inside each file: walk-in last, then niche value, then score. Also writes
+and <out_dir>_zip/ for upload (zips under the connector's ~7 MB cap).
+Dialling order inside each file: walk-in last, then niche value, then score. Also writes
 <out_dir>/totals.json and prints the running totals: leads by country and band.
 Band 1 = leads.parquet (pass), Band 2 = band2_weak_signals.parquet,
 Band 3 = band3_no_signal.parquet.
@@ -85,6 +86,59 @@ def main() -> None:
     (out / "totals.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     for (c, b), n in sorted(totals.items()):
         print(f"{c} band {b}: {n:,}")
+    zips = pack(out, out.with_name(out.name + "_zip"))
+    print(f"{len(zips)} zips -> {out.with_name(out.name + '_zip')}")
+
+
+def pack(src: Path, out: Path, limit: int = 6_500_000) -> list[Path]:
+    """Pack each <country>/band-<n>/ folder of niche CSVs into zips under `limit` bytes (the Drive
+    connector's upload cap is ~7 MB). A niche too big for one zip is split into row parts, each
+    with the header. Each folder gets contents.csv: zip, file, niche, rows."""
+    import zipfile
+    import zlib
+
+    if out.exists():
+        shutil.rmtree(out)
+    made: list[Path] = []
+    for folder in sorted(p for p in src.glob("*/band-*") if p.is_dir()):
+        pieces: list[tuple[str, str, bytes, int]] = []  # (file name, niche, csv bytes, rows)
+        for f in sorted(folder.glob("*.csv")):
+            lines = f.read_bytes().splitlines(keepends=True)
+            head, body = lines[0], lines[1:]
+            whole = head + b"".join(body)
+            ratio = len(zlib.compress(whole, 6)) / max(len(whole), 1)
+            per = max(1, int(len(body) * (limit * 0.9) / max(len(whole) * ratio, 1)))
+            chunks = [body[i : i + per] for i in range(0, len(body), per)] or [[]]
+            for i, ch in enumerate(chunks):
+                name = f.name if len(chunks) == 1 else f"{f.stem}-part{i + 1}of{len(chunks)}.csv"
+                pieces.append((name, f.stem, head + b"".join(ch), len(ch)))
+        dest = out / folder.relative_to(src)
+        dest.mkdir(parents=True, exist_ok=True)
+        index = ["zip,file,niche,rows"]
+        n, cur, size = 0, [], 0
+
+        def flush(dest: Path = dest, index: list[str] = index) -> None:
+            nonlocal n, cur, size
+            if not cur:
+                return
+            n += 1
+            z = dest / f"part-{n:02d}.zip"
+            with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+                for name, niche, data, rows in cur:
+                    zf.writestr(name, data)
+                    index.append(f"{z.name},{name},{niche},{rows}")
+            made.append(z)
+            cur, size = [], 0
+
+        for p in pieces:
+            est = len(zlib.compress(p[2], 6))
+            if size + est > limit:
+                flush()
+            cur.append(p)
+            size += est
+        flush()
+        (dest / "contents.csv").write_text("\n".join(index) + "\n", encoding="utf-8")
+    return made
 
 
 if __name__ == "__main__":
