@@ -56,7 +56,7 @@ refresh() {
   $LEADS score run
   $LEADS compliance check
   $LEADS export run | grep -E '^(export|files:|  (pass|blocked|candidates) )' || true
-  $LEADS export prune --keep 2           # each refresh writes a full export; keep the newest whole
+  $LEADS export prune --keep 1           # latest export only (owner, 2026-12-21: slim the DB)   
   rm -f "$DATA_DIR/.refreshing"
 }
 

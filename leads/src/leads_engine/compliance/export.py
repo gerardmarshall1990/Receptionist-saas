@@ -30,11 +30,12 @@ from leads_engine.compliance.dedupe import (
     Member,
     add_locations,
     find_duplicates,
+    list_keys,
     member,
 )
 from leads_engine.compliance.gate import GateInput, GateResult, evaluate, suppression_hits
 from leads_engine.compliance.openers import pick_opener
-from leads_engine.config_loader import TIER_RANK, AppConfig, CategoryConfig
+from leads_engine.config_loader import PHONE_RANK, TIER_RANK, AppConfig, CategoryConfig
 
 # Spec section 10, in order. Tests assert this exact list.
 CONTRACT_FIELDS: tuple[str, ...] = (
@@ -42,15 +43,20 @@ CONTRACT_FIELDS: tuple[str, ...] = (
     "phone_e164", "phone_status", "line_type", "email", "email_status", "website",
     "owner_name", "score", "tier", "why_reasons", "opener", "best_call_window",
     "source", "license", "crawled_at", "verified_at", "compliance_status", "dial_band",
-    "locations", "other_locations",
+    "locations", "other_locations", "band", "niche_value", "signals", "walk_in",
 )  # fmt: skip
+# Max-database bands (owner, 2026-12-21), on every lead; dial Band 1, then 2, then 3, walk-in last.
+# band: 1 = proven pain (passed the gate); 2 = weak or minor pain signals; 3 = right niche, no
+# signal found (or no website). niche_value: the category's value weight x 100. signals: every
+# evidenced signal found on their site. walk_in: walk-in business (car wash, oil change, dry
+# cleaning), dialled last whatever the band.
 # Multi-location companies are ONE lead (owner, 2026-12-21): `locations` counts the company's listed
 # locations, `other_locations` lists the ones not dialled (the agent pitches covering all of them).
 _LOCATION = pa.struct(
     [("city", pa.string()), ("state", pa.string()), ("postcode", pa.string()),
      ("address", pa.string()), ("phone_e164", pa.string())]
 )  # fmt: skip
-JSON_FIELDS = frozenset({"why_reasons", "other_locations"})
+JSON_FIELDS = frozenset({"why_reasons", "other_locations", "signals"})
 
 _REASON = pa.struct(
     [("signal", pa.string()), ("evidence", pa.string()), ("source_url", pa.string())]
@@ -63,10 +69,14 @@ SCHEMA = pa.schema(
             if f == "why_reasons"
             else pa.list_(_LOCATION)
             if f == "other_locations"
+            else pa.list_(pa.string())
+            if f == "signals"
+            else pa.bool_()
+            if f == "walk_in"
             else pa.float64()
             if f == "score"
             else pa.int32()
-            if f == "locations"
+            if f in ("locations", "niche_value")
             else pa.string(),
         )
         for f in CONTRACT_FIELDS
@@ -182,9 +192,25 @@ STRONG_PAIN = frozenset(
     {"leave_message_text", "hiring_receptionist", "hiring_job_post", "phone_only_booking"}
 )
 BAND2_STATUS = "band2_test_arm"
+BAND3_STATUS = "band3_no_signal"
 BAND2_FILES = ("band2_weak_signals.parquet", "band2_weak_signals.csv")
-# A row is band 2 when these are its only blocks: clean, reachable and evidenced, but no pain signal.
-_BAND2_BLOCKS = frozenset({"tier_below_B", "no_pain_evidence"})
+# Band 3 can run to millions of rows: Parquet only (CSV slices are cut from it), never audited.
+BAND3_FILE = "band3_no_signal.parquet"
+# Bands 2 and 3 may carry only these blocks (nothing is dropped for low pain, low score or a phone
+# that is listed but not yet seen on their site). Every other block is a hard block: suppression,
+# Quebec, no or invalid phone, foreign/toll-free, shared phone, dead (chain, closed, parked site,
+# answering service), country, source/licence.
+_LOWER_BAND_BLOCKS = frozenset(
+    {
+        "tier_below_B",
+        "no_pain_evidence",
+        "no_evidence_reasons",
+        "business_flag:phone_not_on_site",
+        "business_flag:website_mismatch",
+    }
+)
+# The phone statuses a lower-band lead may have, as the export labels them.
+PHONE_LABEL = {"unverified": "listed"}
 
 
 def dial_band(signals: Iterable[str], flags: Iterable[str] = ()) -> str:
@@ -195,15 +221,20 @@ def dial_band(signals: Iterable[str], flags: Iterable[str] = ()) -> str:
     return "1-strong" if STRONG_PAIN & set(signals) else "1-hours"
 
 
+def lower_band(res: GateResult, inp: GateInput) -> str | None:
+    """'2' (evidenced signals, but not proven pain), '3' (no signal found) or None (hard block,
+    or not blocked at all)."""
+    if res.status != "blocked" or not res.blocks:
+        return None
+    if not all(b in _LOWER_BAND_BLOCKS or b.startswith("phone_status_below_") for b in res.blocks):
+        return None
+    if not inp.phone_e164 or PHONE_RANK.get(inp.phone_status, 0) < PHONE_RANK["unverified"]:
+        return None
+    return "2" if inp.n_reasons >= 1 else "3"
+
+
 def is_band2(res: GateResult, inp: GateInput, cfg: AppConfig) -> bool:
-    pain = set(cfg.compliance.export.required_pain_signals)
-    return (
-        res.status == "blocked"
-        and bool(res.blocks)
-        and set(res.blocks) <= _BAND2_BLOCKS
-        and inp.n_reasons >= 1
-        and not (pain & set(inp.reason_signals))
-    )
+    return lower_band(res, inp) == "2"
 
 
 def _iso(v: datetime | None) -> str | None:
@@ -258,6 +289,22 @@ def contract_record(row: dict[str, Any], cfg: AppConfig) -> dict[str, Any]:
         "dial_band": dial_band((r["signal"] for r in row["reasons"]), row["flags"] or ()),
         "locations": 1,
         "other_locations": [],
+        "band": "1",
+        "niche_value": round(100 * cat.value_weight) if cat else None,
+        "signals": sorted({r["signal"] for r in row["reasons"]}),
+        "walk_in": bool(cat and cat.walk_in),
+    }
+
+
+def band_record(row: dict[str, Any], cfg: AppConfig, band: str) -> dict[str, Any]:
+    """A Band 2 or 3 lead: the contract record, labelled with its band."""
+    rec = contract_record(row, cfg)
+    return {
+        **rec,
+        "phone_status": PHONE_LABEL.get(rec["phone_status"], rec["phone_status"]),
+        "compliance_status": BAND2_STATUS if band == "2" else BAND3_STATUS,
+        "dial_band": band,
+        "band": band,
     }
 
 
@@ -407,6 +454,8 @@ def run_export(
     items: list[tuple[GateInput, GateResult, dict[str, Any] | None]] = []
     band2: dict[str, dict[str, Any]] = {}
     members: list[Member] = []
+    out_root.mkdir(parents=True, exist_ok=True)
+    b3 = _Band3Spool(out_root / f".band3-{export_id}.parquet")
 
     with psycopg.connect(url) as rconn, psycopg.connect(url) as conn:
         supp = load_suppression(conn)
@@ -419,16 +468,19 @@ def run_export(
                 rec = contract_record(row, cfg)
                 attributions.update(row["source_datasets"] or ())
                 members.append(member(row, "pass"))
-            elif is_band2(res, inp, cfg):
+            elif (band := lower_band(res, inp)) == "2":
                 members.append(member(row, "band2"))
-                band2[inp.business_id] = {
-                    **contract_record(row, cfg),
-                    "compliance_status": BAND2_STATUS,
-                    "dial_band": "2",
-                }
+                band2[inp.business_id] = band_record(row, cfg, "2")
                 attributions.update(row["source_datasets"] or ())
                 counts["band2_candidates"] += 1
                 continue  # audited once, as band2 (not also as a blocked candidate)
+            elif band == "3":
+                counts["band3_candidates"] += 1
+                if not dry_run:
+                    keys = [json.dumps(k) for k in list_keys(row)]
+                    b3.add({**band_record(row, cfg, "3"), "_keys": keys, "_domain": row["domain"]})
+                    attributions.update(row["source_datasets"] or ())
+                continue  # streamed to disk, never audited (it can run to millions of rows)
             elif row["tier"] not in tiers:
                 continue  # below the export tiers and not band 2: not a candidate, not audited
             items.append((inp, res, rec))
@@ -513,8 +565,83 @@ def run_export(
                                       json.dumps(rec) if rec else None])  # fmt: skip
                     for bid, b2 in band2_final:
                         cp.write_row([export_id, bid, "band2", [], [], json.dumps(b2)])
+                # Band 3, best score first: a row whose phone, name+postcode or domain is already
+                # on the list (any band) is a duplicate listing and is skipped.
+                seen = {
+                    json.dumps(k) for m in members if m.business_id not in dup_of for k in m.keys
+                }
+                counts.update(b3.finish(path / BAND3_FILE, seen, fresh))
+    b3.discard()
     counts.update({f"warning:{k}": v for k, v in warned.items()})
     return ExportResult(export_id, dict(counts), dict(blocked_by), path, records)
+
+
+_BAND3_SPOOL_SCHEMA = pa.schema(
+    [*SCHEMA, pa.field("_keys", pa.list_(pa.string())), pa.field("_domain", pa.string())]
+)
+
+
+class _Band3Spool:
+    """Band 3 rows go to a temporary Parquet file as they stream past (in score order), so a
+    multi-million-row band never sits in memory; `finish` dedupes and suppresses them into the
+    export folder."""
+
+    def __init__(self, tmp: Path) -> None:
+        self.tmp = tmp
+        self.buf: list[dict[str, Any]] = []
+        self.writer: pq.ParquetWriter | None = None
+
+    def add(self, rec: dict[str, Any]) -> None:
+        self.buf.append(rec)
+        if len(self.buf) >= 20_000:
+            self._flush()
+
+    def _flush(self) -> None:
+        if not self.buf:
+            return
+        if self.writer is None:
+            self.writer = pq.ParquetWriter(self.tmp, _BAND3_SPOOL_SCHEMA)
+        self.writer.write_table(pa.Table.from_pylist(self.buf, schema=_BAND3_SPOOL_SCHEMA))
+        self.buf = []
+
+    def finish(self, out: Path, seen: set[str], suppression: dict[str, set[str]]) -> Counter[str]:
+        self._flush()
+        if self.writer is not None:
+            self.writer.close()
+            self.writer = None
+        counts: Counter[str] = Counter({"band3": 0})
+        with pq.ParquetWriter(out, SCHEMA) as w:
+            if not self.tmp.exists():
+                return counts
+            for batch in pq.ParquetFile(self.tmp).iter_batches(batch_size=20_000):
+                keep: list[dict[str, Any]] = []
+                for r in batch.to_pylist():
+                    keys = r.pop("_keys") or []
+                    domain = r.pop("_domain")
+                    if any(k in seen for k in keys):
+                        counts["band3_duplicates"] += 1
+                        continue
+                    seen.update(keys)
+                    probe = GateInput(
+                        business_id=r["business_id"], country=r["country"], tier=r["tier"],
+                        dead_reason=None, phone_e164=r["phone_e164"],
+                        phone_status=r["phone_status"], phone_flags=(), line_type=None,
+                        business_flags=(), source=r["source"], licenses=(), n_reasons=0,
+                        domain=domain, email=r["email"], suppression=suppression,
+                    )  # fmt: skip
+                    if suppression_hits(probe):
+                        counts["band3_suppressed"] += 1
+                        continue
+                    keep.append(r)
+                counts["band3"] += len(keep)
+                w.write_table(pa.Table.from_pylist(keep, schema=SCHEMA))
+        return counts
+
+    def discard(self) -> None:
+        if self.writer is not None:
+            self.writer.close()
+            self.writer = None
+        self.tmp.unlink(missing_ok=True)
 
 
 def _write_files(
@@ -576,12 +703,17 @@ def prune_exports(url: str, keep: int) -> dict[str, int]:
                 "leads.parquet",
                 "leads.csv",
                 *BAND2_FILES,
+                BAND3_FILE,
             ):
                 f = Path(path) / name if path else None
                 if f and f.exists():
                     f.unlink()
                     files += 1
             conn.execute("update exports set pruned_at = now() where id = %s", (export_id,))
+    # Band 3 spool files left behind by an export that failed half-way.
+    for root in {Path(path).parent for _, path in old if path}:
+        for spool in root.glob(".band3-*.parquet"):
+            spool.unlink(missing_ok=True)
     return {"exports": len(old), "items": items, "files": files}
 
 

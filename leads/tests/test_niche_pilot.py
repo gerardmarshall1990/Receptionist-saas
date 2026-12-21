@@ -237,10 +237,14 @@ def test_band2_file_holds_weak_signal_leads(fresh_db: str, tmp_path: Path) -> No
             (delta,),
         )
     res = _export(fresh_db, tmp_path)
-    band2 = pq.read_table(res.path / "band2_weak_signals.parquet").to_pylist()
-    assert [r["business_id"] for r in band2] == [delta]
-    assert band2[0]["dial_band"] == "2"
-    assert band2[0]["compliance_status"] == "band2_test_arm"
+    band2 = {
+        r["business_id"]: r
+        for r in pq.read_table(res.path / "band2_weak_signals.parquet").to_pylist()
+    }
+    # Charlie (pain, phone only listed) is Band 2 too since the max-database change.
+    assert set(band2) == {delta, ids["Charlie Plumbing"]}
+    assert band2[delta]["dial_band"] == "2"
+    assert band2[delta]["compliance_status"] == "band2_test_arm"
     assert {r["dial_band"] for r in res.records} <= {"1-strong", "1-hours"}
     assert delta not in {r["business_id"] for r in res.records}
     with psycopg.connect(fresh_db) as c:

@@ -178,6 +178,7 @@ def test_contract_matches_spec_section_10() -> None:
         "phone_status", "line_type", "email", "email_status", "website", "owner_name", "score",
         "tier", "why_reasons", "opener", "best_call_window", "source", "license", "crawled_at",
         "verified_at", "compliance_status", "dial_band", "locations", "other_locations",
+        "band", "niche_value", "signals", "walk_in",
     )  # fmt: skip
     assert SCHEMA.names == list(CONTRACT_FIELDS)
 
@@ -251,10 +252,12 @@ def _export(url: str, tmp: Path, **kw: Any) -> Any:
 def test_export_writes_only_passing_records(fresh_db: str, tmp_path: Path) -> None:
     ids = _seed(fresh_db, tmp_path)
     res = _export(fresh_db, tmp_path)
-    # Delta is tier C (not a candidate); Charlie's phone isn't on its site.
-    assert res.counts["candidates"] == 3
+    # Max database (2026-12-21): nothing is dropped for a low tier or a phone that is only listed.
+    # Charlie (pain, but its phone isn't on its site) and Delta (pain, tier C) are Band 2.
+    assert res.counts["candidates"] == 2
     assert res.counts["pass"] == 2
-    assert res.blocked_by == {"phone_status_below_likely": 1}
+    assert res.counts["band2"] == 2
+    assert res.blocked_by == {}
     names = {r["name"] for r in res.records}
     assert names == {"Alpha Plumbing LLC", "Bravo Plumbing"}
 
@@ -273,7 +276,16 @@ def test_export_writes_only_passing_records(fresh_db: str, tmp_path: Path) -> No
         "manifest.json",
         "band2_weak_signals.parquet",
         "band2_weak_signals.csv",
+        "band3_no_signal.parquet",
     }
+    b2 = {r["name"]: r for r in pq.read_table(res.path / "band2_weak_signals.parquet").to_pylist()}
+    assert set(b2) == {"Charlie Plumbing", "Delta Plumbing"}
+    assert b2["Charlie Plumbing"]["phone_status"] == "listed"
+    assert (b2["Delta Plumbing"]["band"], b2["Delta Plumbing"]["dial_band"]) == ("2", "2")
+    assert b2["Delta Plumbing"]["signals"] == ["leave_message_text"]
+    assert alpha["band"] == "1"
+    assert alpha["niche_value"] == round(100 * CFG.categories["plumbing"].value_weight)
+    assert alpha["walk_in"] is False
     table = pq.read_table(res.path / "leads.parquet")
     assert table.schema.names == list(CONTRACT_FIELDS)
     assert set(table.column("business_id").to_pylist()) == {
@@ -292,7 +304,7 @@ def test_export_writes_only_passing_records(fresh_db: str, tmp_path: Path) -> No
         items: dict[str, str] = dict(
             c.execute("select business_id::text, status from export_items").fetchall()
         )
-        assert items[ids["Charlie Plumbing"]] == "blocked"
+        assert items[ids["Charlie Plumbing"]] == "band2"
         assert c.execute("select n_passed from exports").fetchone() == (2,)
         # Audit rows hold exactly what was exported.
         row = c.execute(
@@ -443,3 +455,57 @@ def test_multi_location_company_is_one_lead_with_its_locations() -> None:
     assert kept["a"]["locations"] == 2
     assert [x["city"] for x in kept["a"]["other_locations"]] == ["New Smyrna Beach"]
     assert kept["a"]["other_locations"][0]["phone_e164"] == "+13862432367"
+
+
+@pytest.mark.db
+@needs_db
+def test_band3_holds_no_signal_leads_once_and_hard_blocks_stay_out(
+    fresh_db: str, tmp_path: Path
+) -> None:
+    ids = _seed(fresh_db, tmp_path)
+    with psycopg.connect(fresh_db, autocommit=True) as c:
+        # Delta: no signal found. Bravo's twin listing (same phone, no signal): a duplicate.
+        c.execute("delete from reasons where business_id = %s", (ids["Delta Plumbing"],))
+        c.execute(
+            "update scores set tier = 'D', total = 20 where business_id = %s",
+            (ids["Delta Plumbing"],),
+        )
+        # Charlie: dead (chain) -> a hard block, in no band.
+        c.execute(
+            "update scores set dead_reason = 'disqualified: is_chain' where business_id = %s",
+            (ids["Charlie Plumbing"],),
+        )
+    res = _export(fresh_db, tmp_path)
+    b3 = pq.read_table(res.path / "band3_no_signal.parquet").to_pylist()
+    assert [r["name"] for r in b3] == ["Delta Plumbing"]
+    d = b3[0]
+    assert (d["band"], d["dial_band"], d["compliance_status"]) == ("3", "3", "band3_no_signal")
+    assert d["signals"] == []
+    assert d["phone_status"] == "likely"
+    assert res.counts["band3"] == 1
+    b2 = pq.read_table(res.path / "band2_weak_signals.parquet").to_pylist()
+    assert ids["Charlie Plumbing"] not in {r["business_id"] for r in b2}
+    with psycopg.connect(fresh_db) as c:  # Band 3 is never audited row by row
+        assert c.execute(
+            "select count(*) from export_items where business_id = %s", (ids["Delta Plumbing"],)
+        ).fetchone() == (0,)
+    assert not list((tmp_path / "exports").glob(".band3-*"))  # spool removed
+
+
+def test_lower_band_rules() -> None:
+    from leads_engine.compliance.export import lower_band
+    from leads_engine.compliance.gate import GateResult
+
+    def inp(n: int, phone: str | None = "+15125550100", status: str = "unverified") -> Any:
+        return replace(GOOD, n_reasons=n, phone_e164=phone, phone_status=status)
+
+    low = GateResult("blocked", ("tier_below_B", "no_evidence_reasons"), ())
+    assert lower_band(low, inp(0)) == "3"
+    assert lower_band(GateResult("blocked", ("no_pain_evidence",), ()), inp(2)) == "2"
+    listed = GateResult("blocked", ("tier_below_B", "phone_status_below_likely"), ())
+    assert lower_band(listed, inp(0)) == "3"  # no website: phone listed, Band 3
+    for hard in ("no_phone", "do_not_dial:quebec", "suppressed:phone_e164",
+                 "business_flag:shared_phone", "phone_flag:toll_free", "dead:disqualified: is_chain"):  # fmt: skip
+        assert lower_band(GateResult("blocked", ("tier_below_B", hard), ()), inp(0)) is None, hard
+    assert lower_band(low, inp(0, phone=None)) is None
+    assert lower_band(GateResult("pass", (), ()), inp(3)) is None
