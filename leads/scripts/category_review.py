@@ -1,7 +1,9 @@
 """Max-database category set (owner, 2026-12-21): Overture taxonomy codes -> owner's groups.
 Usage: python scripts/category_review.py <census codes csv: hierarchy,code,basic_category,n>"""
 
-import csv, sys, collections
+import collections
+import csv
+import sys
 
 S = "services_and_business>"
 H = "health_care"
@@ -202,7 +204,8 @@ def group(h):
 
 
 if __name__ == "__main__":
-    rows = list(csv.DictReader(open(sys.argv[1])))
+    with open(sys.argv[1]) as fh:
+        rows = list(csv.DictReader(fh))
     by = collections.defaultdict(list)
     for r in rows:
         g = group(r["hierarchy"] or "")
