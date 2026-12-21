@@ -1,4 +1,4 @@
-<title>Frontdesk Lead List</title>
+<title>AlphaCall Lead List</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -91,7 +91,7 @@ footer { color: var(--muted); font-size: 12px; padding-block: 0 30px; display: g
 <header class="top">
   <div class="wrap">
     <div class="top-row">
-      <h1><span class="mark">◆</span> Frontdesk Lead List</h1>
+      <h1><span class="mark">◆</span> AlphaCall Lead List</h1>
       <span class="meta" id="meta">Loading leads…</span>
     </div>
     <div class="controls">
@@ -209,7 +209,7 @@ function render() {
     el("div", { class: "c2" }, el("div", { class: "name" }, d.n), el("div", { class: "sub" }, catLabel(d.c), isPending(d) ? " · pending" : "", isBand2(d) ? " · band 2 test" : "")),
     el("div", { class: "c3 mono" }, phoneText(d.ph)),
     el("div", { class: "c4" }, el("div", {}, `${d.ci || ""}${d.ci ? ", " : ""}${d.st || ""}`)),
-    el("div", { class: "c5 pills" }, d.g.slice(0, 2).map((g) => el("span", { class: "pill ac" }, label(g))), d.e ? el("span", { class: "pill ok" }, "email") : null))));
+    el("div", { class: "c5 pills" }, d.g.slice(0, 2).map((g) => el("span", { class: "pill ac" }, label(g))), d.lc > 1 ? el("span", { class: "pill" }, `${d.lc} locations`) : null, d.e ? el("span", { class: "pill ok" }, "email") : null))));
   $("#more").hidden = rows.length <= shown;
   $("#more").textContent = `Show ${Math.min(100, rows.length - shown)} more of ${fmt.format(rows.length - shown)}`;
 }
@@ -243,7 +243,11 @@ function open(d) {
         el("dt", {}, "Phone"), el("dd", {}, phoneVal, el("button", { class: "btn sm", type: "button", onclick: (e) => copy(d.ph, e.currentTarget) }, "Copy"), el("span", { class: "pill ok" }, "on their own site")),
         el("dt", {}, "Email"), el("dd", {}, x.em ? el("span", { class: "mono" }, x.em) : el("span", { class: "note" }, "None published on their site")),
         el("dt", {}, "Website"), el("dd", {}, site ? el("a", { href: site, target: "_blank", rel: "noopener noreferrer nofollow" }, host(site)) : "—"),
-        el("dt", {}, "Call window"), el("dd", {}, x.win || "—"))),
+        el("dt", {}, "Call window"), el("dd", {}, x.win || "—"),
+        ...(d.lc > 1 ? [el("dt", {}, "Locations"), el("dd", {}, `${d.lc} (one lead: pitch covering every location)`)] : []))),
+      ...(x.ol && x.ol.length ? [el("div", { class: "sec" }, el("h3", {}, "Other locations"),
+        x.ol.map((o) => el("div", { class: "reason" }, el("b", {}, `${o.ci || ""}${o.ci && o.st ? ", " : ""}${o.st || ""}`),
+          o.a ? el("span", { class: "note" }, o.a) : null, o.ph ? el("span", { class: "mono" }, phoneText(o.ph)) : null)))] : []),
       el("div", { class: "sec" }, el("h3", {}, "Opener"), x.o
         ? el("div", { class: "opener" }, el("q", {}, x.o))
         : el("p", { class: "note" }, "None: no stored reason is strong enough to open with.")),
@@ -316,10 +320,10 @@ async function init() {
 // Merged from the live page (added 2026-12-15 in another session): CSV export of every lead.
 function exportCsv() {
   const esc = (v) => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s; };
-  const head = ["id", "name", "country", "category", "tier", "score", "state", "city", "phone", "has_email", "batch", "dial_band", "compliance_status", "signals"];
+  const head = ["id", "name", "country", "category", "tier", "score", "state", "city", "phone", "has_email", "batch", "dial_band", "locations", "compliance_status", "signals"];
   const lines = [head.join(",")];
   for (const d of DATA.leads) {
-    lines.push([d.id, d.n, d.co || "US", d.c, d.t, d.s, d.st, d.ci, d.ph, d.e ? 1 : 0, d.b || "core-7", d.db || "", d.cs || "", (d.g || []).join(";")].map(esc).join(","));
+    lines.push([d.id, d.n, d.co || "US", d.c, d.t, d.s, d.st, d.ci, d.ph, d.e ? 1 : 0, d.b || "core-7", d.db || "", d.lc || 1, d.cs || "", (d.g || []).join(";")].map(esc).join(","));
   }
   return lines.join("\n");
 }
@@ -330,7 +334,7 @@ async function saveCsv(btn) {
     if (!downloads) { btn.textContent = "Export unavailable"; return; }
     btn.textContent = "Preparing…";
     const csv = exportCsv();
-    await downloads.save({ filename: "frontdesk_lead_list_full.csv", data: new Blob([csv], { type: "text/csv;charset=utf-8" }) });
+    await downloads.save({ filename: "alphacall_lead_list_full.csv", data: new Blob([csv], { type: "text/csv;charset=utf-8" }) });
     btn.textContent = "Saved " + fmt.format(DATA.leads.length) + " rows";
   } catch (err) { btn.textContent = "Export cancelled or failed"; }
   setTimeout(() => (btn.textContent = t), 3000);

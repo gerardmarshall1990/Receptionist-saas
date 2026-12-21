@@ -25,6 +25,13 @@ import pyarrow.parquet as pq
 from psycopg import sql
 from psycopg.rows import dict_row, tuple_row
 
+from leads_engine.compliance.dedupe import (
+    DUPLICATE_BLOCK,
+    Member,
+    add_locations,
+    find_duplicates,
+    member,
+)
 from leads_engine.compliance.gate import GateInput, GateResult, evaluate, suppression_hits
 from leads_engine.compliance.openers import pick_opener
 from leads_engine.config_loader import TIER_RANK, AppConfig, CategoryConfig
@@ -35,7 +42,15 @@ CONTRACT_FIELDS: tuple[str, ...] = (
     "phone_e164", "phone_status", "line_type", "email", "email_status", "website",
     "owner_name", "score", "tier", "why_reasons", "opener", "best_call_window",
     "source", "license", "crawled_at", "verified_at", "compliance_status", "dial_band",
+    "locations", "other_locations",
 )  # fmt: skip
+# Multi-location companies are ONE lead (owner, 2026-12-21): `locations` counts the company's listed
+# locations, `other_locations` lists the ones not dialled (the agent pitches covering all of them).
+_LOCATION = pa.struct(
+    [("city", pa.string()), ("state", pa.string()), ("postcode", pa.string()),
+     ("address", pa.string()), ("phone_e164", pa.string())]
+)  # fmt: skip
+JSON_FIELDS = frozenset({"why_reasons", "other_locations"})
 
 _REASON = pa.struct(
     [("signal", pa.string()), ("evidence", pa.string()), ("source_url", pa.string())]
@@ -46,8 +61,12 @@ SCHEMA = pa.schema(
             f,
             pa.list_(_REASON)
             if f == "why_reasons"
+            else pa.list_(_LOCATION)
+            if f == "other_locations"
             else pa.float64()
             if f == "score"
+            else pa.int32()
+            if f == "locations"
             else pa.string(),
         )
         for f in CONTRACT_FIELDS
@@ -57,7 +76,7 @@ SCHEMA = pa.schema(
 # Candidates with everything the gate and the contract need. `{where}` is a Composable
 # built from whitelisted fragments (explorer.queries.build_where) with bound parameters.
 CANDIDATES = """
-select b.id, b.name, b.category, b.country, b.state, b.city, b.tz, b.website, b.domain,
+select b.id, b.name, b.category, b.country, b.state, b.city, b.postcode, b.address, b.tz, b.website, b.domain,
        b.flags, b.source, b.licenses, b.source_datasets, b.crawled_at, b.email_status,
        b.niche_batch, b.subcategory,
        s.total, s.tier, s.dead_reason,
@@ -237,6 +256,8 @@ def contract_record(row: dict[str, Any], cfg: AppConfig) -> dict[str, Any]:
         "verified_at": _iso(row["verified_at"]),
         "compliance_status": "pass",
         "dial_band": dial_band((r["signal"] for r in row["reasons"]), row["flags"] or ()),
+        "locations": 1,
+        "other_locations": [],
     }
 
 
@@ -289,18 +310,32 @@ def check_all(url: str, cfg: AppConfig) -> dict[str, Any]:
             "create temp table stage_gate (business_id uuid, status text, blocks text[]) on commit drop"
         )
         cur = _stream(rconn, sql.SQL("true"), [])
+        results: list[tuple[Any, str, str, tuple[str, ...]]] = []
+        members: list[Member] = []
+        for row in cur:
+            inp = gate_input(row, supp)
+            res = evaluate(inp, cfg.compliance)
+            if res.status in ("pass", "pending"):
+                members.append(member(row, res.status))
+            elif is_band2(res, inp, cfg):
+                members.append(member(row, "band2"))
+            results.append((row["id"], row["tier"], res.status, res.blocks))
+        cur.close()
+        dup_of, by_kind = find_duplicates(members)
+        counts.update({f"dedupe:{k}": v for k, v in by_kind.items()})
         with conn.cursor().copy("copy stage_gate (business_id, status, blocks) from stdin") as cp:
-            for row in cur:
-                res = evaluate(gate_input(row, supp), cfg.compliance)
-                cp.write_row([row["id"], res.status, list(res.blocks)])
+            for bid, tier, status, blocks in results:
+                if str(bid) in dup_of:
+                    status, blocks = "blocked", (*blocks, DUPLICATE_BLOCK)
+                res = GateResult(status, blocks, ())
+                cp.write_row([bid, res.status, list(res.blocks)])
                 counts[res.status] += 1
                 if res.status == "pass":
-                    counts[f"pass_tier_{row['tier']}"] += 1
+                    counts[f"pass_tier_{tier}"] += 1
                 for b in res.blocks:
                     counts[
                         f"block:{b.split(':')[0] if b.startswith('phone_flag:foreign') else b}"
                     ] += 1
-        cur.close()
         conn.execute(
             "update businesses b set compliance_status = g.status, compliance_blocks = g.blocks,"
             " compliance_checked_at = now() from stage_gate g where g.business_id = b.id"
@@ -334,7 +369,7 @@ def to_csv(records: list[dict[str, Any]]) -> str:
     w = csv.DictWriter(buf, fieldnames=list(CONTRACT_FIELDS), lineterminator="\n")
     w.writeheader()
     for r in records:
-        w.writerow({k: json.dumps(v) if k == "why_reasons" else v for k, v in r.items()})
+        w.writerow({k: json.dumps(v) if k in JSON_FIELDS else v for k, v in r.items()})
     return buf.getvalue()
 
 
@@ -371,6 +406,7 @@ def run_export(
     attributions: set[str] = set()
     items: list[tuple[GateInput, GateResult, dict[str, Any] | None]] = []
     band2: dict[str, dict[str, Any]] = {}
+    members: list[Member] = []
 
     with psycopg.connect(url) as rconn, psycopg.connect(url) as conn:
         supp = load_suppression(conn)
@@ -382,7 +418,9 @@ def run_export(
             if res.status == "pass":
                 rec = contract_record(row, cfg)
                 attributions.update(row["source_datasets"] or ())
+                members.append(member(row, "pass"))
             elif is_band2(res, inp, cfg):
+                members.append(member(row, "band2"))
                 band2[inp.business_id] = {
                     **contract_record(row, cfg),
                     "compliance_status": BAND2_STATUS,
@@ -395,6 +433,22 @@ def run_export(
                 continue  # below the export tiers and not band 2: not a candidate, not audited
             items.append((inp, res, rec))
         cur.close()
+
+        # One row per business on the list (name/postcode, phone, domain+city, domain+name).
+        dup_of, by_kind = find_duplicates(members)
+        counts.update({f"dedupe:{k}": v for k, v in by_kind.items()})
+        counts["duplicates_removed"] = len(dup_of)
+        dup_block = GateResult("blocked", (DUPLICATE_BLOCK,), ())
+        items = [
+            (inp, dup_block, None) if inp.business_id in dup_of else (inp, res, rec)
+            for inp, res, rec in items
+        ]
+        for bid in [b for b in band2 if b in dup_of]:
+            del band2[bid]
+            counts["band2_candidates"] -= 1
+        kept = {inp.business_id: rec for inp, _, rec in items if rec is not None} | band2
+        add_locations(kept, dup_of, {m.business_id: m for m in members})
+        counts["multi_location_leads"] = sum(1 for r in kept.values() if r["locations"] > 1)
 
         with conn.transaction():
             # Re-read suppression at write time: an opt-out recorded while we gated still wins.
@@ -628,7 +682,10 @@ def merge_export(
             w.writeheader()
             for r in records:
                 w.writerow(
-                    {k: json.dumps(r[k]) if k == "why_reasons" else r[k] for k in MERGE_FIELDS}
+                    {
+                        k: json.dumps(r.get(k)) if k in JSON_FIELDS else r.get(k)
+                        for k in MERGE_FIELDS
+                    }
                 )
             (out / "leads.csv").write_text(buf.getvalue(), encoding="utf-8")
             manifest = {

@@ -123,6 +123,7 @@ def main() -> None:
             "o": bool(r["opener"]),
             "co": r["country"],
             "db": r.get("dial_band"),
+            "lc": r.get("locations") or 1,
         }
         for r in rows
     ]
@@ -131,6 +132,8 @@ def main() -> None:
         shards[shard_of(r["business_id"])][r["business_id"]] = {
             "em": r["email"], "w": r["website"], "win": r["best_call_window"], "o": clean(r["opener"]),
             "r": [{"g": x["signal"], "e": trim(x["evidence"]), "u": x["source_url"]} for x in r["why_reasons"]],
+            "ol": [{"ci": clean(x["city"]), "st": x["state"], "a": clean(x["address"]), "ph": x["phone_e164"]}
+                   for x in (r.get("other_locations") or [])],
         }  # fmt: skip
 
     list_files = []

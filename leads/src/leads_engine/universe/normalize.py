@@ -177,7 +177,7 @@ def is_government_page(domain: str | None) -> bool:
 
 _LEGAL_SUFFIXES = {
     "llc", "inc", "incorporated", "co", "corp", "corporation", "company", "ltd", "llp",
-    "pllc", "pc", "pa", "lp", "plc",
+    "pllc", "pc", "pa", "lp", "plc", "limited", "pty",
 }  # fmt: skip
 
 

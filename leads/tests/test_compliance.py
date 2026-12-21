@@ -177,7 +177,7 @@ def test_contract_matches_spec_section_10() -> None:
         "business_id", "name", "category", "country", "state", "city", "tz", "phone_e164",
         "phone_status", "line_type", "email", "email_status", "website", "owner_name", "score",
         "tier", "why_reasons", "opener", "best_call_window", "source", "license", "crawled_at",
-        "verified_at", "compliance_status", "dial_band",
+        "verified_at", "compliance_status", "dial_band", "locations", "other_locations",
     )  # fmt: skip
     assert SCHEMA.names == list(CONTRACT_FIELDS)
 
@@ -376,3 +376,70 @@ def test_prune_keeps_headers_manifests_and_newest(fresh_db: str, tmp_path: Path)
         assert not (r.path / "leads.parquet").exists()
     assert (runs[-1].path / "leads.parquet").exists()
     assert prune_exports(fresh_db, keep=1)["exports"] == 0  # idempotent
+
+
+# ------------------------------------------------------------- list-level dedupe (2026-12-21)
+
+from leads_engine.compliance.dedupe import find_duplicates, list_keys, member  # noqa: E402
+
+
+def _row(i: str, name: str, **kw: object) -> dict[str, object]:
+    base: dict[str, object] = {"id": i, "name": name, "country": "US", "state": "FL", "city": "Longwood",
+                               "postcode": "32750", "domain": None, "e164": None, "tier": "B",
+                               "total": 60.0, "n_reasons": 1, "email": None}  # fmt: skip
+    return {**base, **kw}
+
+
+def test_dedupe_name_variants_same_postcode() -> None:
+    a = _row("a", "J&M Roofing Services", e164="+14070000001")
+    b = _row("b", "J & M Roofing Services Inc", e164="+14070000002", total=70.0)
+    c = _row("c", "J and M Roofing Services, LLC.", e164="+14070000003")
+    dup, kinds = find_duplicates([member(r, "pass") for r in (a, b, c)])
+    assert dup == {"a": "b", "c": "b"}  # best score kept
+    assert kinds["name_postcode"] == 2
+
+
+def test_dedupe_phone_and_domain_rules() -> None:
+    same_phone = [_row("a", "Acme Plumbing", e164="+15550001111"),
+                  _row("b", "Acme Plumbing & Drain", e164="+15550001111", postcode="32751")]  # fmt: skip
+    assert find_duplicates([member(r, "pass") for r in same_phone])[0] == {"b": "a"}
+    same_site_city = [_row("a", "Acme Plumbing", domain="acme.com", postcode="32750"),
+                      _row("b", "Acme Drain Co", domain="acme.com", postcode="32779")]  # fmt: skip
+    assert find_duplicates([member(r, "pass") for r in same_site_city])[0] == {"b": "a"}
+    # The reported pair: same site and name, different cities and phones.
+    two_cities = [_row("a", "J & M Roofing Services Inc", domain="jandmroof.com", e164="+14079603931"),
+                  _row("b", "J&M Roofing Services", domain="jandmroof.com", e164="+13862432367",
+                       city="New Smyrna Beach", postcode="32168", total=65.0)]  # fmt: skip
+    assert find_duplicates([member(r, "pass") for r in two_cities])[0] == {"a": "b"}
+
+
+def test_dedupe_keeps_distinct_and_prefers_pass_over_band2() -> None:
+    distinct = [_row("a", "Acme Plumbing", domain="acme.com"),
+                _row("b", "Best Plumbing", domain="best.com", city="Orlando", postcode="32801")]  # fmt: skip
+    assert find_duplicates([member(r, "pass") for r in distinct])[0] == {}
+    # Generic names never link on name alone.
+    assert not any(k[0] == "name_postcode" for k in list_keys(_row("a", "Dental Office")))
+    a, b = _row("a", "Acme Plumbing", total=90.0), _row("b", "Acme Plumbing LLC", total=50.0)
+    assert find_duplicates([member(a, "band2"), member(b, "pass")])[0] == {"a": "b"}
+
+
+def test_multi_location_company_is_one_lead_with_its_locations() -> None:
+    from leads_engine.compliance.dedupe import add_locations
+
+    rows = [
+        _row("a", "J & M Roofing Services Inc", domain="jandmroof.com", e164="+14079603931",
+             address="1 Main St", total=80.0),
+        _row("b", "J&M Roofing Services", domain="jandmroof.com", e164="+13862432367",
+             city="New Smyrna Beach", postcode="32168", address="9 Beach Rd"),
+        # Same place as the kept row, listed twice: not another location.
+        _row("c", "J and M Roofing Services", domain="jandmroof.com", e164="+14070000000",
+             address="1 Main St."),
+    ]  # fmt: skip
+    members = {str(r["id"]): member(r, "pass") for r in rows}
+    dup, _ = find_duplicates(members.values())
+    assert dup == {"b": "a", "c": "a"}
+    kept: dict[str, dict[str, Any]] = {"a": {"locations": 1, "other_locations": []}}
+    add_locations(kept, dup, members)
+    assert kept["a"]["locations"] == 2
+    assert [x["city"] for x in kept["a"]["other_locations"]] == ["New Smyrna Beach"]
+    assert kept["a"]["other_locations"][0]["phone_e164"] == "+13862432367"
