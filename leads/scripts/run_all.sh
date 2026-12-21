@@ -88,3 +88,6 @@ if ! done_ 7-au-crawl; then
   mark 7-au-crawl
 fi
 echo "== all phases done $(date -u +%FT%TZ)"
+
+# Max-database build (owner, 2026-12-21) continues in its own driver.
+exec scripts/run_max.sh
