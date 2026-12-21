@@ -1,0 +1,9 @@
+[Unit]
+Description=AlphaCall leads: daily Postgres dump on the VM (7 days kept)
+Requires=alphacall-db.service
+After=alphacall-db.service
+
+[Service]
+Type=oneshot
+User=gerardmarshall1990
+ExecStart=/home/gerardmarshall1990/Receptionist-saas/leads/deploy/gcp/backup.sh

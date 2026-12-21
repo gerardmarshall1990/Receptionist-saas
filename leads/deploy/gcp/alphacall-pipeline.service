@@ -1,0 +1,25 @@
+[Unit]
+Description=AlphaCall leads: rebuild + crawl + run_max.sh (resumable)
+Requires=alphacall-db.service
+After=alphacall-db.service network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=gerardmarshall1990
+WorkingDirectory=/home/gerardmarshall1990/Receptionist-saas/leads
+EnvironmentFile=/home/gerardmarshall1990/Receptionist-saas/leads/deploy/.env
+Environment=PATH=/home/gerardmarshall1990/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=CRAWL_WORKERS=3
+ExecStart=/home/gerardmarshall1990/Receptionist-saas/leads/deploy/gcp/run-pipeline.sh
+StandardOutput=append:/home/gerardmarshall1990/Receptionist-saas/leads/data/run.log
+StandardError=append:/home/gerardmarshall1990/Receptionist-saas/leads/data/run.log
+Restart=on-failure
+RestartSec=60
+RestartPreventExitStatus=3
+KillMode=control-group
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+[Unit]
+Description=AlphaCall leads: Drive refresh daily at 11:00 UTC (06:00 US Eastern)
+
+[Timer]
+OnCalendar=*-*-* 11:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

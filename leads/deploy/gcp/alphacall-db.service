@@ -1,0 +1,17 @@
+[Unit]
+Description=AlphaCall leads: Postgres 16 (Docker, 127.0.0.1:5432)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=gerardmarshall1990
+WorkingDirectory=/home/gerardmarshall1990/Receptionist-saas/leads
+ExecStart=/usr/bin/docker compose -f deploy/gcp/docker-compose.yml --env-file deploy/.env up -d --wait db
+ExecStop=/usr/bin/docker compose -f deploy/gcp/docker-compose.yml --env-file deploy/.env stop db
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

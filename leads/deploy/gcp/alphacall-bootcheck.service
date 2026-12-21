@@ -1,0 +1,14 @@
+[Unit]
+Description=AlphaCall leads: record service state 5 min after each boot (data/boot-check.log)
+After=alphacall-pipeline.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+User=gerardmarshall1990
+WorkingDirectory=/home/gerardmarshall1990/Receptionist-saas/leads
+EnvironmentFile=/home/gerardmarshall1990/Receptionist-saas/leads/deploy/.env
+ExecStart=/bin/bash -c 'sleep 300; { echo "== boot $(uptime -s), checked $(date -u +%%FT%%TZ)"; systemctl is-active alphacall-db alphacall-pipeline alphacall-explorer | paste -sd" "; docker ps --format "{{.Names}} {{.Status}} {{.Ports}}"; pgrep -fa "leads (crawl|universe|score|export)" | cut -c1-120 | head -5; psql -Atc "select status, count(*) from crawl_sites group by 1" 2>&1 | paste -sd" "; tail -2 data/run.log | cut -c1-200; } >> data/boot-check.log 2>&1'
+
+[Install]
+WantedBy=multi-user.target

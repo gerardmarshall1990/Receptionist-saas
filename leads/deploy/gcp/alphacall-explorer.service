@@ -1,0 +1,17 @@
+[Unit]
+Description=AlphaCall leads: explorer on 127.0.0.1:8765
+Requires=alphacall-db.service
+After=alphacall-db.service
+
+[Service]
+Type=simple
+User=gerardmarshall1990
+WorkingDirectory=/home/gerardmarshall1990/Receptionist-saas/leads
+EnvironmentFile=/home/gerardmarshall1990/Receptionist-saas/leads/deploy/.env
+Environment=PATH=/home/gerardmarshall1990/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/gerardmarshall1990/.local/bin/uv run leads ui serve --host 127.0.0.1 --port 8765
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
