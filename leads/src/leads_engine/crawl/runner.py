@@ -203,12 +203,17 @@ class Buffer:
                     )  # fmt: skip
                 status = r.status
                 if r.detail == LOCAL_ERROR:
-                    # Our side failed: put it back as if never claimed (attempt not counted).
+                    # Our side failed: put it back as if never claimed (attempt not counted),
+                    # unless the site had already failed max_attempts times (owner, 2026-12-21:
+                    # skip a site that failed 3+ times; it must not loop back to the queue).
                     conn.execute(
-                        "update crawl_sites set status = 'pending',"
-                        " attempts = greatest(attempts - 1, 0), locked_by = null, detail = null,"
-                        " updated_at = now() where domain = %s",
-                        (r.domain,),
+                        "update crawl_sites set"
+                        " status = case when attempts > %(m)s then 'error' else 'pending' end,"
+                        " detail = case when attempts > %(m)s then %(d)s end,"
+                        " attempts = case when attempts > %(m)s then attempts"
+                        " else greatest(attempts - 1, 0) end,"
+                        " locked_by = null, updated_at = now() where domain = %(dom)s",
+                        {"m": max_attempts, "d": LOCAL_ERROR, "dom": r.domain},
                     )
                     continue
                 if status == "error" and r.retryable:

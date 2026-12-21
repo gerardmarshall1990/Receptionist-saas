@@ -209,6 +209,24 @@ def test_local_pool_timeout_does_not_use_up_an_attempt(fresh_db: str, tmp_path: 
     assert row == ("pending", 0)
 
 
+def test_local_error_on_a_site_that_failed_3_times_is_final(fresh_db: str, tmp_path: Path) -> None:
+    from leads_engine.crawl.fetcher import LOCAL_ERROR, SiteResult
+
+    db.migrate(fresh_db)
+    with psycopg.connect(fresh_db, autocommit=True) as conn:
+        conn.execute(
+            "insert into crawl_sites (domain, start_url, status, attempts) values"
+            " ('a.test', 'http://a.test/', 'pending', 3)"
+        )
+        assert runner.claim(conn, "w", 1, 3) == [("a.test", "http://a.test/")]
+        buf = runner.Buffer(tmp_path, "run")
+        buf.add(SiteResult("a.test", "error", detail=LOCAL_ERROR, retryable=True))
+        buf.flush(conn, 3)
+        row = conn.execute("select status, attempts from crawl_sites").fetchone()
+        assert row == ("error", 4)
+        assert runner.claim(conn, "w", 1, 3) == []  # never claimed again
+
+
 def test_circuit_breaker_stops_on_repeated_local_errors(
     fresh_db: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
