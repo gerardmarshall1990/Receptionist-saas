@@ -2,12 +2,12 @@
 
 | Area | Sites processed / total | Tier 1 | Tier 2 | Likely | Review | Fail | % done | Current stage | Est. finish (NZ) | Last updated (NZ) |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| Henderson | 12,165 / 12,165 | 318 | 662 | 270 | 3,303 | 5,321 | 100.0% | done | done | Tue 22 Dec 03:42 |
-| West Auckland | 82,081 / 82,081 | 2,409 | 5,839 | 0 | 32,904 | 28,848 | 100.0% | done | done | Tue 22 Dec 03:42 |
-| North Shore | 100,945 / 100,945 | 3,023 | 11,187 | 0 | 34,563 | 35,129 | 100.0% | done | done | Tue 22 Dec 03:42 |
-| Central Auckland | 99,436 / 99,436 | 3,125 | 5,745 | 0 | 32,159 | 49,095 | 100.0% | done | done | Tue 22 Dec 03:42 |
-| East Auckland | 46,546 / 46,546 | 1,361 | 3,110 | 0 | 13,473 | 20,529 | 100.0% | done | done | Tue 22 Dec 03:42 |
-| South Auckland | 0 / 112,494 | 0 | 0 | 0 | 0 | 0 | 10.4% | 1/5 LINZ lookups 26,000/112,494 | ~Tue 22 Dec 05:45 | Tue 22 Dec 03:42 |
+| Henderson | 12,165 / 12,165 | 318 | 662 | 270 | 3,303 | 5,321 | 100.0% | done | done | Tue 22 Dec 04:12 |
+| West Auckland | 82,081 / 82,081 | 2,409 | 5,839 | 0 | 32,904 | 28,848 | 100.0% | done | done | Tue 22 Dec 04:12 |
+| North Shore | 100,945 / 100,945 | 3,023 | 11,187 | 0 | 34,563 | 35,129 | 100.0% | done | done | Tue 22 Dec 04:12 |
+| Central Auckland | 99,436 / 99,436 | 3,125 | 5,745 | 0 | 32,159 | 49,095 | 100.0% | done | done | Tue 22 Dec 04:12 |
+| East Auckland | 46,546 / 46,546 | 1,361 | 3,110 | 0 | 13,473 | 20,529 | 100.0% | done | done | Tue 22 Dec 04:12 |
+| South Auckland | 0 / 112,494 | 0 | 0 | 0 | 0 | 0 | 16.0% | 1/5 LINZ lookups 40,000/112,494 | ~Tue 22 Dec 11:46 | Tue 22 Dec 04:12 |
 
 - *Processed* = sites with a final answer: failed at the rules stage, or run through placement.
 - *Tier 1* = `presets.tier1` (clearance ≥ 0.5 m, rear yard, coverage ≤ 45%, parcel ≥ 500 m², mean slope ≤ 1:8, hazard ≥ 3 m, narrow access OK with a crane); *Tier 2* = `presets.tier2` (pass + a flat fits within the standard filters) minus Tier 1. Pass sites only, excluding fits within 3 m of an overland flow path.
@@ -17,7 +17,6 @@
 
 ## Restarts
 
-- Sun 20 Dec 23:24 NZ — switched to the batch driver (West Auckland, then North Shore, Central, East, South)
 - Sun 20 Dec 23:23 NZ — batch run restarted from cache (west_auckland, north_shore, central, east, south)
 - Sun 20 Dec 23:23 NZ — progress counter restarted
 - Mon 21 Dec 00:10 NZ — progress counter restarted
@@ -37,3 +36,4 @@
 - Mon 21 Dec 23:23 NZ — South Auckland placement failed 3 times on a GEOS topology error in one site geometry; fixed (repair invalid shapes, 1 cm snap fallback) and relaunched from the placement checkpoint
 - Mon 21 Dec 23:58 NZ — Found that 68k sites in West/North Shore/Central/East and 92k in South had failed LINZ lookups (HTTP cache file-handle leak; LINZ key outage) and were exported without title or building data. Fixed the leak, added a failed-lookup guard, reset all five areas and started a full rerun from cache
 - Tue 22 Dec 01:58 NZ — batch hit the 2-hour task limit during North Shore LINZ lookups (rerun); relaunched from cache
+- Tue 22 Dec 03:58 NZ — East Auckland exported; batch hit the 2-hour task limit during South Auckland LINZ lookups; relaunched from cache
