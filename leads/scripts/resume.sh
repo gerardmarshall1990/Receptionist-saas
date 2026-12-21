@@ -10,7 +10,7 @@ if ! pg_isready -q; then
   pg_ctlcluster 16 main start 2>/dev/null || sudo pg_ctlcluster 16 main start
   until pg_isready -q; do sleep 1; done
 fi
-if pgrep -f "scripts/run_all.sh" >/dev/null; then
+if pgrep -f "scripts/run_(all|max).sh" >/dev/null; then
   echo "already running: tail -f $(pwd)/data/run.log"
   exit 0
 fi
