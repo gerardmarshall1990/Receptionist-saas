@@ -2,12 +2,12 @@
 
 | Area | Sites processed / total | Tier 1 | Tier 2 | Likely | Review | Fail | % done | Current stage | Est. finish (NZ) | Last updated (NZ) |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| Henderson | 12,165 / 12,165 | 318 | 662 | 270 | 3,303 | 5,321 | 100.0% | done | done | Mon 21 Dec 13:44 |
-| West Auckland | 82,081 / 82,081 | 1,500 | 3,626 | 0 | 49,229 | 20,171 | 100.0% | done | done | Mon 21 Dec 13:44 |
-| North Shore | 100,945 / 100,945 | 2,590 | 9,751 | 0 | 42,199 | 31,514 | 100.0% | done | done | Mon 21 Dec 13:44 |
-| Central Auckland | 99,436 / 99,436 | 2,861 | 5,208 | 0 | 37,186 | 45,723 | 100.0% | done | done | Mon 21 Dec 13:44 |
-| East Auckland | 0 / 46,546 | 0 | 0 | 0 | 0 | 0 | 19.3% | 1/5 LINZ lookups 20,000/46,546 | ~Mon 21 Dec 16:22 | Mon 21 Dec 13:44 |
-| South Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 13:44 |
+| Henderson | 12,165 / 12,165 | 318 | 662 | 270 | 3,303 | 5,321 | 100.0% | done | done | Mon 21 Dec 14:14 |
+| West Auckland | 82,081 / 82,081 | 1,500 | 3,626 | 0 | 49,229 | 20,171 | 100.0% | done | done | Mon 21 Dec 14:14 |
+| North Shore | 100,945 / 100,945 | 2,590 | 9,751 | 0 | 42,199 | 31,514 | 100.0% | done | done | Mon 21 Dec 14:14 |
+| Central Auckland | 99,436 / 99,436 | 2,861 | 5,208 | 0 | 37,186 | 45,723 | 100.0% | done | done | Mon 21 Dec 14:14 |
+| East Auckland | 0 / 46,546 | 0 | 0 | 0 | 0 | 0 | 30.9% | 1/5 LINZ lookups 32,000/46,546 | ~Mon 21 Dec 17:14 | Mon 21 Dec 14:14 |
+| South Auckland | 0 / ? | 0 | 0 | 0 | 0 | 0 | 0.0% | not started | — | Mon 21 Dec 14:14 |
 
 - *Processed* = sites with a final answer: failed at the rules stage, or run through placement.
 - *Tier 1* = `presets.tier1` (clearance ≥ 0.5 m, rear yard, coverage ≤ 45%, parcel ≥ 500 m², mean slope ≤ 1:8, hazard ≥ 3 m, narrow access OK with a crane); *Tier 2* = `presets.tier2` (pass + a flat fits within the standard filters) minus Tier 1. Pass sites only, excluding fits within 3 m of an overland flow path.
@@ -29,3 +29,4 @@
 - Mon 21 Dec 08:10 NZ — North Shore exported; batch hit the 2-hour task limit at the start of Central Auckland; relaunched from cache
 - Mon 21 Dec 10:10 NZ — batch hit the 2-hour task limit during Central Auckland LINZ lookups; relaunched, lookups replay from cache
 - Mon 21 Dec 12:10 NZ — batch hit the 2-hour task limit during Central Auckland address lookups; relaunched, lookups replay from cache
+- Mon 21 Dec 14:10 NZ — batch hit the 2-hour task limit during East Auckland LINZ lookups; relaunched, lookups replay from cache
