@@ -4,7 +4,7 @@
 #   scripts/resume.sh     (starts Postgres, then runs this in the background)
 #
 # Phases:
-#   1. US rebuild: core + Tier 1 niches from Overture, pilot1 experiment restored, every website queued
+#   1. US rebuild: core + Tier 1 niches from Overture, every website queued (pilot1 dropped 2026-12-21)
 #   2. crawl until the queue is empty (pipeline.sh: extract, prune pages, score, gate, export every 20 min)
 #   3. Canada fixes: re-extract Canada with the current rules (pages still on disk)
 #   4. Tier 2 (US + Canada): physio, property management, med spa, landscaping in full;
@@ -29,7 +29,6 @@ if ! done_ 1-us-load; then
   $LEADS universe extract --country US --categories "$CORE_T1"
   $LEADS universe build --country US --categories "$CORE_T1"
   $LEADS universe load --country US --categories "$CORE_T1" --all
-  $LEADS experiment restore pilot1 || echo "warning: pilot1 restore failed (see above); continuing"
   $LEADS crawl enqueue --all
   mark 1-us-load
 fi

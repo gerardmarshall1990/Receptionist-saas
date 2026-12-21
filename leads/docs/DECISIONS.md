@@ -237,3 +237,14 @@ User chose the recommended option on all four ("best, most efficient and purpose
   - Postgres gets a small memory budget.
 - Tier 2 order: physio, property management, med spa, landscaping; then insurance as a small captive-agent
   pilot. Movers dropped. The Adzuna fresh-hiring feed stays in the plan.
+
+## 2026-12-21: pilot1 dropped; Google Cloud VM is the engine
+
+- **pilot1 dropped (owner).** It had no call outcomes, and 8 of its 2,000 frozen leads are not in the
+  current build (newer dedupe/location rules), so it can no longer be restored. Real call outcomes per
+  dial band (outcomes carry the band of the export at call time) replace it. `run_all.sh` and
+  `deploy/rebuild.sh` no longer restore it; its record stays in git history (`git show 1b3f47f:leads/experiments/pilot1/`).
+- **The engine runs on a GCP VM** (`alphacall-leads`, e2-standard-4 Spot, us-east1-b), set up by
+  `deploy/gcp/`: systemd starts Postgres (Docker, localhost), the pipeline and the explorer on boot; an
+  hourly instance schedule starts the VM again after a Spot stop. It is the only engine: nothing else
+  pushes to the branch.

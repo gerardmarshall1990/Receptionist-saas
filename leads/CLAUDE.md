@@ -35,7 +35,10 @@ Then `scripts/run_max.sh` (owner, 2026-12-21: maximum database, filter at dial t
 every lead; Band 3 in `band3_no_signal.parquet`; Drive CSVs via `scripts/drive_slices.py` (folder "AlphaCall
 Leads"): each refresh goes in a new dated subfolder ("AlphaCall Leads/<YYYY-MM-DD>/<country>/Band N"),
 uploads only, NEVER trash or replace Drive files (owner clears old folders). Disk stop: `data/.max-DISK-STOP` means stopped for the owner, nothing deleted.
-**After any workspace restart, one command resumes it: `leads/scripts/resume.sh`** (progress:
+**Since 2026-12-21 the engine is the GCP VM `alphacall-leads`** (the only engine; nothing else pushes this branch):
+systemd units in `deploy/gcp/` start Postgres, the pipeline and the explorer on boot; don't use `resume.sh` there
+(`systemctl status alphacall-pipeline`, `deploy/gcp/README.md`). pilot1 is dropped (DECISIONS 2026-12-21).
+**Old cloud workspace only: after a restart, `leads/scripts/resume.sh`** (progress:
 `tail -f leads/data/run.log`; finished phases: `data/.phase-*`). Don't edit `config/` while phase 1 or 4 is
 building: the built-file name carries the config hash. Stages 0-6 verified; Tier 1 verified; Canada built.
 Reports: `docs/reports/stage1-pilot-*.md`, `explorer-benchmark.md`, `stage2-crawl-pilot.md`, `stage2-precision.md`,

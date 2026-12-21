@@ -33,7 +33,6 @@ else
   run universe build --country US --categories "$ALL"
   run universe load --country US --categories "$ALL" --all
 fi
-run experiment restore pilot1          # same frozen arms and outcomes as experiments/pilot1/
 
 echo "== Canada: same niches, as batch 'ca' (never touches US rows)"
 run universe extract --country CA --categories "$ALL"
