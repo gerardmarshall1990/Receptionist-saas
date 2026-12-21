@@ -1,13 +1,13 @@
-# TIER 1 SITES SO FAR: 13,138
+# TIER 1 SITES SO FAR: 1,280
 
 | Area | Sites processed / total | Tier 1 | Tier 2 | Likely | Review | Fail | % done | Current stage | Est. finish (NZ) | Last updated (NZ) |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| Henderson | 12,165 / 12,165 | 318 | 662 | 270 | 3,303 | 5,321 | 100.0% | done | done | Tue 22 Dec 07:14 |
-| West Auckland | 82,081 / 82,081 | 2,409 | 5,839 | 0 | 32,904 | 28,848 | 100.0% | done | done | Tue 22 Dec 07:14 |
-| North Shore | 100,945 / 100,945 | 3,023 | 11,187 | 0 | 34,563 | 35,129 | 100.0% | done | done | Tue 22 Dec 07:14 |
-| Central Auckland | 99,436 / 99,436 | 3,125 | 5,745 | 0 | 32,159 | 49,095 | 100.0% | done | done | Tue 22 Dec 07:14 |
-| East Auckland | 46,546 / 46,546 | 1,361 | 3,110 | 0 | 13,473 | 20,529 | 100.0% | done | done | Tue 22 Dec 07:14 |
-| South Auckland | 98,456 / 112,494 | 2,902 | 3,794 | 0 | 45,110 | 43,556 | 94.3% | 5/5 placement 54,900/68,938 | ~Tue 22 Dec 07:19 | Tue 22 Dec 07:14 |
+| Henderson | 12,165 / 12,165 | 310 | 658 | 271 | 3,298 | 5,321 | 100.0% | done | done | Tue 22 Dec 07:44 |
+| West Auckland | 49,748 / 82,081 | 970 | 2,307 | 0 | 31,975 | 28,848 | 83.0% | 5/5 placement 20,900/53,233 | ~Tue 22 Dec 07:44 | Tue 22 Dec 07:44 |
+| North Shore | 35,129 / 100,945 | 0 | 0 | 0 | 33,291 | 35,129 | 72.0% | 5/5 placement 0/65,816 | — | Tue 22 Dec 07:44 |
+| Central Auckland | 49,095 / 99,436 | 0 | 0 | 0 | 31,244 | 49,095 | 72.0% | 5/5 placement 0/50,341 | — | Tue 22 Dec 07:44 |
+| East Auckland | 20,529 / 46,546 | 0 | 0 | 0 | 13,012 | 20,529 | 72.0% | 5/5 placement 0/26,017 | — | Tue 22 Dec 07:44 |
+| South Auckland | 43,556 / 112,494 | 0 | 0 | 0 | 45,110 | 43,556 | 72.0% | 5/5 placement 0/68,938 | — | Tue 22 Dec 07:44 |
 
 - *Processed* = sites with a final answer: failed at the rules stage, or run through placement.
 - *Tier 1* = `presets.tier1` (clearance ≥ 0.5 m, rear yard, coverage ≤ 45%, parcel ≥ 500 m², mean slope ≤ 1:8, hazard ≥ 3 m, narrow access OK with a crane); *Tier 2* = `presets.tier2` (pass + a flat fits within the standard filters) minus Tier 1. Pass sites only, excluding fits within 3 m of an overland flow path.
@@ -17,7 +17,6 @@
 
 ## Restarts
 
-- Sun 20 Dec 23:23 NZ — progress counter restarted
 - Mon 21 Dec 00:10 NZ — progress counter restarted
 - Mon 21 Dec 00:10 NZ — container reclaimed while the session was idle (~10:33 UTC); batch run restarted from cache as a tracked background task
 - Mon 21 Dec 02:10 NZ — batch hit the 2-hour task limit during West Auckland placement (45,160/61,910); relaunched, placement resumes from checkpoint
@@ -37,3 +36,4 @@
 - Tue 22 Dec 01:58 NZ — batch hit the 2-hour task limit during North Shore LINZ lookups (rerun); relaunched from cache
 - Tue 22 Dec 03:58 NZ — East Auckland exported; batch hit the 2-hour task limit during South Auckland LINZ lookups; relaunched from cache
 - Tue 22 Dec 05:58 NZ — batch hit the 2-hour task limit during South Auckland LINZ lookups (100,000/112,494); relaunched from cache
+- Tue 22 Dec 07:22 NZ — placement + export re-run for all areas with 2 m clearance from every building (granny-flat exemption)
