@@ -123,22 +123,23 @@ class Ingest:
         self.write(gdf, key, "Auckland Council open data", self.L[key])
         return gdf
 
-    def _council_feats(self, key: str, area_geom, where: str, page: int) -> list[dict]:
+    def _council_feats(self, key: str, area_geom, where: str, page: int, out_fields: str = "*",
+                       margin: float = 250) -> list[dict]:
         """One envelope query, or, when it matches more than sources.council_tile_over features (ArcGIS rejects
         deep result offsets), a grid of sources.council_tile_m tiles that touch the area. For urban_only areas,
         tiles more than 250 m from any non-rural zone are skipped (their sites are dropped anyway)."""
         url = self.L[key]
-        base = {"where": where, "outFields": "*", "returnGeometry": "true", "outSR": 2193,
+        base = {"where": where, "outFields": out_fields, "returnGeometry": "true", "outSR": 2193,
                 "geometryType": "esriGeometryEnvelope", "inSR": 2193, "spatialRel": "esriSpatialRelIntersects"}
 
         def env(b):
             return json.dumps({"xmin": b[0], "ymin": b[1], "xmax": b[2], "ymax": b[3], "spatialReference": {"wkid": 2193}})
-        bounds = area_geom.buffer(250).bounds
+        bounds = area_geom.buffer(margin).bounds
         src = self.cfg["sources"]
         if q(url, {**base, "geometry": env(bounds), "returnCountOnly": "true"})["count"] <= src["council_tile_over"]:
             return paged(url, {**base, "geometry": env(bounds)}, page=page, label=key)
         from shapely.geometry import box
-        keep = area_geom.buffer(250)
+        keep = area_geom.buffer(margin)
         urban = None
         if self.cfg["area"].get("urban_only") and key != "zone" and self.has("zone"):
             from .pipeline import _zone_names
@@ -174,13 +175,10 @@ class Ingest:
         if self.has("council_sites"):
             return self.read("council_sites")
         if True:
-            minx, miny, maxx, maxy = area_geom.bounds
-            env = json.dumps({"xmin": minx, "ymin": miny, "xmax": maxx, "ymax": maxy, "spatialReference": {"wkid": 2193}})
-            feats = paged(self.L["property"], {
-                "where": "SITESTATUS='Current' AND SITETYPE='Standard' AND PARENTPROPERTYID IS NULL",
-                "outFields": "OBJECTID,PROPERTYID,FORMATTEDADDRESS,SUBURBNAME,PROPERTYDESCRIPTION,FORMATTEDTITLES",
-                "returnGeometry": "true", "outSR": 2193, "geometry": env, "geometryType": "esriGeometryEnvelope",
-                "inSR": 2193, "spatialRel": "esriSpatialRelIntersects"}, page=1000, label="sites")
+            feats = self._council_feats(
+                "property", area_geom, "SITESTATUS='Current' AND SITETYPE='Standard' AND PARENTPROPERTYID IS NULL",
+                page=1000, out_fields="OBJECTID,PROPERTYID,FORMATTEDADDRESS,SUBURBNAME,PROPERTYDESCRIPTION,FORMATTEDTITLES",
+                margin=0)
             rows, geoms = [], []
             for f in feats:
                 g = esri_polygon((f.get("geometry") or {}).get("rings") or [])
