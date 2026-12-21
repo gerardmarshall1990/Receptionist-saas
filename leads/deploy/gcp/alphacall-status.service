@@ -1,0 +1,15 @@
+[Unit]
+Description=AlphaCall leads: write and push docs/status.md (counts only)
+After=network-online.target alphacall-db.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=gerardmarshall1990
+WorkingDirectory=/home/gerardmarshall1990/Receptionist-saas/leads
+EnvironmentFile=/home/gerardmarshall1990/Receptionist-saas/leads/deploy/.env
+Environment=PATH=/home/gerardmarshall1990/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/gerardmarshall1990/Receptionist-saas/leads/deploy/gcp/status.sh
+StandardOutput=append:/home/gerardmarshall1990/Receptionist-saas/leads/data/status.log
+StandardError=append:/home/gerardmarshall1990/Receptionist-saas/leads/data/status.log
+TimeoutStartSec=600

@@ -10,6 +10,7 @@ inbound traffic). Postgres and the explorer listen on 127.0.0.1 only.
 | `alphacall-explorer.service` | `leads ui serve` on `127.0.0.1:8765` (token: `LEADS_UI_TOKEN` in `deploy/.env`) |
 | `alphacall-backup.timer` | daily 07:20 UTC `pg_dump -Fc` to `~/alphacall-backups/`, 7 days kept |
 | `alphacall-drive.timer` | daily 11:00 UTC: newest export → `AlphaCall Leads (VM)/<date>/<country>/Band N/` (upload only) |
+| `alphacall-status.timer` | hourly: `deploy/gcp/status.sh` writes `docs/status.md` (phase, queue, totals by country and band, disk, last error; counts only) and pushes it |
 | `alphacall-bootcheck.service` | 5 min after each boot, appends service state to `data/boot-check.log` |
 
 Install (once): `sudo cp deploy/gcp/alphacall-* /etc/systemd/system/ && sudo systemctl daemon-reload &&
