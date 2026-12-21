@@ -30,6 +30,10 @@ Current status (2026-12-20): **$0 cloud mode.** Everything runs in this cloud wo
 4. Tier 2 + insurance pilot;
 5. crawl.
 
+Then `scripts/run_max.sh` (owner, 2026-12-21: maximum database, filter at dial time): 46 categories
+(`scripts/gen_max_categories.py`), US waves 1-3, then Canada, then Australia (UK held for CTPS); bands 1/2/3 on
+every lead; Band 3 in `band3_no_signal.parquet`; Drive CSVs via `scripts/drive_slices.py` (folder "AlphaCall
+Leads"). Disk stop: `data/.max-DISK-STOP` means stopped for the owner, nothing deleted.
 **After any workspace restart, one command resumes it: `leads/scripts/resume.sh`** (progress:
 `tail -f leads/data/run.log`; finished phases: `data/.phase-*`). Don't edit `config/` while phase 1 or 4 is
 building: the built-file name carries the config hash. Stages 0-6 verified; Tier 1 verified; Canada built.
