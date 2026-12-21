@@ -21,12 +21,6 @@ subcategories:
     label: "Garage door service"
     include: true
     overture_codes: [garage_door_service]
-  - slug: door_sales
-    label: "Door sales"
-    include: false
-    overture_codes: [door_sales_service]
-    reason: "Showroom/sales, not urgent service calls."
-
 pain_keywords:
   - same day service
   - emergency garage door

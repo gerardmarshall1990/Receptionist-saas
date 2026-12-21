@@ -34,47 +34,11 @@ subcategories:
     include: true
     overture_codes: [tire_dealer_and_repair]
     reason: "Many independents are 'Auto & Tire'; chains removed by chain rules."
-  - slug: truck_repair
-    label: "Truck repair"
-    include: false
-    overture_codes: [truck_repair]
-    reason: "Fleet/commercial; test later."
-  - slug: auto_glass
-    label: "Auto glass"
-    include: false
-    overture_codes: [auto_glass_service, windshield_installation_and_repair, car_window_tinting]
-    reason: "Chain-dominated; test later."
-  - slug: generic_auto_service
-    label: "Generic automotive service"
-    include: false
-    overture_codes: [automotive_service]
-    reason: "Too generic to tell; revisit."
-  - slug: quick_lube
-    label: "Oil change / quick lube"
-    include: false
-    overture_codes: [oil_change_station]
-    reason: "Walk-in, low ticket, chain-dominated."
-  - slug: tire_shop
-    label: "Tire shop"
-    include: false
-    overture_codes: [tire_shop]
-    reason: "Walk-in retail."
-  - slug: dealership
-    label: "Dealership"
-    include: false
-    overture_codes: [auto_dealer, used_auto_dealer]
-    reason: "Large employer with call centers."
   - slug: auto_parts
     label: "Auto parts store"
     include: false
     overture_codes: [auto_parts_store]
     reason: "Shop."
-  - slug: wash_detail
-    label: "Car wash / detailing"
-    include: false
-    overture_codes: [car_wash, auto_detailing]
-    reason: "Walk-in, low ticket."
-
 pain_keywords:
   - call for an appointment
   - call to schedule

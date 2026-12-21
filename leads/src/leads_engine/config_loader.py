@@ -412,6 +412,11 @@ class CategoryConfig(Strict):
     best_call_windows: list[CallWindow]
     opener_templates: list[OpenerTemplate]
     open_questions: list[str] = []
+    # Max-database strategy (owner, 2026-12-21). Crawl order: wave 1 first (health, trades, legal,
+    # real estate/property, auto, insurance, accounting), wave 3 last (beauty, restaurants, events,
+    # fitness, walk-in). Walk-in businesses (car wash, oil change, dry cleaning) are dialled last.
+    crawl_wave: Literal[1, 2, 3] = 1
+    walk_in: bool = False
 
     @field_validator("pain_keywords", "review_pain_keywords", "negative_keywords")
     @classmethod

@@ -25,12 +25,6 @@ subcategories:
     label: "Lawn care"
     include: true
     overture_codes: [lawn_service]
-  - slug: landscape_architect
-    label: "Landscape architect"
-    include: false
-    overture_codes: [landscape_architect]
-    reason: "Design consultancies, not phone-driven service calls."
-
 pain_keywords:
   - free estimate
   - call for a free estimate

@@ -49,17 +49,6 @@ subcategories:
     include: true
     overture_codes: [bankruptcy_law]
     reason: "Tier 1 niche pilot (2026-11): approved by the owner."
-  - slug: other_practice
-    label: "Other practice areas"
-    include: false
-    overture_codes: [employment_law, business_law, real_estate_law, general_litigation, tax_law, medical_law, disability_law, social_security_law, ip_and_internet_law, patent_law, workers_compensation_law, contract_law, tenant_and_eviction_law, civil_rights_lawyer]
-    reason: "Not in spec."
-  - slug: not_a_law_firm
-    label: "Legal-adjacent services"
-    include: false
-    overture_codes: [legal_service, notary_public, bail_bonds_service, private_investigation, paralegal_service, process_server, court_reporter, mediator]
-    reason: "Not attorneys, or too generic to tell."
-
 pain_keywords:
   - free consultation
   - call now

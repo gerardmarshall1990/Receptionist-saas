@@ -26,17 +26,6 @@ subcategories:
     label: "Water/fire damage restoration"
     include: true
     overture_codes: [damage_restoration, fire_and_water_damage_restoration]
-  - slug: waterproofing
-    label: "Waterproofing"
-    include: false
-    overture_codes: [waterproofing]
-    reason: "Test later."
-  - slug: gutters_only
-    label: "Gutters only"
-    include: false
-    overture_codes: [gutter_service]
-    reason: "Low ticket, not urgent."
-
 pain_keywords:
   - 24/7
   - 24 hour

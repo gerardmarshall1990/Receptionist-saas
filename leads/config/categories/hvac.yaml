@@ -21,11 +21,6 @@ subcategories:
     label: "HVAC service"
     include: true
     overture_codes: [hvac_service]
-  - slug: duct_cleaning
-    label: "Duct cleaning only"
-    include: false
-    overture_codes: [air_duct_cleaning_service]
-    reason: "Lower ticket, not urgent; revisit with data."
   - slug: hvac_supply
     label: "HVAC supplier/distributor"
     include: false
