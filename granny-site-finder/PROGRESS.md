@@ -1,13 +1,13 @@
-# TIER 1 SITES SO FAR: 5,750
+# TIER 1 SITES SO FAR: 8,875
 
 | Area | Sites processed / total | Tier 1 | Tier 2 | Likely | Review | Fail | % done | Current stage | Est. finish (NZ) | Last updated (NZ) |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| Henderson | 12,165 / 12,165 | 318 | 662 | 270 | 3,303 | 5,321 | 100.0% | done | done | Tue 22 Dec 02:41 |
-| West Auckland | 82,081 / 82,081 | 2,409 | 5,839 | 0 | 32,904 | 28,848 | 100.0% | done | done | Tue 22 Dec 02:41 |
-| North Shore | 100,945 / 100,945 | 3,023 | 11,187 | 0 | 34,563 | 35,129 | 100.0% | done | done | Tue 22 Dec 02:41 |
-| Central Auckland | 0 / 99,436 | 0 | 0 | 0 | 0 | 0 | 69.0% | 4/5 rules | — | Tue 22 Dec 02:41 |
-| East Auckland | 0 / 46,546 | 0 | 0 | 0 | 0 | 0 | 72.0% | 5/5 placement | — | Tue 22 Dec 02:41 |
-| South Auckland | 0 / 112,494 | 0 | 0 | 0 | 0 | 0 | 72.0% | 5/5 placement | — | Tue 22 Dec 02:41 |
+| Henderson | 12,165 / 12,165 | 318 | 662 | 270 | 3,303 | 5,321 | 100.0% | done | done | Tue 22 Dec 03:12 |
+| West Auckland | 82,081 / 82,081 | 2,409 | 5,839 | 0 | 32,904 | 28,848 | 100.0% | done | done | Tue 22 Dec 03:12 |
+| North Shore | 100,945 / 100,945 | 3,023 | 11,187 | 0 | 34,563 | 35,129 | 100.0% | done | done | Tue 22 Dec 03:12 |
+| Central Auckland | 99,436 / 99,436 | 3,125 | 5,745 | 0 | 32,159 | 49,095 | 100.0% | done | done | Tue 22 Dec 03:12 |
+| East Auckland | 0 / 46,546 | 0 | 0 | 0 | 0 | 0 | 54.5% | 2/5 address lookups + classes 20,000/46,546 | ~Tue 22 Dec 03:17 | Tue 22 Dec 03:12 |
+| South Auckland | 0 / 112,494 | 0 | 0 | 0 | 0 | 0 | 72.0% | 5/5 placement | — | Tue 22 Dec 03:12 |
 
 - *Processed* = sites with a final answer: failed at the rules stage, or run through placement.
 - *Tier 1* = `presets.tier1` (clearance ≥ 0.5 m, rear yard, coverage ≤ 45%, parcel ≥ 500 m², mean slope ≤ 1:8, hazard ≥ 3 m, narrow access OK with a crane); *Tier 2* = `presets.tier2` (pass + a flat fits within the standard filters) minus Tier 1. Pass sites only, excluding fits within 3 m of an overland flow path.
