@@ -223,17 +223,18 @@ def test_slope_under_plane():
     assert mean == pytest.approx(0.1, abs=1e-3) and mx == pytest.approx(0.1, abs=1e-3)
 
 
-def test_accessory_clearance_is_1m_not_2m():
-    # 16 m wide lot: 2 m setbacks -> x in [2, 14]. Garage at x 2..5 leaves 14-(5+c) of width for the flat.
-    # 2-bed 5.5x10 + 0.6 eaves = 6.7 wide: fits with 1 m clearance (8 m free), not with 2 m dwelling separation (7 m free).
+def test_accessory_and_shed_clearance_are_2m():
+    # Granny-flat exemption: the flat sits >= 2 m from every building, garages and sheds included.
     site = lot(16, 30)
     garage = box(2, 10, 5, 22)                      # 36 m2 -> accessory
-    b_acc = buildable_area(site, [], [], [], CFG, accessories=[garage])
-    b_dw = buildable_area(site, [garage], [], [], CFG)
-    assert b_acc.area > b_dw.area
-    strip = box(6, 10, 14, 22)                      # free strip beside garage with 1 m clearance
-    assert b_acc.contains(strip.buffer(-0.01))
-    assert not b_dw.contains(strip.buffer(-0.01))
+    shed = box(9, 2, 12, 5)                         # 9 m2 -> shed
+    b = buildable_area(site, [], [shed], [], CFG, accessories=[garage])
+    assert b.intersection(garage.buffer(1.99)).area == pytest.approx(0, abs=1e-6)
+    assert b.intersection(shed.buffer(1.99)).area == pytest.approx(0, abs=1e-6)
+    assert b.contains(box(7.1, 10, 14, 22).buffer(-0.01))   # beyond 2 m of the garage stays buildable
+    cfg = {**CFG, "placement": {**CFG["placement"], "accessory_clearance_m": 1.0, "shed_clearance_m": 0}}
+    b1 = buildable_area(site, [], [shed], [], cfg, accessories=[garage])
+    assert b1.area > b.area                         # the clearances are config, not hard-coded
 
 
 def test_vision_parses_and_caches(tmp_path, monkeypatch):

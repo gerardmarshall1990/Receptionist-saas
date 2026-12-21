@@ -191,9 +191,9 @@ def _place_one(rec):
     blds_c = _G["bld"].get(rec["site_id"], [])
     blds = [g for g, _ in blds_c]
     dwellings = [g for g, c in blds_c if c in ("main_house", "second_dwelling")]           # 2 m separation
-    accessories = [g for g, c in blds_c if c in ("garage", "sleepout", "unknown", "likely_accessory")]  # 1 m clearance
+    accessories = [g for g, c in blds_c if c in ("garage", "sleepout", "unknown", "likely_accessory")]  # accessory_clearance_m
     removable = [g for g, c in blds_c if c in ("garage", "sleepout")]
-    sheds = [g for g, c in blds_c if c == "shed"]                                          # unbuffered
+    sheds = [g for g, c in blds_c if c == "shed"]                                          # shed_clearance_m
     house = next((g for g, c in blds_c if c == "main_house"), None)
     haz_near = []
     if _G["haz_tree"] is not None:

@@ -87,7 +87,8 @@ rules:
 placement:
   boundary_setback_m: 2.0
   dwelling_separation_m: 2.0          # from main_house and second_dwelling outlines only
-  accessory_clearance_m: 1.0          # from garage / sleepout / unknown outlines; sheds unbuffered
+  accessory_clearance_m: 2.0          # from garage / sleepout / unknown outlines (granny-flat exemption: 2 m from every building)
+  shed_clearance_m: 2.0               # from shed outlines (< 15 m²); same exemption rule
   eave_allowance_m: 0.6               # added to each side of the footprint
   rotation_step_deg: 5
   grid_step_m: 0.5                    # candidate centre spacing

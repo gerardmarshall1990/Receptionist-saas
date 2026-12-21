@@ -76,8 +76,8 @@ Every judgement call made while building the scanner. Values marked *config* liv
 
 ## M3 placement
 - Buildable area = site eroded 2.0 m (*config*, mitred corners) − main_house and second_dwelling outlines grown
-  2.0 m − garage / sleepout / unknown outlines grown 1.0 m (*config*, user decision; unknown gets 1 m because if it
-  turns out to be a dwelling the site fails anyway) − sheds unbuffered − hazard polygons − overland flow path lines grown 1.0 m each side (*config*; lines have no width
+  2.0 m − garage / sleepout / unknown outlines grown 2.0 m (*config* `accessory_clearance_m`) − sheds grown 2.0 m
+  (*config* `shed_clearance_m`) − hazard polygons − overland flow path lines grown 1.0 m each side (*config*; lines have no width
   in the data).
 - **FITS_IF_GARAGE_REMOVED:** for each product that does not fit, placement is re-run with garage and sleepout
   outlines removed (unknown outlines stay). If nothing fits as the site stands but something fits without them,
@@ -121,7 +121,7 @@ Every judgement call made while building the scanner. Values marked *config* liv
   review or fail code outranks it (order fail > review > likely > pass). A dwelling label below 0.70, or
   unsure, stays review.
 - Added label **other** (tennis court, pool cover, greenhouse, pergola, open carport, outline with no building):
-  classed as `shed` (not a dwelling; obstacle without clearance; still in coverage). Not removable for
+  classed as `shed` (not a dwelling; obstacle with the 2 m shed clearance; still in coverage). Not removable for
   FITS_IF_GARAGE_REMOVED.
 - Unclear outlines on other sites (fails, or review sites where nothing fits) stay `unknown`.
 
@@ -210,3 +210,18 @@ Every judgement call made while building the scanner. Values marked *config* liv
   failed ones are not cached, so only those were fetched again.
 - Leads CSVs larger than `storage.publish_max_mb` are committed gzipped (`<slug>_leads.csv.gz`), since GitHub
   rejects files over 100 MB.
+
+## Granny-flat exemption: 2 m from every building (21 Dec 2026)
+- User rule: the flat must be at least 2 m from the main house and any other building, and 2 m from every legal
+  boundary. Boundary (2.0 m from the LINZ parcel) and dwelling separation (2.0 m) already held. The
+  check found Tier 1/Tier 2 fits closer than 2 m to garages (1 m clearance) and sheds (unbuffered): Tier 1 525,
+  Tier 2 735 sites across Henderson + 5 areas. `accessory_clearance_m` raised 1.0 → 2.0 and a new
+  `shed_clearance_m` 2.0 added; placement and export re-run for every area.
+- Distances are measured from the footprint **including** the 0.6 m eave allowance (eave line), so walls end up
+  at least 2.6 m from any outline. Whether 2 m applies to the eave line or the wall line is the user's call;
+  the eave allowance was not changed.
+- "Other" outlines classed as shed (court, pergola, pool cover, open carport) also get the 2 m clearance —
+  conservative.
+- Buffers are polygonised arcs, so measured gaps can be a few millimetres under 2.000 m (min seen 1.9977 m).
+- Tier 1 "clearance ≥ 0.5 m" is spare room beyond all of the above: the distance from the footprint + eaves to
+  the nearest edge of the buildable area.
