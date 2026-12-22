@@ -7,7 +7,7 @@
 - [x] 4. Territories
 - [x] 5. Dashboard
 - [x] 6. Leads, deals, team, settings
-- [ ] 7. Closer phone app (PWA, offline queue)
+- [x] 7. Closer phone app (PWA, offline queue)
 - [ ] 8. Offers, mailers, QR page
 - [ ] 9. Downloads (PDF + CSV, background jobs)
 - [ ] 10. Seed script, README, setup guide

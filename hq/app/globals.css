@@ -85,3 +85,23 @@ table.data td select, table.data td input { padding: 4px 6px; font-size: 12px; }
 }
 .panel { background: var(--white); height: 100%; overflow-y: auto; padding: 16px 18px; border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(20,35,28,.08); }
 .leaflet-container { font-family: var(--font); background: #EDE9E1; }
+
+/* closer phone app */
+.closer { max-width: 560px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; background: var(--ivory); }
+.chead { position: sticky; top: 0; z-index: 1000; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: var(--ivory); border-bottom: 1px solid var(--line); }
+.cbody { flex: 1; padding: 12px 14px 90px; }
+.cnav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: center; background: var(--white); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 1000; }
+.ctab { flex: 1; max-width: 186px; text-align: center; padding: 14px 6px; font-weight: 700; color: var(--ink-3); text-decoration: none; }
+.ctab.on { color: var(--green); box-shadow: inset 0 3px 0 var(--green); }
+.counter { flex: 1; text-align: center; padding: 10px 6px; }
+.counter .v { font-size: 22px; font-weight: 800; }
+.counter .l { font-size: 11px; color: var(--ink-3); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.stop { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--ivory-2); text-decoration: none; color: var(--ink); background: var(--white); width: 100%; border-left: 0; border-right: 0; border-top: 0; text-align: left; cursor: pointer; }
+.stop .n { width: 28px; height: 28px; border-radius: 14px; background: var(--green); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 12px; flex: none; }
+.stop.done .n { background: var(--ink-3); }
+.stop.done { opacity: .6; }
+.outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.outcome { padding: 14px 8px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--white); font-weight: 700; font-size: 14px; cursor: pointer; color: var(--ink); }
+.outcome.on { border-color: var(--green); background: var(--green); color: #fff; }
+.outcome.hot.on { border-color: var(--coral); background: var(--coral); }
+.bigbtn { width: 100%; padding: 16px; font-size: 16px; border-radius: 14px; }
