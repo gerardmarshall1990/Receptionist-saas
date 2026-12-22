@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" role="img" aria-label="Plus One Homes">
+  <!-- Placeholder wordmark until the design/ logo file is added -->
+  <rect x="2" y="6" width="36" height="36" rx="9" fill="#1F4D3A"/>
+  <path d="M20 14v20M10 24h20" stroke="#F2694B" stroke-width="5" stroke-linecap="round"/>
+  <text x="48" y="31" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="21" font-weight="800" fill="#14231C">Plus One<tspan fill="#B8432A" font-weight="600"> Homes</tspan></text>
+</svg>

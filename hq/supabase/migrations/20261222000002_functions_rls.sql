@@ -100,6 +100,9 @@ begin
   if tg_op = 'UPDATE' and new.status <> 'new' and old.status = 'new' and new.first_contact_at is null then
     new.first_contact_at := now();
   end if;
+  if tg_op = 'UPDATE' and new.assigned_closer is distinct from old.assigned_closer then
+    new.assigned_at := now();
+  end if;
   return new;
 end $$;
 create trigger lead_first_contact before update on public.leads for each row execute function public.on_lead_change();

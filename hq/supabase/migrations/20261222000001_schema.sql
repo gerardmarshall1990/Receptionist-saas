@@ -131,6 +131,7 @@ create table public.leads (
   assigned_closer uuid references public.profiles (id) on delete set null,
   notes text,
   created_at timestamptz not null default now(),
+  assigned_at timestamptz default now(),               -- when the current closer got it (overdue clock starts here)
   first_contact_at timestamptz
 );
 create index on public.leads (assigned_closer);

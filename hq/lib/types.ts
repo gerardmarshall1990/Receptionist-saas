@@ -1,0 +1,48 @@
+import type { FinanceSettings } from "./finance";
+
+export type Role = "admin" | "closer";
+export interface Profile {
+  id: string; name: string; phone: string | null; email: string | null; role: Role; active: boolean;
+  commission_per_sale: number; created_at: string;
+}
+export interface Settings extends FinanceSettings {
+  id: 1; our_fee: number; contact_phone: string; website: string; overdue_hours: number; closer_route_size: number;
+  updated_at: string;
+}
+export interface Campaign { id: string; name: string; tier: string; area: string | null; start_date: string | null; end_date: string | null; target_sales: number }
+export interface Territory { id: string; name: string; polygon: GeoJSONPolygon | null; closer_id: string | null; campaign_id: string | null; colour: string }
+export interface GeoJSONPolygon { type: "Polygon"; coordinates: [number, number][][] }
+
+export const ACTIVITY_TYPES = [
+  "flyer_delivered", "knocked", "no_answer", "not_interested", "renting_landlord_pack", "no_hawkers",
+  "lead", "visit_booked", "signed", "admin_note",
+] as const;
+export type ActivityType = (typeof ACTIVITY_TYPES)[number];
+export const ACTIVITY_LABEL: Record<ActivityType, string> = {
+  flyer_delivered: "Flyer delivered", knocked: "Knocked · spoke", no_answer: "No answer", not_interested: "Not interested",
+  renting_landlord_pack: "Renting · landlord pack", no_hawkers: "No hawkers", lead: "Lead", visit_booked: "Visit booked",
+  signed: "Signed", admin_note: "Admin note",
+};
+export const SITE_STATUSES = ["new", ...ACTIVITY_TYPES.filter((t) => t !== "admin_note")] as const;
+export const STATUS_LABEL: Record<string, string> = { new: "Not yet visited", ...ACTIVITY_LABEL };
+
+export const LEAD_SOURCES = ["qr", "door", "ad", "referral", "property_manager"] as const;
+export const SOURCE_LABEL: Record<string, string> = { qr: "QR code", door: "Door", ad: "Ad", referral: "Referral", property_manager: "Property manager" };
+export const LEAD_STATUSES = ["new", "contacted", "visit_booked", "won", "lost"] as const;
+export const LEAD_STATUS_LABEL: Record<string, string> = { new: "New", contacted: "Contacted", visit_booked: "Visit booked", won: "Won", lost: "Lost" };
+export const DEAL_STAGES = ["signed", "in_finance", "approved", "funded", "cancelled"] as const;
+export const DEAL_STAGE_LABEL: Record<string, string> = { signed: "Signed", in_finance: "In finance", approved: "Approved", funded: "Funded", cancelled: "Cancelled" };
+
+export const AREAS = ["Henderson", "West Auckland", "North Shore", "Central", "East", "South"] as const;
+
+/** Columns a site row carries (subset used in the UI). */
+export interface SiteRow {
+  site_id: string; address: string; suburb: string; area: string; tier: string; site_m2: number; zone: string;
+  title_type: string; legal_description: string; sa2: string; lat: number; lon: number;
+  fits_3bed: boolean; fits_2bed: boolean; crane_needed_3bed: boolean | null; crane_needed_2bed: boolean | null;
+  footprint_3bed: string | null; footprint_2bed: string | null; access_m_3bed: number | null; access_m_2bed: number | null;
+  rent_3bed_median: number | null; rent_2bed_median: number | null; rent_3bed_source: string | null; rent_2bed_source: string | null;
+  bonds_3bed: number | null; bonds_2bed: number | null; outline_classes: string | null;
+  territory_id: string | null; status: string; assigned_closer: string | null; last_activity_at: string | null;
+  do_not_knock: boolean; has_lead: boolean; geomaps: string | null; satellite: string | null;
+}

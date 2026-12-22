@@ -10,7 +10,7 @@ $$;
 
 -- Compact map payload: one array per site, so ~44k points stay a few MB.
 -- [site_id, lat, lon, tier(1|2), status, territory_id, assigned_closer, area, suburb, fits_3bed, crane_3bed,
---  crane_2bed, has_lead, do_not_knock, last_activity_epoch, site_m2, rent3_median, rent2_median]
+--  crane_2bed, has_lead, do_not_knock, last_activity_epoch, site_m2, rent3_median, rent2_median, fits_2bed]
 create or replace function public.map_points() returns jsonb
 language sql stable set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_array(
@@ -18,7 +18,7 @@ language sql stable set search_path = public as $$
     s.status, s.territory_id, s.assigned_closer, s.area, s.suburb, s.fits_3bed, coalesce(s.crane_needed_3bed, false),
     coalesce(s.crane_needed_2bed, false), s.has_lead, s.do_not_knock,
     case when s.last_activity_at is null then null else floor(extract(epoch from s.last_activity_at)) end,
-    round(s.site_m2), s.rent_3bed_median, s.rent_2bed_median)), '[]'::jsonb)
+    round(s.site_m2), s.rent_3bed_median, s.rent_2bed_median, s.fits_2bed)), '[]'::jsonb)
   from sites s
 $$;
 
@@ -125,13 +125,13 @@ begin
         (select count(*) from v where v.closer_id = p.id) visits,
         (select count(*) from d where d.closer_id = p.id and d.signed_at >= since and d.stage <> 'cancelled') signed,
         (select count(*) from leads ol where ol.assigned_closer = p.id and ol.status = 'new' and ol.first_contact_at is null
-           and ol.created_at < now() - make_interval(hours => od)) overdue,
+           and coalesce(ol.assigned_at, ol.created_at) < now() - make_interval(hours => od)) overdue,
         (select max(created_at) from activities aa where aa.closer_id = p.id) last_seen
       from profiles p where p.id = any (cids)) r),
     'overdue', (select coalesce(jsonb_agg(o order by o.created_at), '[]') from (
-      select ol.id, ol.name, ol.phone, ol.source, ol.created_at, ol.assigned_closer, ol.site_id, s.address, s.suburb
+      select ol.id, ol.name, ol.phone, ol.source, ol.created_at, ol.assigned_at, ol.assigned_closer, ol.site_id, s.address, s.suburb
       from leads ol left join sites s using (site_id)
-      where ol.status = 'new' and ol.first_contact_at is null and ol.created_at < now() - make_interval(hours => od)
+      where ol.status = 'new' and ol.first_contact_at is null and coalesce(ol.assigned_at, ol.created_at) < now() - make_interval(hours => od)
         and (p_campaign is null or ol.site_id in (select unnest(sids)) or ol.assigned_closer in (select unnest(cids)))
       limit 200) o),
     'feed', (select coalesce(jsonb_agg(f order by f.created_at desc), '[]') from (
@@ -233,3 +233,10 @@ do $$ begin
       using (bucket_id = 'downloads' and public.is_admin());
   end if;
 end $$;
+
+-- full rows for a set of ids (POST body, so thousands of ids are fine); RLS applies
+create or replace function public.sites_by_ids(ids text[]) returns setof public.sites
+language sql stable set search_path = public as $$
+  select * from sites where site_id = any (ids) order by site_id
+$$;
+revoke execute on function public.sites_by_ids(text[]) from anon;

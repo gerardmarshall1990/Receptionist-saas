@@ -223,3 +223,18 @@ describe("territory progress", () => {
     expect(alice).toMatchObject({ sites: 2, flyered: 1, knocked: 1, leads: 1, visits: 1, signed: 1 });
   });
 });
+
+describe("overdue leads", () => {
+  it("count from assignment, and reassigning restarts the clock without touching created_at", async () => {
+    await db.query("update settings set overdue_hours = 1");
+    const { rows: [l] } = await db.query(`insert into leads (site_id, source, name, phone, assigned_closer, created_at, assigned_at)
+      values ('A2', 'ad', 'Old', '0211', $1, now() - interval '3 hours', now() - interval '3 hours') returning id, created_at`, [ALICE]);
+    let [{ d }] = await as(ADMIN, "select dashboard(null, null) as d");
+    expect(d.overdue.map((o: any) => o.id)).toContain(l.id);
+    await as(ADMIN, "update leads set assigned_closer = $1 where id = $2", [BOB, l.id]);
+    [{ d }] = await as(ADMIN, "select dashboard(null, null) as d");
+    expect(d.overdue.map((o: any) => o.id)).not.toContain(l.id);
+    const after = (await db.query("select created_at from leads where id = $1", [l.id])).rows[0];
+    expect(+after.created_at).toBe(+l.created_at);
+  });
+});

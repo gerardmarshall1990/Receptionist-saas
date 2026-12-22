@@ -3,9 +3,9 @@
 - [x] 0. Project scaffold (Next.js App Router + TypeScript), site plan export (`scripts/export_plans.py` → `data/plans.jsonl.gz`)
 - [x] 1. Database: migrations in `supabase/migrations/`, Row Level Security, RPCs; permission tests on local Postgres (23 passing)
 - [x] 2. Finance maths (`lib/finance.ts`) + tests; territory split (`lib/territory.ts`) + tests
-- [ ] 3. Admin map
-- [ ] 4. Territories
-- [ ] 5. Dashboard
+- [x] 3. Admin map
+- [x] 4. Territories
+- [x] 5. Dashboard
 - [ ] 6. Leads, deals, team, settings
 - [ ] 7. Closer phone app (PWA, offline queue)
 - [ ] 8. Offers, mailers, QR page
