@@ -1,6 +1,6 @@
 # Leads engine status (GCP VM `alphacall-leads`)
 
-Updated 2026-12-22 22:00 UTC, hourly by `deploy/gcp/status.sh`. Counts only: no contact data.
+Updated 2026-12-22 23:01 UTC, hourly by `deploy/gcp/status.sh`. Counts only: no contact data.
 
 - **Phase now:** `phase-5-tier2-crawl`
 - **Phases done:** phase-1-us-load, phase-2-us-crawl, phase-3-ca-fix, phase-4-tier2-load
