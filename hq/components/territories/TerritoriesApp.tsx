@@ -18,9 +18,9 @@ const OUTCOME_COLOUR: Partial<Record<ActivityType, string>> = {
 };
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "—");
 
-export default function TerritoriesApp({ initialTerritories, closers, campaigns: initialCampaigns }: { initialTerritories: Territory[]; closers: Profile[]; campaigns: Campaign[] }) {
+export default function TerritoriesApp({ initialTerritories, closers, campaigns: initialCampaigns, trailCloser: trailInit }: { initialTerritories: Territory[]; closers: Profile[]; campaigns: Campaign[]; trailCloser?: string }) {
   const sb = supabaseBrowser();
-  const [tab, setTab] = useState<"territories" | "trails">("territories");
+  const [tab, setTab] = useState<"territories" | "trails">(trailInit ? "trails" : "territories");
   const [territories, setTerritories] = useState(initialTerritories);
   const [campaigns, setCampaigns] = useState(initialCampaigns);
   const [campaign, setCampaign] = useState<string>(initialCampaigns[0]?.id ?? "");
@@ -35,7 +35,7 @@ export default function TerritoriesApp({ initialTerritories, closers, campaigns:
   const [editPoly, setEditPoly] = useState<GeoJSONPolygon | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [msg, setMsg] = useState("");
-  const [trailCloser, setTrailCloser] = useState(closers.find((c) => c.role === "closer")?.id ?? "");
+  const [trailCloser, setTrailCloser] = useState(trailInit ?? closers.find((c) => c.role === "closer")?.id ?? "");
   const [trailDay, setTrailDay] = useState(new Date().toLocaleDateString("en-CA"));
   const [trail, setTrail] = useState<(TrailStop & { address: string })[]>([]);
 

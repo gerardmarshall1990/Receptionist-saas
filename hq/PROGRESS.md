@@ -6,7 +6,7 @@
 - [x] 3. Admin map
 - [x] 4. Territories
 - [x] 5. Dashboard
-- [ ] 6. Leads, deals, team, settings
+- [x] 6. Leads, deals, team, settings
 - [ ] 7. Closer phone app (PWA, offline queue)
 - [ ] 8. Offers, mailers, QR page
 - [ ] 9. Downloads (PDF + CSV, background jobs)
