@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HQ map</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#1F4D3A;text-decoration:none}a:hover{color:#14231C}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-wrap: wrap; background: #F7F4EE; font-family: 'Plus Jakarta Sans', Inter, sans-serif; color: #14231C">
+  <nav aria-label="Main" style="flex: 1 1 220px; max-width: 240px; background: #14231C; color: #E4EEE8; padding: 22px 16px; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 8px 22px">
+      <svg width="36" height="28" viewBox="0 0 52 40" aria-hidden="true"><path d="M3 20 L15 9 L27 20 V36 H3 Z" fill="none" stroke="#F7F4EE" stroke-width="3" stroke-linejoin="round"/><path d="M21 23 L31 14 L41 23 V36 H27" fill="none" stroke="#F7F4EE" stroke-width="3" stroke-linejoin="round"/><path d="M44 4 V16 M38 10 H50" stroke="#F2694B" stroke-width="3.5" stroke-linecap="round"/></svg>
+      <div style="font-weight: 800; font-size: 17px; color: #F7F4EE">Plus One HQ</div>
+    </div>
+    <a href="Main.dc.html" style="display: block; padding: 11px 12px; border-radius: 10px; background: #1F4D3A; color: #F7F4EE; font-weight: 700; font-size: 14px">Map</a>
+    <a href="Dashboard.dc.html" style="display: block; padding: 11px 12px; border-radius: 10px; color: #CFE3D8; font-size: 14px">Dashboard</a>
+    <a href="Territories.dc.html" style="display: block; padding: 11px 12px; border-radius: 10px; color: #CFE3D8; font-size: 14px">Territories</a>
+    <a href="#" style="display: block; padding: 11px 12px; border-radius: 10px; color: #CFE3D8; font-size: 14px">Leads</a>
+    <a href="#" style="display: block; padding: 11px 12px; border-radius: 10px; color: #CFE3D8; font-size: 14px">Offers and mailers</a>
+    <a href="#" style="display: block; padding: 11px 12px; border-radius: 10px; color: #CFE3D8; font-size: 14px">Settings</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 16px 24px; background: #FFFFFF; border-bottom: 1px solid #E2DCD0">
+      <label for="q" style="position: absolute; left: -9999px">Search address or suburb</label>
+      <input id="q" placeholder="Search address or suburb" style="flex: 1 1 280px; height: 44px; border: 1px solid #CFC8BA; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 15px; background: #F7F4EE">
+      <button style="height: 40px; padding: 0 14px; border-radius: 99px; border: 0; background: #1F4D3A; color: #F7F4EE; font: inherit; font-size: 13px; font-weight: 700">Tier 1 · 13,317</button>
+      <button style="height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid #CFC8BA; background: #FFFFFF; font: inherit; font-size: 13px">Tier 2 · 30,472</button>
+      <button style="height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid #CFC8BA; background: #FFFFFF; font: inherit; font-size: 13px">Area: All</button>
+      <button style="height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid #CFC8BA; background: #FFFFFF; font: inherit; font-size: 13px">Fits 3-bed</button>
+      <button style="height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid #CFC8BA; background: #FFFFFF; font: inherit; font-size: 13px">Crane: any</button>
+      <button style="height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid #CFC8BA; background: #FFFFFF; font: inherit; font-size: 13px">Status: any</button>
+    </div>
+
+    <div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 780px">
+      <div style="flex: 999 1 520px; min-width: 0; position: relative; background: #DCE7E1; overflow: hidden">
+        <svg viewBox="0 0 900 780" preserveAspectRatio="xMidYMid slice" style="position: absolute; inset: 0; width: 100%; height: 100%" role="img" aria-label="Map of Auckland with Tier 1 and Tier 2 sites">
+          <rect width="900" height="780" fill="#BFD6E2"/>
+          <path d="M120 0 L330 0 L360 90 L430 120 L470 210 L560 230 L600 320 L700 360 L760 470 L900 500 L900 780 L380 780 L340 690 L250 640 L220 560 L140 520 L110 430 L160 350 L120 260 L150 160 Z" fill="#EEF2EC"/>
+          <path d="M360 90 L380 0 L520 0 L500 80 L430 120 Z" fill="#EEF2EC"/>
+          <path d="M150 300 C260 320 330 280 420 330 S600 380 700 420" stroke="#FFFFFF" stroke-width="5" fill="none"/>
+          <path d="M300 120 C320 260 360 420 420 560 S480 720 520 780" stroke="#FFFFFF" stroke-width="5" fill="none"/>
+          <path d="M150 300 C260 320 330 280 420 330 S600 380 700 420" stroke="#F3C98B" stroke-width="2.5" fill="none"/>
+          <path d="M300 120 C320 260 360 420 420 560 S480 720 520 780" stroke="#F3C98B" stroke-width="2.5" fill="none"/>
+          <g fill="#5B8DD6" opacity="0.75"><circle cx="210" cy="380" r="4"/><circle cx="240" cy="420" r="4"/><circle cx="330" cy="200" r="4"/><circle cx="380" cy="160" r="4"/><circle cx="460" cy="400" r="4"/><circle cx="520" cy="430" r="4"/><circle cx="610" cy="470" r="4"/><circle cx="660" cy="520" r="4"/><circle cx="560" cy="610" r="4"/><circle cx="480" cy="660" r="4"/><circle cx="300" cy="560" r="4"/><circle cx="410" cy="250" r="4"/><circle cx="700" cy="600" r="4"/><circle cx="260" cy="470" r="4"/></g>
+          <g fill="#1F4D3A"><circle cx="230" cy="400" r="5.5"/><circle cx="270" cy="440" r="5.5"/><circle cx="200" cy="450" r="5.5"/><circle cx="350" cy="180" r="5.5"/><circle cx="400" cy="210" r="5.5"/><circle cx="440" cy="380" r="5.5"/><circle cx="490" cy="450" r="5.5"/><circle cx="580" cy="480" r="5.5"/><circle cx="640" cy="560" r="5.5"/><circle cx="520" cy="640" r="5.5"/><circle cx="450" cy="700" r="5.5"/><circle cx="330" cy="600" r="5.5"/><circle cx="600" cy="420" r="5.5"/><circle cx="380" cy="470" r="5.5"/><circle cx="250" cy="520" r="5.5"/></g>
+          <circle cx="250" cy="470" r="11" fill="#F2694B" stroke="#FFFFFF" stroke-width="3"/>
+          <text x="170" y="350" font-size="14" font-weight="700" fill="#4A5A52" font-family="Plus Jakarta Sans, sans-serif">Henderson</text>
+          <text x="330" y="150" font-size="14" font-weight="700" fill="#4A5A52" font-family="Plus Jakarta Sans, sans-serif">North Shore</text>
+          <text x="440" y="350" font-size="14" font-weight="700" fill="#4A5A52" font-family="Plus Jakarta Sans, sans-serif">Central</text>
+          <text x="640" y="450" font-size="14" font-weight="700" fill="#4A5A52" font-family="Plus Jakarta Sans, sans-serif">East</text>
+          <text x="500" y="690" font-size="14" font-weight="700" fill="#4A5A52" font-family="Plus Jakarta Sans, sans-serif">South</text>
+        </svg>
+
+        <div style="position: absolute; left: 270px; top: 300px; width: 300px; background: #FFFFFF; border-radius: 14px; box-shadow: 0 10px 30px rgba(20,35,28,0.2); padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; gap: 8px; align-items: baseline"><div style="font-weight: 800; font-size: 15px">24 Example Road</div><div style="font-size: 11px; font-weight: 700; color: #F7F4EE; background: #1F4D3A; padding: 3px 8px; border-radius: 99px">Tier 1</div></div>
+          <div style="font-size: 12px; color: #4A5A52">Glen Eden · 1,015 m² · crane needed</div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+            <div style="background: #FDE6DF; border-radius: 10px; padding: 10px"><div style="font-size: 11px; font-weight: 700">3-bed · best</div><div style="font-size: 12px; color: #2E3B35; margin-top: 4px">Rent $677 · Loan $421</div><div style="font-size: 20px; font-weight: 800; color: #B8432A">+$256/wk</div></div>
+            <div style="background: #EEF2EC; border-radius: 10px; padding: 10px"><div style="font-size: 11px; font-weight: 700">2-bed</div><div style="font-size: 12px; color: #2E3B35; margin-top: 4px">Rent $553 · Loan $328</div><div style="font-size: 20px; font-weight: 800; color: #1F4D3A">+$225/wk</div></div>
+          </div>
+        </div>
+
+        <div style="position: absolute; left: 20px; bottom: 20px; background: #FFFFFF; border-radius: 10px; padding: 10px 14px; display: flex; gap: 16px; font-size: 12px">
+          <div style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 99px; background: #1F4D3A"></span>Tier 1</div>
+          <div style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 99px; background: #5B8DD6"></span>Tier 2</div>
+          <div style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 99px; background: #F2694B"></span>Selected</div>
+        </div>
+      </div>
+
+      <aside style="flex: 1 1 340px; max-width: 380px; background: #FFFFFF; border-left: 1px solid #E2DCD0; padding: 22px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+        <div>
+          <div style="font-size: 12px; font-weight: 700; color: #B8432A">Selected site</div>
+          <h1 style="margin: 4px 0 0; font-size: 24px; line-height: 1.15; font-weight: 800; color: #1F4D3A">24 Example Road, Glen Eden</h1>
+          <div style="font-size: 13px; color: #4A5A52; margin-top: 4px">West Auckland · Territory W1 · Closer: Aroha</div>
+        </div>
+        <div style="background: #EEF5F0; border-radius: 12px; height: 140px; display: flex; align-items: center; justify-content: center">
+          <svg viewBox="0 0 300 120" width="280" height="112" aria-label="Site plan thumbnail" role="img"><rect x="10" y="15" width="280" height="90" fill="#FFFFFF" stroke="#1F4D3A" stroke-width="2"/><rect x="20" y="25" width="260" height="70" fill="none" stroke="#7A8F84" stroke-dasharray="5 4"/><rect x="40" y="30" width="80" height="60" fill="#CFD8D2"/><rect x="200" y="42" width="64" height="34" fill="#F2694B"/></svg>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; font-size: 13px">
+          <div style="color: #4A5A52">Status</div><div style="font-weight: 700">Flyer delivered</div>
+          <div style="color: #4A5A52">All-in 3-bed</div><div style="font-weight: 700">$249,000</div>
+          <div style="color: #4A5A52">All-in 2-bed</div><div style="font-weight: 700">$194,000</div>
+          <div style="color: #4A5A52">Rent source</div><div style="font-weight: 700">Fruitvale SA2</div>
+        </div>
+        <button style="height: 48px; border: 0; border-radius: 12px; background: #F2694B; color: #14231C; font: inherit; font-size: 15px; font-weight: 800">Generate offer (PDF)</button>
+        <button style="height: 44px; border: 1px solid #CFC8BA; border-radius: 12px; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700">Assign or reassign closer</button>
+        <div style="border-top: 1px solid #E2DCD0; padding-top: 14px; font-size: 13px; display: flex; flex-direction: column; gap: 8px">
+          <div style="font-weight: 700">Activity</div>
+          <div style="color: #2E3B35">Flyer delivered · 14 Jan, 4:12 pm · GPS checked</div>
+          <div style="color: #2E3B35">Added to route W1-07 · 12 Jan</div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

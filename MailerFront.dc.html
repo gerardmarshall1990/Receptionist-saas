@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mailer front</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#1F4D3A}a:hover{color:#14231C}
+</style>
+</helmet>
+<div style="width: 559px; height: 794px; box-sizing: border-box; background: #1F4D3A; font-family: 'Plus Jakarta Sans', Inter, sans-serif; color: #F7F4EE; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 40px 44px 0; display: flex; align-items: center; justify-content: space-between">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <svg width="42" height="32" viewBox="0 0 52 40" aria-hidden="true"><path d="M3 20 L15 9 L27 20 V36 H3 Z" fill="none" stroke="#F7F4EE" stroke-width="3" stroke-linejoin="round"/><path d="M21 23 L31 14 L41 23 V36 H27" fill="none" stroke="#F7F4EE" stroke-width="3" stroke-linejoin="round"/><path d="M44 4 V16 M38 10 H50" stroke="#F2694B" stroke-width="3.5" stroke-linecap="round"/></svg>
+      <div style="font-weight: 800; font-size: 18px">Plus One Homes</div>
+    </div>
+  </div>
+
+  <div style="padding: 40px 44px 0; display: flex; flex-direction: column; gap: 16px">
+    <div style="font-size: 15px; color: #CFE3D8">For the homeowner at</div>
+    <div style="font-size: 24px; font-weight: 700; line-height: 1.2">12 Example Street, Glen Eden</div>
+    <h1 style="margin: 8px 0 0; font-size: 60px; line-height: 1.0; font-weight: 800; letter-spacing: -2px">Your section fits a granny flat.</h1>
+  </div>
+
+  <div style="margin: 32px 44px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+    <div style="background: #F7F4EE; color: #14231C; border-radius: 14px; padding: 18px">
+      <div style="font-size: 13px; color: #4A5A52">Upfront</div>
+      <div style="font-size: 42px; font-weight: 800; letter-spacing: -1px; color: #1F4D3A">$0</div>
+    </div>
+    <div style="background: #F2694B; color: #14231C; border-radius: 14px; padding: 18px">
+      <div style="font-size: 13px">Left after repayments</div>
+      <div style="font-size: 42px; font-weight: 800; letter-spacing: -1px">+$256<span style="font-size: 16px">/wk</span></div>
+    </div>
+  </div>
+
+  <div style="margin: 18px 44px 0; font-size: 15px; line-height: 1.5; color: #E4EEE8">A 3-bedroom home behind yours can lift your property's value and earns rent that covers the loan. Your site plan is on the back.</div>
+
+  <svg viewBox="0 0 559 170" width="559" height="170" style="position: absolute; left: 0; bottom: 64px" aria-hidden="true">
+    <rect x="0" y="130" width="559" height="40" fill="#173D2E"/>
+    <path d="M60 130 V82 L130 36 L200 82 V130 Z" fill="#F7F4EE"/>
+    <rect x="112" y="96" width="30" height="34" fill="#1F4D3A"/>
+    <path d="M300 130 V92 L362 56 L424 92 V130 Z" fill="#F2694B"/>
+    <rect x="348" y="100" width="26" height="30" fill="#14231C"/>
+    <path d="M480 30 V74 M458 52 H502" stroke="#F2694B" stroke-width="9" stroke-linecap="round"/>
+  </svg>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: #173D2E; display: flex; align-items: center; justify-content: space-between; padding: 0 44px; box-sizing: border-box; font-size: 12px; color: #CFE3D8">
+    <div>Renting? Please pass this to your landlord.</div>
+    <div>Estimates only</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":559,"height":794}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

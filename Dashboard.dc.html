@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HQ dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#1F4D3A;text-decoration:none}a:hover{color:#14231C}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-wrap: wrap; background: #F7F4EE; font-family: 'Plus Jakarta Sans', Inter, sans-serif; color: #14231C">
+  <nav aria-label="Main" style="flex: 1 1 220px; max-width: 240px; background: #14231C; color: #E4EEE8; padding: 22px 16px; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 8px 22px">
+      <svg width="36" height="28" viewBox="0 0 52 40" aria-hidden="true"><path d="M3 20 L15 9 L27 20 V36 H3 Z" fill="none" stroke="#F7F4EE" stroke-width="3" stroke-linejoin="round"/><path d="M21 23 L31 14 L41 23 V36 H27" fill="none" stroke="#F7F4EE" stroke-width="3" stroke-linejoin="round"/><path d="M44 4 V16 M38 10 H50" stroke="#F2694B" stroke-width="3.5" stroke-linecap="round"/></svg>
+      <div style="font-weight: 800; font-size: 17px; color: #F7F4EE">Plus One HQ</div>
+    </div>
+    <a href="Main.dc.html" style="display: block; padding: 11px 12px; border-radius: 10px; color: #CFE3D8; font-size: 14px">Map</a>
+    <a href="Dashboard.dc.html" style="display: block; padding: 11px 12px; border-radius: 10px; background: #1F4D3A; color: #F7F4EE; font-weight: 700; font-size: 14px">Dashboard</a>
+    <a href="Territories.dc.html" style="display: block; padding: 11px 12px; border-radius: 10px; color: #CFE3D8; font-size: 14px">Territories</a>
+    <a href="#" style="display: block; padding: 11px 12px; border-radius: 10px; color: #CFE3D8; font-size: 14px">Leads</a>
+    <a href="#" style="display: block; padding: 11px 12px; border-radius: 10px; color: #CFE3D8; font-size: 14px">Offers and mailers</a>
+    <a href="#" style="display: block; padding: 11px 12px; border-radius: 10px; color: #CFE3D8; font-size: 14px">Settings</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+      <div>
+        <div style="font-size: 13px; font-weight: 700; color: #B8432A">Tier 1 campaign · week 4 of 6 · sample data</div>
+        <h1 style="margin: 4px 0 0; font-size: 34px; line-height: 1.1; font-weight: 800; color: #1F4D3A">31 signed, 7 ahead of plan</h1>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button style="height: 40px; padding: 0 14px; border-radius: 99px; border: 0; background: #1F4D3A; color: #F7F4EE; font: inherit; font-size: 13px; font-weight: 700">This week</button>
+        <button style="height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid #CFC8BA; background: #FFFFFF; font: inherit; font-size: 13px">Campaign</button>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px">
+      <div style="background: #FFFFFF; border: 1px solid #E2DCD0; border-radius: 14px; padding: 16px"><div style="font-size: 12px; color: #4A5A52">Flyers delivered</div><div style="font-size: 28px; font-weight: 800">8,940</div><div style="font-size: 12px; color: #2F6B4F">67% of Tier 1</div></div>
+      <div style="background: #FFFFFF; border: 1px solid #E2DCD0; border-radius: 14px; padding: 16px"><div style="font-size: 12px; color: #4A5A52">Doors knocked</div><div style="font-size: 28px; font-weight: 800">6,215</div><div style="font-size: 12px; color: #2F6B4F">+1,480 this week</div></div>
+      <div style="background: #FFFFFF; border: 1px solid #E2DCD0; border-radius: 14px; padding: 16px"><div style="font-size: 12px; color: #4A5A52">Leads</div><div style="font-size: 28px; font-weight: 800">402</div><div style="font-size: 12px; color: #2F6B4F">QR 168 · door 234</div></div>
+      <div style="background: #FFFFFF; border: 1px solid #E2DCD0; border-radius: 14px; padding: 16px"><div style="font-size: 12px; color: #4A5A52">Visits booked</div><div style="font-size: 28px; font-weight: 800">176</div><div style="font-size: 12px; color: #2F6B4F">44% of leads</div></div>
+      <div style="background: #1F4D3A; color: #F7F4EE; border-radius: 14px; padding: 16px"><div style="font-size: 12px">Signed</div><div style="font-size: 28px; font-weight: 800">31</div><div style="font-size: 12px; color: #CFE3D8">12 in finance</div></div>
+      <div style="background: #F2694B; border-radius: 14px; padding: 16px"><div style="font-size: 12px">Fees to come</div><div style="font-size: 28px; font-weight: 800">$713k</div><div style="font-size: 12px">31 × ~$23k</div></div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px">
+      <div style="flex: 2 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E2DCD0; border-radius: 16px; padding: 20px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 18px; font-weight: 800">Closers</h2><div style="font-size: 12px; color: #4A5A52">Sorted by signed</div></div>
+        <div style="overflow-x: auto; margin-top: 10px">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 520px">
+          <thead><tr style="text-align: left; color: #4A5A52; font-size: 12px"><th style="padding: 8px 0; border-bottom: 2px solid #1F4D3A; font-weight: 600">Closer</th><th style="border-bottom: 2px solid #1F4D3A; font-weight: 600">Territory</th><th style="border-bottom: 2px solid #1F4D3A; font-weight: 600; text-align: right">Knocked</th><th style="border-bottom: 2px solid #1F4D3A; font-weight: 600; text-align: right">Leads</th><th style="border-bottom: 2px solid #1F4D3A; font-weight: 600; text-align: right">Visits</th><th style="border-bottom: 2px solid #1F4D3A; font-weight: 600; text-align: right">Signed</th><th style="border-bottom: 2px solid #1F4D3A; font-weight: 600; text-align: right">Overdue</th></tr></thead>
+          <tbody>
+            <tr><td style="padding: 10px 0; border-bottom: 1px solid #E2DCD0; font-weight: 700">Aroha</td><td style="border-bottom: 1px solid #E2DCD0">West W1</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">842</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">58</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">27</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0; font-weight: 800; color: #1F4D3A">6</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">0</td></tr>
+            <tr><td style="padding: 10px 0; border-bottom: 1px solid #E2DCD0; font-weight: 700">Sam</td><td style="border-bottom: 1px solid #E2DCD0">North Shore N1</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">790</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">51</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">22</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0; font-weight: 800; color: #1F4D3A">5</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">1</td></tr>
+            <tr><td style="padding: 10px 0; border-bottom: 1px solid #E2DCD0; font-weight: 700">Priya</td><td style="border-bottom: 1px solid #E2DCD0">Central C1</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">701</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">44</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">20</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0; font-weight: 800; color: #1F4D3A">4</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">0</td></tr>
+            <tr><td style="padding: 10px 0; border-bottom: 1px solid #E2DCD0; font-weight: 700">Mana</td><td style="border-bottom: 1px solid #E2DCD0">South S1</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">655</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">39</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">17</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0; font-weight: 800; color: #1F4D3A">4</td><td style="text-align: right; border-bottom: 1px solid #E2DCD0">2</td></tr>
+            <tr><td style="padding: 10px 0; font-weight: 700">Jordan</td><td>East E1</td><td style="text-align: right">402</td><td style="text-align: right">18</td><td style="text-align: right">6</td><td style="text-align: right; font-weight: 800; color: #B8432A">1</td><td style="text-align: right; font-weight: 800; color: #B8432A">5</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+
+      <div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #FFFFFF; border: 1px solid #E2DCD0; border-radius: 16px; padding: 20px">
+          <h2 style="margin: 0 0 12px; font-size: 18px; font-weight: 800">Pipeline</h2>
+          <div style="display: flex; flex-direction: column; gap: 9px; font-size: 13px">
+            <div><div style="display: flex; justify-content: space-between"><span>Leads</span><span style="font-weight: 700">402</span></div><div style="height: 10px; background: #9CC2AA; border-radius: 4px; width: 100%; margin-top: 4px"></div></div>
+            <div><div style="display: flex; justify-content: space-between"><span>Visits</span><span style="font-weight: 700">176</span></div><div style="height: 10px; background: #5E9A78; border-radius: 4px; width: 44%; margin-top: 4px"></div></div>
+            <div><div style="display: flex; justify-content: space-between"><span>Signed</span><span style="font-weight: 700">31</span></div><div style="height: 10px; background: #1F4D3A; border-radius: 4px; width: 8%; margin-top: 4px"></div></div>
+            <div><div style="display: flex; justify-content: space-between"><span>In finance</span><span style="font-weight: 700">12</span></div><div style="height: 10px; background: #F2694B; border-radius: 4px; width: 3%; margin-top: 4px"></div></div>
+            <div><div style="display: flex; justify-content: space-between"><span>Funded</span><span style="font-weight: 700">4</span></div><div style="height: 10px; background: #B8432A; border-radius: 4px; width: 1%; margin-top: 4px"></div></div>
+          </div>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #E2DCD0; border-radius: 16px; padding: 20px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 18px; font-weight: 800">Overdue leads</h2><span style="font-size: 12px; font-weight: 700; color: #B8432A">8 over 24 h</span></div>
+          <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px; font-size: 13px">
+            <div style="display: flex; justify-content: space-between; gap: 8px; align-items: center"><div><div style="font-weight: 700">9 Sample Place, Howick</div><div style="color: #4A5A52">QR lead · Jordan · 31 h</div></div><button style="height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #CFC8BA; background: #FFFFFF; font: inherit; font-size: 12px; font-weight: 700">Reassign</button></div>
+            <div style="display: flex; justify-content: space-between; gap: 8px; align-items: center"><div><div style="font-weight: 700">41 Sample Avenue, Pakuranga</div><div style="color: #4A5A52">Door lead · Jordan · 27 h</div></div><button style="height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #CFC8BA; background: #FFFFFF; font: inherit; font-size: 12px; font-weight: 700">Reassign</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
