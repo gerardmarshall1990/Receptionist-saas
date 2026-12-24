@@ -9,8 +9,10 @@ Two entry points:
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
+import shutil
 import uuid
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
@@ -421,6 +423,221 @@ def to_csv(records: list[dict[str, Any]]) -> str:
     return buf.getvalue()
 
 
+@dataclass
+class _Cand:
+    """One business on the gate's candidate list (a Band 1 pass, a blocked or pending tier >= B
+    candidate, or Band 2), with everything the dedupe and the write step need. Cached between
+    exports, so an incremental export re-gates only the businesses that changed."""
+
+    bid: str
+    hf: bool
+    total: float
+    kind: str  # "item" (gate candidate, audited) | "band2"
+    status: str
+    blocks: tuple[str, ...]
+    warnings: tuple[str, ...]
+    rec: dict[str, Any] | None
+    probe: dict[str, Any]
+    member: Member | None
+    datasets: tuple[str, ...]
+
+    def inp(self) -> GateInput:
+        """The fields the write-time suppression check reads."""
+        p = self.probe
+        return GateInput(
+            business_id=self.bid, country=p["country"], tier=p["tier"], dead_reason=None,
+            phone_e164=p["phone_e164"], phone_status=p["phone_status"], phone_flags=(),
+            line_type=None, business_flags=(), source=p["source"], licenses=(), n_reasons=0,
+            domain=p["domain"], email=p["email"],
+        )  # fmt: skip
+
+
+_CAND_SCHEMA = pa.schema(
+    [("bid", pa.string()), ("hf", pa.bool_()), ("total", pa.float64()), ("kind", pa.string()),
+     ("status", pa.string()), ("blocks", pa.list_(pa.string())), ("warnings", pa.list_(pa.string())),
+     ("rec", pa.string()), ("probe", pa.string()), ("member", pa.string()),
+     ("datasets", pa.list_(pa.string()))]
+)  # fmt: skip
+CACHE_DIR = ".cache"  # under the exports folder: the previous export's gate results
+
+
+def _cand_row(c: _Cand) -> dict[str, Any]:
+    m = c.member
+    return {
+        "bid": c.bid, "hf": c.hf, "total": c.total, "kind": c.kind, "status": c.status,
+        "blocks": list(c.blocks), "warnings": list(c.warnings),
+        "rec": json.dumps(c.rec, default=str) if c.rec is not None else None,
+        "probe": json.dumps(c.probe),
+        "member": json.dumps([m.business_id, m.keys, m.rank, m.location]) if m else None,
+        "datasets": list(c.datasets),
+    }  # fmt: skip
+
+
+def _cand_from(r: dict[str, Any]) -> _Cand:
+    m = None
+    if r["member"]:
+        bid, keys, rank, loc = json.loads(r["member"])
+        m = Member(bid, tuple(tuple(k) for k in keys), tuple(rank), loc)
+    return _Cand(
+        r["bid"], r["hf"], r["total"], r["kind"], r["status"], tuple(r["blocks"] or ()),
+        tuple(r["warnings"] or ()), json.loads(r["rec"]) if r["rec"] else None,
+        json.loads(r["probe"]), m, tuple(r["datasets"] or ()),
+    )  # fmt: skip
+
+
+def _cand_order(c: _Cand) -> tuple[bool, float, str]:
+    return (not c.hf, -c.total, c.bid)  # = the stream's order by hiring_fresh desc, total desc, id
+
+
+@dataclass
+class _Collected:
+    cands: list[_Cand] = field(default_factory=list)
+    gate: dict[str, tuple[str, tuple[str, ...]]] = field(default_factory=dict)  # stored status
+    band3: int = 0
+    attributions: set[str] = field(default_factory=set)
+
+
+def _collect(
+    rows: Iterable[dict[str, Any]], cfg: AppConfig, supp: dict[str, set[str]], tiers: list[str],
+    b3: _Band3Spool | None, keep_gate: bool,
+) -> _Collected:  # fmt: skip
+    """Gate each candidate row: Band 1 / tier >= B candidates and Band 2 are kept in memory,
+    Band 3 is streamed to `b3` (None: dry run, counted only)."""
+    out = _Collected()
+    for row in rows:
+        inp = gate_input(row, supp)
+        res = evaluate(inp, cfg.compliance)
+        bid = inp.business_id
+        if keep_gate:
+            out.gate[bid] = (res.status, res.blocks)
+        hf = "hiring_fresh" in (row["flags"] or ())
+        datasets = tuple(row["source_datasets"] or ())
+        probe = {"country": row["country"], "tier": row["tier"], "phone_e164": row["e164"],
+                 "phone_status": row["phone_status"], "source": row["source"],
+                 "domain": row["domain"], "email": row["email"]}  # fmt: skip
+        if res.status == "pass":
+            out.cands.append(_Cand(bid, hf, float(row["total"]), "item", res.status, res.blocks,
+                                   res.warnings, contract_record(row, cfg), probe,
+                                   member(row, "pass"), datasets))  # fmt: skip
+            out.attributions.update(datasets)
+            continue
+        band = lower_band(res, inp)
+        if band == "2":
+            rec = band_record(row, cfg, "2")
+            out.cands.append(_Cand(bid, hf, float(row["total"]), "band2", res.status, res.blocks,
+                                   res.warnings, rec, {**probe, "phone_status": rec["phone_status"]},
+                                   member(row, "band2"), datasets))  # fmt: skip
+            out.attributions.update(datasets)
+        elif band == "3":
+            out.band3 += 1
+            if b3 is not None:
+                keys = [json.dumps(k) for k in list_keys(row)]
+                b3.add({**band_record(row, cfg, "3"), "_keys": keys, "_domain": row["domain"],
+                        "_postcode": row["postcode"], "_address": row["address"], "_hf": hf,
+                        "_datasets": list(datasets)})  # fmt: skip
+                out.attributions.update(datasets)
+        elif row["tier"] in tiers:
+            out.cands.append(_Cand(bid, hf, float(row["total"]), "item", res.status, res.blocks,
+                                   res.warnings, None, probe, None, datasets))  # fmt: skip
+    return out
+
+
+class _Audit:
+    """export_items rows. A full export audits every row; an incremental one only the rows whose
+    audit entry changed since the previous export, plus `removed` for rows no longer handed out.
+    A business's band at any moment is its newest audit row with a record (outcome stamping
+    already reads it that way)."""
+
+    def __init__(self, export_id: str, prev: dict[str, str] | None) -> None:
+        self.export_id = export_id
+        self.prev = prev
+        self.now: dict[str, str] = {}
+        self.written = 0
+
+    def write(self, cp: Any, bid: str, status: str, blocks: Iterable[str],
+              warnings: Iterable[str], row: str | None) -> None:  # fmt: skip
+        blocks, warnings = list(blocks), list(warnings)
+        h = hashlib.blake2b(
+            f"{status}|{blocks}|{warnings}|{row}".encode(), digest_size=8
+        ).hexdigest()
+        self.now[bid] = h
+        if self.prev is None or self.prev.get(bid) != h:
+            cp.write_row([self.export_id, bid, status, blocks, warnings, row])
+            self.written += 1
+
+    def removed(self, cp: Any) -> int:
+        gone = [bid for bid in (self.prev or {}) if bid not in self.now]
+        for bid in gone:
+            cp.write_row([self.export_id, bid, "removed", [], [], None])
+        return len(gone)
+
+
+@dataclass
+class _Cache:
+    root: Path
+
+    @property
+    def ok(self) -> bool:
+        return all((self.root / f).exists()
+                   for f in ("state.json", "cands.parquet", "band3.parquet", "audit.parquet"))  # fmt: skip
+
+    def state(self) -> dict[str, Any]:
+        return dict(json.loads((self.root / "state.json").read_text()))
+
+    def cands(self) -> list[_Cand]:
+        return [_cand_from(r) for r in pq.read_table(self.root / "cands.parquet").to_pylist()]
+
+    def audit(self) -> dict[str, str]:
+        t = pq.read_table(self.root / "audit.parquet")
+        return dict(zip(t.column("bid").to_pylist(), t.column("h").to_pylist(), strict=True))
+
+    def save(self, state: dict[str, Any], cands: list[_Cand], band3: Path,
+             audit: dict[str, str]) -> None:  # fmt: skip
+        """Written to a fresh folder, then swapped in, so a crash never leaves a mixed cache."""
+        new = self.root.with_name(self.root.name + ".new")
+        if new.exists():
+            shutil.rmtree(new)
+        new.mkdir(parents=True)
+        pq.write_table(pa.Table.from_pylist([_cand_row(c) for c in cands], schema=_CAND_SCHEMA),
+                       new / "cands.parquet")  # fmt: skip
+        if band3.exists():
+            shutil.copyfile(band3, new / "band3.parquet")
+        else:
+            pq.write_table(_BAND3_SPOOL_SCHEMA.empty_table(), new / "band3.parquet")
+        pq.write_table(pa.table({"bid": list(audit), "h": list(audit.values())}),
+                       new / "audit.parquet")  # fmt: skip
+        (new / "state.json").write_text(json.dumps(state, default=str))
+        old = self.root.with_name(self.root.name + ".old")
+        if old.exists():
+            shutil.rmtree(old)
+        if self.root.exists():
+            self.root.rename(old)
+        new.rename(self.root)
+        if old.exists():
+            shutil.rmtree(old)
+
+
+def _merge_band3(cache: Path, fresh: Path, changed: Path, out: Path) -> None:
+    """The cached Band 3 rows minus the changed businesses, plus the changed businesses' new
+    Band 3 rows, in the stream's order (hiring_fresh first, then score, then id)."""
+    import duckdb
+
+    parts = ["select * from read_parquet($cache) where business_id not in"
+             " (select bid from read_parquet($changed))"]  # fmt: skip
+    params: dict[str, str] = {"cache": str(cache), "changed": str(changed)}
+    if fresh.exists():
+        parts.append("select * from read_parquet($fresh)")
+        params["fresh"] = str(fresh)
+    q = " union all by name ".join(parts)
+    con = duckdb.connect()
+    con.execute("set preserve_insertion_order = false")
+    con.execute(
+        f"copy (select * from ({q}) order by _hf desc, score desc, business_id)"  # noqa: S608
+        f" to '{out}' (format parquet)",
+        params,
+    )
+
+
 def run_export(
     url: str,
     cfg: AppConfig,
@@ -433,12 +650,24 @@ def run_export(
     limit: int | None = None,
     dry_run: bool = False,
     request: dict[str, Any] | None = None,
+    incremental: bool = False,
+    store_status: bool = False,
+    rebuild_cache: bool = False,
 ) -> ExportResult:
     """Gate the candidates matched by `where` (alias `b` = businesses) and export the passes.
 
     Every scored tier is read: passes (tier >= min_tier with pain evidence) go to leads.*, and band 2
     (clean and evidenced but no pain signal, any tier) to band2_weak_signals.*. Only tier >= min_tier
     rows and band 2 rows are audited in export_items, so the audit doesn't grow with the universe.
+
+    `incremental` (whole-universe CLI exports only): reuse the previous export's gate results
+    (data/exports/.cache) and re-gate only businesses whose row changed since that export was
+    built. Dedupe, locations and the write-time suppression check still run over every row, so
+    the files are the same as a full export's; the audit records only what changed. Falls back
+    to a full export when there is no cache or the config changed. `store_status`: also write
+    the browsing status (`businesses.compliance_status`) of the re-gated rows and of rows whose
+    duplicate status flipped (an incremental `compliance check`). `rebuild_cache`: a full export
+    that also rebuilds the cache (the full pass at the end of a crawl wave).
     """
     export_id = str(uuid.uuid4())
     tiers = tiers_at_or_above(cfg.compliance.export.min_tier)
@@ -451,42 +680,75 @@ def run_export(
     counts: Counter[str] = Counter()
     blocked_by: Counter[str] = Counter()
     warned: Counter[str] = Counter()
-    attributions: set[str] = set()
-    items: list[tuple[GateInput, GateResult, dict[str, Any] | None]] = []
-    band2: dict[str, dict[str, Any]] = {}
-    members: list[Member] = []
     out_root.mkdir(parents=True, exist_ok=True)
     b3 = _Band3Spool(out_root / f".band3-{export_id}.parquet")
+    cache = _Cache(out_root / CACHE_DIR)
+    use_cache = incremental and not rebuild_cache and not dry_run and limit is None and cache.ok
+    if use_cache and cache.state().get("config_hash") != cfg.config_hash:
+        use_cache = False
+    keep_cache = (incremental or rebuild_cache) and not dry_run and limit is None
+    prev_audit = cache.audit() if use_cache else None
+    prev_state = cache.state() if use_cache else {}
+    mode = "incremental" if use_cache else "full"
 
     with psycopg.connect(url) as rconn, psycopg.connect(url) as conn:
         supp = load_suppression(conn)
-        cur = _stream(rconn, full_where, qparams, tail)
-        for row in cur:
-            inp = gate_input(row, supp)
-            res = evaluate(inp, cfg.compliance)
-            rec = None
-            if res.status == "pass":
-                rec = contract_record(row, cfg)
-                attributions.update(row["source_datasets"] or ())
-                members.append(member(row, "pass"))
-            elif (band := lower_band(res, inp)) == "2":
-                members.append(member(row, "band2"))
-                band2[inp.business_id] = band_record(row, cfg, "2")
-                attributions.update(row["source_datasets"] or ())
-                counts["band2_candidates"] += 1
-                continue  # audited once, as band2 (not also as a blocked candidate)
-            elif band == "3":
-                counts["band3_candidates"] += 1
-                if not dry_run:
-                    keys = [json.dumps(k) for k in list_keys(row)]
-                    b3.add({**band_record(row, cfg, "3"), "_keys": keys, "_domain": row["domain"],
-                            "_postcode": row["postcode"], "_address": row["address"]})  # fmt: skip
-                    attributions.update(row["source_datasets"] or ())
-                continue  # streamed to disk, never audited (it can run to millions of rows)
-            elif row["tier"] not in tiers:
-                continue  # below the export tiers and not band 2: not a candidate, not audited
-            items.append((inp, res, rec))
-        cur.close()
+        # The cache is "as of" this moment, or the start of the oldest open write transaction if
+        # that is earlier: rows it commits later carry an older updated_at and must not be missed.
+        as_of = conn.execute(
+            "select least(now(), (select min(xact_start) from pg_stat_activity"
+            " where datname = current_database() and backend_xid is not null"
+            " and pid <> pg_backend_pid()))"
+        ).fetchone()[0]  # type: ignore[index]
+        conn.commit()
+        changed: set[str] = set()
+        if use_cache:
+            rconn.execute(
+                "create temp table export_changed as select id from businesses"
+                " where updated_at > %s",
+                (prev_state["as_of"],),
+            )
+            changed = {str(r[0]) for r in rconn.execute("select id from export_changed")}
+            fresh_b3 = _Band3Spool(out_root / f".band3-{export_id}-changed.parquet")
+            cur = _stream(rconn, sql.SQL("b.id in (select id from export_changed)"), [], tail)
+            got = _collect(cur, cfg, supp, tiers, fresh_b3, store_status)
+            cur.close()
+            fresh_b3._flush()
+            if fresh_b3.writer is not None:
+                fresh_b3.writer.close()
+                fresh_b3.writer = None
+            ids_file = out_root / f".changed-{export_id}.parquet"
+            pq.write_table(pa.table({"bid": pa.array(sorted(changed), pa.string())}), ids_file)
+            _merge_band3(cache.root / "band3.parquet", fresh_b3.tmp, ids_file, b3.tmp)
+            fresh_b3.discard()
+            ids_file.unlink(missing_ok=True)
+            kept_old = [c for c in cache.cands() if c.bid not in changed]
+            cands = sorted(kept_old + got.cands, key=_cand_order)
+            import duckdb
+
+            con = duckdb.connect()
+            got.band3 = int(con.execute("select count(*) from read_parquet(?)", [str(b3.tmp)])
+                            .fetchone()[0])  # type: ignore[index]  # fmt: skip
+            got.attributions.update(
+                r[0] for r in con.execute(
+                    "select distinct unnest(_datasets) from read_parquet(?)", [str(b3.tmp)]
+                ).fetchall() if r[0]
+            )  # fmt: skip
+            got.attributions.update(d for c in cands if c.rec is not None for d in c.datasets)
+            counts["changed"] = len(changed)
+        else:
+            cur = _stream(rconn, full_where, qparams, tail)
+            got = _collect(cur, cfg, supp, tiers, None if dry_run else b3, store_status)
+            cur.close()
+            cands = got.cands
+        attributions = got.attributions
+        counts["band3_candidates"] = got.band3
+
+        items = [(c.inp(), GateResult(c.status, c.blocks, c.warnings), c.rec)
+                 for c in cands if c.kind == "item"]  # fmt: skip
+        band2 = {c.bid: c.rec for c in cands if c.kind == "band2" and c.rec is not None}
+        counts["band2_candidates"] = len(band2)
+        members = [c.member for c in cands if c.member is not None]
 
         # One row per business on the list (name/postcode, phone, domain+city, domain+name).
         dup_of, by_kind = find_duplicates(members)
@@ -500,7 +762,13 @@ def run_export(
         for bid in [b for b in band2 if b in dup_of]:
             del band2[bid]
             counts["band2_candidates"] -= 1
-        kept = {inp.business_id: rec for inp, _, rec in items if rec is not None} | band2
+        # Records are copied: the cache keeps the undeduped originals.
+        kept = {inp.business_id: dict(rec) for inp, _, rec in items if rec is not None} | {
+            b: dict(r) for b, r in band2.items()
+        }
+        band2 = {b: kept[b] for b in band2}
+        items = [(inp, res, kept.get(inp.business_id) if rec is not None else None)
+                 for inp, res, rec in items]  # fmt: skip
         by_id = {m.business_id: m for m in members}
         add_locations(kept, dup_of, by_id)
         # Band 3, best score first: a row whose phone, name+postcode or domain is already on the
@@ -519,6 +787,7 @@ def run_export(
                 del b3_locs[bid]
         counts["multi_location_leads"] = sum(1 for r in kept.values() if r["locations"] > 1)
 
+        audit = _Audit(export_id, prev_audit)
         with conn.transaction():
             # Re-read suppression at write time: an opt-out recorded while we gated still wins.
             fresh = load_suppression(conn)
@@ -567,10 +836,13 @@ def run_export(
                 b2_rows = [r for _, r in band2_final]
                 pq.write_table(pa.Table.from_pylist(b2_rows, schema=SCHEMA), path / BAND2_FILES[0])
                 (path / BAND2_FILES[1]).write_text(to_csv(b2_rows), encoding="utf-8")
+                params_json = {**(request or {}), "mode": mode}
+                if use_cache:
+                    params_json["base_export"] = prev_state.get("export_id")
                 conn.execute(
                     "insert into exports (id, run_id, origin, params, config_hash, compliance_version,"
                     " n_candidates, n_passed, n_blocked, path) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                    (export_id, run_id, origin, json.dumps(request or {}, default=str), cfg.config_hash,
+                    (export_id, run_id, origin, json.dumps(params_json, default=str), cfg.config_hash,
                      cfg.compliance.version, counts["candidates"], counts["pass"], counts["blocked"],
                      str(path)),
                 )  # fmt: skip
@@ -578,10 +850,10 @@ def run_export(
                     "copy export_items (export_id, business_id, status, blocks, warnings, row) from stdin"
                 ) as cp:
                     for bid, res, rec in final:
-                        cp.write_row([export_id, bid, res.status, list(res.blocks), list(res.warnings),
-                                      json.dumps(rec) if rec else None])  # fmt: skip
+                        audit.write(cp, bid, res.status, res.blocks, res.warnings,
+                                    json.dumps(rec) if rec else None)  # fmt: skip
                     for bid, b2 in band2_final:
-                        cp.write_row([export_id, bid, "band2", [], [], json.dumps(b2)])
+                        audit.write(cp, bid, "band2", [], [], json.dumps(b2))
                 # Band 3 is audited like bands 1 and 2, so every call outcome records its band. The
                 # audit row is compact (who was handed out, under which band): Band 3 runs to
                 # millions of rows and the full record is in band3_no_signal.parquet.
@@ -589,25 +861,77 @@ def run_export(
                     "copy export_items (export_id, business_id, status, blocks, warnings, row) from stdin"
                 ) as cp3:
 
-                    def audit(rows: list[dict[str, Any]]) -> None:
+                    def write_b3(rows: list[dict[str, Any]]) -> None:
                         for r in rows:
                             mini = {k: r[k] for k in BAND3_AUDIT_FIELDS}
-                            cp3.write_row(
-                                [export_id, r["business_id"], "band3", [], [], json.dumps(mini)]
-                            )
+                            audit.write(cp3, r["business_id"], "band3", [], [], json.dumps(mini))
 
-                    b3c = b3.finish(path / BAND3_FILE, b3_dups, b3_locs, fresh, audit)
+                    b3c = b3.finish(path / BAND3_FILE, b3_dups, b3_locs, fresh, write_b3)
+                    if use_cache:
+                        counts["audit_removed"] = audit.removed(cp3)
                 counts.update(b3c)
                 counts["multi_location_leads"] += b3c["band3_multi_location"]
+                counts["audit_rows"] = audit.written
+                if store_status:
+                    counts["status_written"] = _store_status(
+                        conn, got.gate, dup_of, set(prev_state.get("dups", [])), cands, use_cache
+                    )
+                (path / "manifest.json").write_text(
+                    json.dumps({**json.loads((path / "manifest.json").read_text()),
+                                "counts": dict(counts), "mode": mode,
+                                "base_export": params_json.get("base_export")},
+                               indent=2, default=str), encoding="utf-8",
+                )  # fmt: skip
+        if keep_cache and path is not None:
+            state = {"config_hash": cfg.config_hash, "export_id": export_id, "as_of": as_of,
+                     "dups": sorted(dup_of)}  # fmt: skip
+            cache.save(state, cands, b3.tmp, audit.now)
     b3.discard()
     counts.update({f"warning:{k}": v for k, v in warned.items()})
     return ExportResult(export_id, dict(counts), dict(blocked_by), path, records)
 
 
+def _store_status(
+    conn: psycopg.Connection[Any],
+    gate: dict[str, tuple[str, tuple[str, ...]]],
+    dup_of: dict[str, Any],
+    prev_dups: set[str],
+    cands: list[_Cand],
+    incremental: bool,
+) -> int:
+    """Browsing status for the re-gated rows (and, incrementally, rows whose duplicate status
+    flipped), like `compliance check`. Only rows whose stored value differs are written."""
+    rows = dict(gate)
+    if incremental:
+        by_bid = {c.bid: c for c in cands}
+        for bid in (set(dup_of) ^ prev_dups) - set(rows):
+            c = by_bid.get(bid)
+            if c is not None:
+                rows[bid] = (c.status, c.blocks)
+    conn.execute(
+        "create temp table stage_status (business_id uuid, status text, blocks text[])"
+        " on commit drop"
+    )
+    with conn.cursor().copy("copy stage_status (business_id, status, blocks) from stdin") as cp:
+        for bid, (status, blocks) in rows.items():
+            if bid in dup_of:
+                status, blocks = "blocked", (*blocks, DUPLICATE_BLOCK)
+            cp.write_row([bid, status, list(blocks)])
+    conn.execute("analyze stage_status")
+    return conn.execute(
+        "update businesses b set compliance_status = g.status, compliance_blocks = g.blocks,"
+        " compliance_checked_at = now() from stage_status g where g.business_id = b.id"
+        " and (b.compliance_status is distinct from g.status"
+        "      or b.compliance_blocks is distinct from g.blocks)"
+    ).rowcount
+
+
 _BAND3_SPOOL_SCHEMA = pa.schema(
     [*SCHEMA, pa.field("_keys", pa.list_(pa.string())), pa.field("_domain", pa.string()),
-     pa.field("_postcode", pa.string()), pa.field("_address", pa.string())]
+     pa.field("_postcode", pa.string()), pa.field("_address", pa.string()),
+     pa.field("_hf", pa.bool_()), pa.field("_datasets", pa.list_(pa.string()))]
 )  # fmt: skip
+_SPOOL_ONLY = ("_keys", "_domain", "_postcode", "_address", "_hf", "_datasets")
 BAND3_AUDIT_FIELDS = (
     "business_id", "name", "category", "country", "state", "city", "phone_e164", "phone_status",
     "score", "tier", "compliance_status", "dial_band", "band", "niche_value", "walk_in", "locations",
@@ -697,7 +1021,7 @@ class _Band3Spool:
                     if suppression_hits(probe):
                         counts["band3_suppressed"] += 1
                         continue
-                    for k in ("_keys", "_domain", "_postcode", "_address"):
+                    for k in _SPOOL_ONLY:
                         r.pop(k)
                     keep.append(r)
                 counts["band3"] += len(keep)
@@ -753,8 +1077,10 @@ def _write_files(
 
 
 def prune_exports(url: str, keep: int) -> dict[str, int]:
-    """Drop items and data files of CLI exports older than the newest `keep`. Explorer exports
-    (a person downloaded them) are never pruned; header rows and manifest.json always stay."""
+    """Drop data files of CLI exports older than the newest `keep`, and their audit rows once a
+    newer full export exists (an incremental export audits only what changed, so the rows before
+    it still say what each business was handed out as). Explorer exports (a person downloaded
+    them) are never pruned; header rows and manifest.json always stay."""
     with psycopg.connect(url, row_factory=tuple_row) as conn:
         old = conn.execute(
             "select id, path from exports where origin = 'cli' and pruned_at is null"
@@ -762,11 +1088,13 @@ def prune_exports(url: str, keep: int) -> dict[str, int]:
             " (select id from exports where origin = 'cli' order by created_at desc limit %s)",
             (max(keep, 1),),
         ).fetchall()
-        files = items = 0
+        files = 0
+        items = conn.execute(
+            "delete from export_items where export_id in (select id from exports where"
+            " origin = 'cli' and not protected and created_at < (select max(created_at)"
+            " from exports where origin = 'cli' and params->>'mode' is distinct from 'incremental'))"
+        ).rowcount
         for export_id, path in old:
-            items += conn.execute(
-                "delete from export_items where export_id = %s", (export_id,)
-            ).rowcount
             for name in (
                 "leads.parquet",
                 "leads.csv",
@@ -780,8 +1108,9 @@ def prune_exports(url: str, keep: int) -> dict[str, int]:
             conn.execute("update exports set pruned_at = now() where id = %s", (export_id,))
     # Band 3 spool files left behind by an export that failed half-way.
     for root in {Path(path).parent for _, path in old if path}:
-        for spool in root.glob(".band3-*.parquet"):
-            spool.unlink(missing_ok=True)
+        for pattern in (".band3-*.parquet", ".changed-*.parquet"):
+            for spool in root.glob(pattern):
+                spool.unlink(missing_ok=True)
     return {"exports": len(old), "items": items, "files": files}
 
 

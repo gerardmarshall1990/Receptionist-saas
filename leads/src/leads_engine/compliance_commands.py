@@ -123,6 +123,11 @@ def _export_run(args: argparse.Namespace) -> int:
     states = [x.upper() for x in (args.states or "").split(",") if x]
     where, params = export_where(cats, states)
     request = {"categories": cats, "states": states, "limit": args.limit}
+    whole = not (cats or states or args.limit or args.dry_run)
+    if (args.incremental or args.store_status or args.rebuild_cache) and not whole:
+        raise SystemExit(
+            "--incremental/--store-status/--rebuild-cache: whole-universe exports only"
+        )
     with recorded_run(
         s.database_url, "stage5.export", cfg.config_hash,
         dry_run=args.dry_run, budget_usd=s.run_budget_usd, params=request,
@@ -130,10 +135,12 @@ def _export_run(args: argparse.Namespace) -> int:
         res = run_export(
             s.database_url, cfg, where=where, params=params, origin="cli",
             out_root=s.data_dir / "exports", run_id=run.id, limit=args.limit,
-            dry_run=args.dry_run, request=request,
+            dry_run=args.dry_run, request=request, incremental=args.incremental,
+            store_status=args.store_status, rebuild_cache=args.rebuild_cache,
         )  # fmt: skip
         run.counts = {**res.counts, "export_id": res.export_id}
-    print(f"export {res.export_id}{' (dry run, nothing written)' if args.dry_run else ''}")
+    mode = f" ({res.counts.get('changed', 0):,} changed)" if "changed" in res.counts else ""
+    print(f"export {res.export_id}{' (dry run, nothing written)' if args.dry_run else ''}{mode}")
     for k, v in sorted(res.counts.items()):
         print(f"  {k:<30} {v:>8,}")
     print("blocked by:")
@@ -207,6 +214,21 @@ def add_parser(groups: Any) -> None:
     run.add_argument("--states", help="comma-separated state codes")
     run.add_argument("--limit", type=int, help="top N candidates by score")
     run.add_argument("--dry-run", action="store_true", help="gate and count; write nothing")
+    run.add_argument(
+        "--incremental", action="store_true",
+        help="re-gate only businesses changed since the previous export (data/exports/.cache);"
+        " full when there is no cache or the config changed",
+    )  # fmt: skip
+    run.add_argument(
+        "--store-status",
+        action="store_true",
+        help="also store the browsing status of the re-gated rows (incremental compliance check)",
+    )
+    run.add_argument(
+        "--rebuild-cache",
+        action="store_true",
+        help="full export that rebuilds data/exports/.cache (end-of-wave full pass)",
+    )
     ep.add_parser("list", help="recent exports")
     pr = ep.add_parser("prune", help="drop items and files of old CLI exports (headers kept)")
     pr.add_argument("--keep", type=int, default=3, help="newest CLI exports to keep whole")

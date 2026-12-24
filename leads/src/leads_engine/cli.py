@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Callable, Sequence
+from typing import Any
 
 from leads_engine import (
     compliance_commands,
@@ -111,13 +112,18 @@ def _score_run(args: argparse.Namespace) -> int:
 
     s = get_settings()
     cfg = load_config(s.config_dir)
-    params = {"model": scoring.model_version(cfg)}
+    since = scoring.incremental_since(s.database_url, cfg) if args.incremental else None
+    if args.incremental and since is None:
+        print("score: no full score with this config yet: scoring everything")
+    params: dict[str, Any] = {"model": scoring.model_version(cfg)}
+    if since is not None:
+        params["since"] = since.isoformat()
     with recorded_run(
         s.database_url, "stage4.score", cfg.config_hash,
         dry_run=False, budget_usd=s.run_budget_usd, params=params,
     ) as run:  # fmt: skip
-        run.counts = scoring.run(s.database_url, cfg)
-    print(f"score: {run.counts}")
+        run.counts = scoring.run(s.database_url, cfg, since=since)
+    print(f"score{' (incremental)' if since else ''}: {run.counts}")
     return 0
 
 
@@ -159,7 +165,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp = groups.add_parser("score", help="Stage 4: rule-based pre-score").add_subparsers(
         dest="command", required=True
     )
-    sp.add_parser("run", help="score every business (rules only, $0)")
+    sr = sp.add_parser("run", help="score every business (rules only, $0)")
+    sr.add_argument(
+        "--incremental", action="store_true",
+        help="only businesses changed since the last successful score run (full when the config"
+        " changed since the last full run)",
+    )  # fmt: skip
     uip = groups.add_parser("ui", help="lead explorer web UI").add_subparsers(
         dest="command", required=True
     )

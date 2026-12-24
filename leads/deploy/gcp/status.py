@@ -57,6 +57,48 @@ def last_error(log: Path) -> str:
     return "none"
 
 
+def _hm(epoch: str) -> str:
+    return datetime.fromtimestamp(int(epoch), UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _dur(seconds: int) -> str:
+    h, m = divmod(seconds // 60, 60)
+    return f"{h} h {m:02d} min" if h else f"{m} min"
+
+
+def refresh_lines(exports: list[Path]) -> list[str]:
+    """Refresh state from scripts/pipeline.sh (data/.refresh-step, data/.refresh-last)."""
+    now = int(datetime.now(UTC).timestamp())
+    out = []
+    cur = DATA / ".refresh-step"
+    if cur.exists() and (parts := cur.read_text().strip().split("|")) and len(parts) == 4:
+        step, step_at, started, mode = parts
+        out.append(
+            f"- **Refresh running:** yes ({mode}), step `{step}` since {_hm(step_at)}"
+            f" ({_dur(now - int(step_at))}); refresh started {_hm(started)}"
+            f" ({_dur(now - int(started))} ago)"
+        )
+    else:
+        out.append("- **Refresh running:** no (crawling; next refresh within 20 min)")
+    last = DATA / ".refresh-last"
+    if last.exists() and len(parts := last.read_text().strip().split("|")) == 4:
+        started, finished, mode, times = parts
+        steps = ", ".join(
+            f"{k} {_dur(int(v))}" for k, v in (t.split("=") for t in times.split() if "=" in t)
+        )
+        out.append(
+            f"- **Last refresh:** {mode}, took {_dur(int(finished) - int(started))},"
+            f" finished {_hm(finished)} ({steps})"
+        )
+    else:
+        out.append("- **Last refresh:** none recorded yet")
+    if exports:
+        made = json.loads((exports[-1] / "manifest.json").read_text()).get("created_at", "?")
+        mode = json.loads((exports[-1] / "manifest.json").read_text()).get("mode", "full")
+        out.append(f"- **Last export:** {str(made)[:16].replace('T', ' ')} UTC ({mode})")
+    return out
+
+
 def main() -> None:
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     done = [p for p in PHASES if (DATA / p).exists()]
@@ -77,6 +119,7 @@ def main() -> None:
         "- **Crawl queue:** " + ", ".join(f"{k} {v:,}" for k, v in sorted(sites.items())),
         "- **Businesses loaded:** " + ", ".join(f"{c} {n:,}" for c, n in biz),
         f"- **Disk free:** {shutil.disk_usage(DATA).free / 2**30:.0f} GB",
+        *refresh_lines(exports),
         f"- **Last error:** {last_error(DATA / 'run.log')}",
         "",
     ]

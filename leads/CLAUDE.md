@@ -104,10 +104,13 @@ scripts/pipeline.sh 20 6         # crawl continuously; refresh extract/score/gat
 
 # Stage 4: rule-based score (Pain x Value x Reachability x Fit) from stored signals ($0, idempotent)
 uv run leads score run           # writes scores (+ itemised components) and businesses.score/tier
+uv run leads score run --incremental   # only businesses changed since the last score run
 
 # Stage 5: compliance gate + export ($0). Rules: config/compliance.yaml (versioned; counsel reviews)
 uv run leads compliance check    # gate every scored lead; stores pass/blocked + reasons for the explorer
 uv run leads export run --dry-run   # counts only
+uv run leads export run --incremental --store-status   # re-gate only changed businesses (cache:
+                                 # data/exports/.cache); --rebuild-cache = full pass that rebuilds it
 uv run leads export run [--categories plumbing] [--states TX,FL] [--limit 500]
                                  # -> data/exports/<stamp>-<id>/{leads.parquet,leads.csv,manifest.json}
 uv run leads export list

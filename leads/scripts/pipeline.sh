@@ -44,22 +44,44 @@ crawl_worker() {
   echo "crawl worker stopping: $(pending) sites left, $(free_gb) GB free"
 }
 
+# Progress for docs/status.md: data/.refresh-step = "step|step started|refresh started|mode" while a
+# refresh runs; data/.refresh-last = "started|finished|mode|step=seconds ..." after each one.
+step() {
+  local now; now=$(date +%s)
+  [[ -n ${STEP:-} ]] && TIMES+="$STEP=$((now - STEP_AT)) "
+  STEP=$1 STEP_AT=$now
+  [[ -n $STEP ]] && echo "$STEP|$now|$REFRESH_AT|$REFRESH_MODE" > "$DATA_DIR/.refresh-step"
+  return 0
+}
+
+# refresh incremental|full [extract args]. Incremental (every MINUTES): score and gate/export only
+# businesses changed since their last run (export also stores their browsing status). Full (once,
+# when the crawl of a wave is done): score, gate and export everything and rebuild the export cache.
 refresh() {
+  REFRESH_MODE=$1 REFRESH_AT=$(date +%s) TIMES="" STEP=""
   if [[ $MODE == serial ]]; then
     touch "$DATA_DIR/.refreshing"   # workers finish their current round, then wait
     while compgen -G "$DATA_DIR/.crawling-*" >/dev/null; do sleep 20; done
   fi
-  echo "refresh at $(date -u +%H:%M): $(pending) sites left, $(free_gb) GB free"
+  echo "refresh ($REFRESH_MODE) at $(date -u +%H:%M): $(pending) sites left, $(free_gb) GB free"
   # While crawling: only newly crawled sites. The final refresh (after the crawl) also re-extracts
   # sites done with an older extractor version, so a rule fix costs one full pass, not one per refresh.
-  $LEADS crawl extract ${1:---new-only}
+  step extract;     $LEADS crawl extract ${2:---new-only}
   # $0 cloud mode: delete saved pages once extracted (evidence stays in Postgres), so disk never caps the crawl.
-  [[ ${PRUNE_PAGES:-0} == 1 ]] && $LEADS crawl prune-pages
-  $LEADS score run
-  $LEADS compliance check
-  $LEADS export run | grep -E '^(export|files:|  (pass|blocked|candidates) )' || true
-  $LEADS export prune --keep 1           # latest export only (owner, 2026-12-21: slim the DB)   
-  rm -f "$DATA_DIR/.refreshing"
+  step prune-pages; [[ ${PRUNE_PAGES:-0} == 1 ]] && $LEADS crawl prune-pages
+  if [[ $REFRESH_MODE == full ]]; then
+    step score;      $LEADS score run
+    step compliance; $LEADS compliance check
+    step export;     $LEADS export run --rebuild-cache | grep -E '^(export|files:|  (pass|blocked|candidates|band2|band3) )' || true
+  else
+    step score;      $LEADS score run --incremental
+    step export;     $LEADS export run --incremental --store-status | grep -E '^(export|files:|  (pass|blocked|candidates|band2|band3|changed|audit_rows) )' || true
+  fi
+  step prune;       $LEADS export prune --keep 1   # latest export's files only (audit kept as needed)
+  step ""
+  echo "$REFRESH_AT|$(date +%s)|$REFRESH_MODE|$TIMES" > "$DATA_DIR/.refresh-last"
+  rm -f "$DATA_DIR/.refresh-step" "$DATA_DIR/.refreshing"
+  echo "refresh ($REFRESH_MODE) done in $(( $(date +%s) - REFRESH_AT ))s: $TIMES"
 }
 
 pg_isready -q || { echo "postgres is down; start it and re-run"; exit 1; }
@@ -69,10 +91,11 @@ for ((w = 1; w <= WORKERS; w++)); do crawl_worker "$w" & pids+=($!); done
 trap 'kill "${pids[@]}" 2>/dev/null || true' EXIT
 
 running() { for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && return 0; done; return 1; }
-refresh                                  # catch up straight away, then every MINUTES
+rm -f "$DATA_DIR/.refresh-step"
+refresh incremental                      # catch up straight away, then every MINUTES
 while running; do
   sleep $((MINUTES * 60))
-  refresh
+  refresh incremental
 done
-refresh " "                              # final: version-aware incremental pass
+refresh full " "                         # end of the wave: full pass (version-aware extract)
 echo "done: $(psql "$LEADS_DATABASE_URL" -Atc "select count(*) from businesses where compliance_status = 'pass'") leads pass the gate"

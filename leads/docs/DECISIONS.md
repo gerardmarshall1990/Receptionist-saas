@@ -248,3 +248,22 @@ User chose the recommended option on all four ("best, most efficient and purpose
   `deploy/gcp/`: systemd starts Postgres (Docker, localhost), the pipeline and the explorer on boot; an
   hourly instance schedule starts the VM again after a Spot stop. It is the only engine: nothing else
   pushes to the branch.
+
+## 2026-12-24: Incremental refresh
+
+- At 3.4M businesses on the VM's standard (HDD) persistent disk (~110 random reads/s), a full refresh
+  took over a day: score 9 h 55 min and the gate over 9 h, each rewriting millions of rows through
+  19 indexes on `businesses`; every export also re-read every business and re-audited ~3M Band 3 rows.
+- Every 20-minute refresh is now incremental (owner): `score run --incremental` scores businesses
+  changed since its last run; `export run --incremental --store-status` re-gates only businesses
+  changed since the previous export, merges them into that export's cached gate results
+  (`data/exports/.cache`), and runs dedupe, locations and the write-time suppression check over the
+  whole list, so the files equal a full export's. It also stores the browsing status of the
+  re-gated rows. The end of each crawl wave runs one full pass (score, `compliance check`,
+  `export run --rebuild-cache`).
+- The audit stays complete per business: an incremental export writes `export_items` only for rows
+  whose entry changed, and `removed` for a business no longer handed out. Outcome stamping already
+  reads each business's newest audit row with a record. `export prune` keeps audit rows until a newer
+  full export exists.
+- Score no longer rewrites every `reasons` row on each run (only weights that differ).
+- A faster disk (pd-balanced) would cut every step further; that is the owner's call (cost).
