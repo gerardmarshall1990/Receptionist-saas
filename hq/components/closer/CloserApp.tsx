@@ -6,7 +6,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { nearestNeighbourRoute } from "@/lib/route";
 import { onQueueChange, pending } from "@/lib/offline";
 import type { SitePlan } from "@/lib/plan";
-import type { Settings } from "@/lib/types";
+import { ACTIVITY_LABEL, STATUS_LABEL, type ActivityType, type Settings } from "@/lib/types";
+import { productLabel, signedNzd, siteNumbers } from "@/lib/finance";
 import DoorView from "./DoorView";
 
 const RouteMap = dynamic(() => import("./RouteMap"), { ssr: false, loading: () => <div style={{ height: 190 }} /> });
@@ -25,7 +26,7 @@ const ls = {
 };
 const UNKNOCKED = new Set(["new", "flyer_delivered"]);
 
-export default function CloserApp({ settings: serverSettings, meId }: { settings: Settings | null; meId: string }) {
+export default function CloserApp({ settings: serverSettings, meId, name = "" }: { settings: Settings | null; meId: string; name?: string }) {
   const sb = supabaseBrowser();
   const router = useRouter();
   const pathname = usePathname();
@@ -39,6 +40,7 @@ export default function CloserApp({ settings: serverSettings, meId }: { settings
   const [me, setMe] = useState<{ lat: number; lon: number } | null>(null);
   const [counts, setCounts] = useState({ done: 0, leads: 0, visits: 0 });
   const [msg, setMsg] = useState("");
+  const [terrNames, setTerrNames] = useState<string[]>([]);
 
   // settings + sites: network first, cache fallback
   useEffect(() => {
@@ -47,11 +49,14 @@ export default function CloserApp({ settings: serverSettings, meId }: { settings
     setRoute(ls.get<string[]>(`hq.route.${today()}`, []));
     setDone(ls.get(`hq.done.${today()}`, {}));
     setPlans(ls.get("hq.plans", {}));
+    setTerrNames(ls.get<string[]>("hq.territories", []));
     (async () => {
       // my territories + sites assigned to me (admins see everything through RLS, so filter explicitly)
-      const t = await sb.from("territories").select("id").eq("closer_id", meId);
+      const t = await sb.from("territories").select("id,name").eq("closer_id", meId).order("name");
       if (t.error) { setMsg("Offline: showing your saved route."); return; }
       const ids = (t.data ?? []).map((x: { id: string }) => x.id);
+      const tn = (t.data ?? []).map((x: { name: string }) => x.name);
+      setTerrNames(tn); ls.set("hq.territories", tn);
       const mine = ids.length ? `assigned_closer.eq.${meId},territory_id.in.(${ids.join(",")})` : `assigned_closer.eq.${meId}`;
       const all: CloserSite[] = [];
       for (let from = 0; ; from += 1000) {
@@ -111,7 +116,7 @@ export default function CloserApp({ settings: serverSettings, meId }: { settings
   }
   useEffect(() => { if (!route.length && candidates.length) plan(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [candidates.length]);
 
-  const stops = route.map((id) => byId.get(id)).filter(Boolean) as CloserSite[];
+  const stops = useMemo(() => route.map((id) => byId.get(id)).filter(Boolean) as CloserSite[], [route, byId]);
   const open = openId ? byId.get(openId) : null;
 
   function markDone(id: string, outcome: string) {
@@ -129,6 +134,7 @@ export default function CloserApp({ settings: serverSettings, meId }: { settings
     return route.slice(i + 1).find((id) => !done[id]) ?? route.find((id) => !done[id] && id !== after) ?? null;
   };
 
+  const doneIds = useMemo(() => new Set(Object.keys(done)), [done]);
   if (open && settings) {
     const idx = route.indexOf(open.site_id);
     return <DoorView site={open} plan={plans[open.site_id] ?? null} settings={settings} meId={meId}
@@ -137,32 +143,63 @@ export default function CloserApp({ settings: serverSettings, meId }: { settings
       onBack={() => goto(null)} />;
   }
 
-  const left = stops.filter((s) => !done[s.site_id]).length;
+  const todo = stops.filter((s) => !done[s.site_id]);
+  const finished = stops.filter((s) => done[s.site_id]);
+  const first = name.trim().split(/\s+/)[0];
+  const hi = [first ? `Kia ora ${first}` : "Kia ora", terrNames.length ? `Territory ${terrNames.join(", ")}` : null].filter(Boolean).join(" · ");
+  const short = (a: string) => a.replace(/,? Auckland \d{4}$/, "");
+  const detail = (s: CloserSite) => {
+    const bits: string[] = [STATUS_LABEL[s.status] ?? s.status];
+    if (settings) {
+      const n = siteNumbers(s, settings);
+      if (n.best && n[n.best].surplus != null) bits.push(`${productLabel(n.best, settings).split(" · ")[0]} ${signedNzd(n[n.best].surplus)}/wk`);
+    }
+    if (s.crane_needed_3bed || s.crane_needed_2bed) bits.push("crane needed");
+    if (s.do_not_knock) bits.push("do not knock");
+    return bits.join(" · ");
+  };
   return (
     <div>
-      <div className="spread" style={{ marginBottom: 10 }}>
-        <div><h1 style={{ fontSize: 22 }}>Today&apos;s route</h1><div className="small muted">{left} stops left · {candidates.length.toLocaleString()} un-knocked in your patch</div></div>
-        <button className="btn sm" onClick={() => plan(true)}>Re-plan from here</button>
+      <div className="route-hero bleed">
+        <div className="hi">{hi}</div>
+        <h1>Today&apos;s route</h1>
+        <div className="tiles">
+          <div className="tile"><div className="l">Done</div><div className="v num">{counts.done}{route.length ? ` / ${route.length}` : ""}</div></div>
+          <div className="tile"><div className="l">Leads</div><div className="v num">{counts.leads}</div></div>
+          <div className="tile coral"><div className="l">Visits today</div><div className="v num">{counts.visits}</div></div>
+        </div>
       </div>
+      <div className="bleed"><RouteMap stops={stops} me={me} doneIds={doneIds} nextId={todo[0]?.site_id ?? null} height={150} /></div>
       {msg && <p className="small muted">{msg}</p>}
-      <RouteMap stops={stops} me={me} doneIds={new Set(Object.keys(done))} />
-      <div className="card row" style={{ margin: "12px 0", padding: 0, gap: 0 }}>
-        <div className="counter"><div className="v">{counts.done}</div><div className="l">Done</div></div>
-        <div className="counter" style={{ borderLeft: "1px solid var(--line)", borderRight: "1px solid var(--line)" }}><div className="v" style={{ color: "var(--coral-dark)" }}>{counts.leads}</div><div className="l">Leads</div></div>
-        <div className="counter"><div className="v" style={{ color: "var(--green)" }}>{counts.visits}</div><div className="l">Visits</div></div>
+      <div className="spread" style={{ margin: "14px 0 10px", alignItems: "baseline" }}>
+        <div className="label">Next up</div>
+        <button className="btn ghost sm" style={{ minHeight: 0, padding: 0, color: "var(--green)", whiteSpace: "nowrap" }} onClick={() => plan(true)}>Re-plan from here</button>
       </div>
       {stops.length === 0 && <div className="card empty">{sites.length ? "Nothing left to knock in your patch. Nice work." : "No sites in your territory yet. Ask your admin."}</div>}
-      <div className="card" style={{ overflow: "hidden" }}>
-        {stops.map((s, i) => (
-          <button key={s.site_id} className={`stop ${done[s.site_id] ? "done" : ""}`} onClick={() => goto(s.site_id)}>
-            <span className="n">{i + 1}</span>
+      <div className="stops">
+        {todo.map((s, i) => (
+          <button key={s.site_id} className={`stop ${i === 0 ? "next" : ""}`} onClick={() => goto(s.site_id)}>
+            <span className="n">{route.indexOf(s.site_id) + 1}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <b style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.address.replace(/ Auckland \d{4}$/, "")}</b>
-              <span className="small muted">{s.suburb}{done[s.site_id] ? ` · ${done[s.site_id].replace(/_/g, " ")}` : ""}</span>
+              <span className="a">{short(s.address)}</span>
+              <span className="d">{detail(s)}</span>
             </span>
-            <span className={`chip ${s.tier === "tier1" ? "t1" : "t2"}`}>{s.tier === "tier1" ? "T1" : "T2"}</span>
+            {i === 0 && <span aria-hidden="true" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1 }}>›</span>}
           </button>))}
       </div>
+      {finished.length > 0 && <>
+        <div className="label" style={{ margin: "14px 0 10px" }}>Done today</div>
+        <div className="stops">
+          {finished.map((s) => (
+            <button key={s.site_id} className="stop done" onClick={() => goto(s.site_id)}>
+              <span className="n">{route.indexOf(s.site_id) + 1}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span className="a">{short(s.address)}</span>
+                <span className="d">{ACTIVITY_LABEL[done[s.site_id] as ActivityType] ?? done[s.site_id].replace(/_/g, " ")}</span>
+              </span>
+            </button>))}
+        </div>
+      </>}
     </div>
   );
 }

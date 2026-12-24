@@ -21,7 +21,7 @@ export default function TeamApp({ people: initial, stats, meId }: { people: Prof
 
   return (
     <main className="main">
-      <div className="pagehead"><h1>Team</h1></div>
+      <div className="pagehead"><div><div className="eyebrow">Closers and admins</div><h1>Team</h1></div></div>
       <form action={action} className="card pad grid" style={{ gridTemplateColumns: "1.3fr 1fr 1fr 0.8fr auto", alignItems: "end", marginBottom: 16 }}>
         <label className="field">Email<input name="email" type="email" required /></label>
         <label className="field">Name<input name="name" required /></label>

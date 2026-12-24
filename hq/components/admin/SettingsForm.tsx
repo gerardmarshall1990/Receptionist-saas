@@ -12,7 +12,7 @@ const FIELDS: { k: keyof Settings; label: string; hint?: string; type?: string; 
   { k: "gfa_2bed", label: "2-bed gross floor area (m², outside the walls)" },
   { k: "price_3bed", label: "Supplier price · 3-bed ($)" },
   { k: "site_costs_3bed", label: "Site costs · 3-bed ($)", hint: "Foundations, services, consent-exempt works" },
-  { k: "price_2bed", label: "Supplier price · 2-bed 55 m² ($)" },
+  { k: "price_2bed", label: "Supplier price · 2-bed ($)" },
   { k: "site_costs_2bed", label: "Site costs · 2-bed ($)" },
   { k: "crane_cost", label: "Crane cost ($)", hint: "Added where the access is too narrow for a truck" },
   { k: "dc_per_hue_normal", label: "Council DC per HUE · normal areas ($)", group: "Council development contribution = DC per HUE × HUE factor", hint: "Contributions Policy 2025" },
@@ -49,7 +49,7 @@ export default function SettingsForm({ initial }: { initial: Settings }) {
 
   return (
     <main className="main" style={{ maxWidth: 900 }}>
-      <div className="pagehead"><h1>Settings</h1></div>
+      <div className="pagehead"><div><div className="eyebrow">Every price, rate and size the app uses</div><h1>Settings</h1></div></div>
       <form onSubmit={save} className="grid" style={{ gridTemplateColumns: "1fr 1fr", alignItems: "start" }}>
         <div className="card pad grid">
           {FIELDS.map(({ k, label, hint, type, step, group }) => (

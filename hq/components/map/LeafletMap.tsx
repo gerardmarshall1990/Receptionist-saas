@@ -12,8 +12,8 @@ import "leaflet.markercluster/dist/MarkerCluster.css";
 import type { MapPoint } from "@/lib/points";
 import type { Territory } from "@/lib/types";
 
-export const TIER_COLOUR = { 1: "#1F4D3A", 2: "#2D6CDF" } as const;
-export const SELECTED = "#F2694B";
+import { SELECTED, TIER_COLOUR } from "./colours";
+export { SELECTED, TIER_COLOUR };
 
 export interface MapHandle {
   flyTo(lat: number, lng: number, zoom?: number): void;
@@ -45,8 +45,9 @@ export default function LeafletMap(props: Props) {
   // init once
   useEffect(() => {
     if (!el.current || map.current) return;
-    const m = L.map(el.current, { preferCanvas: true, zoomControl: true }).setView([-36.88, 174.75], 11);
+    const m = L.map(el.current, { preferCanvas: true, zoomControl: false }).setView([-36.88, 174.75], 11);
     addBasemaps(m);
+    L.control.zoom({ position: "bottomright" }).addTo(m);
     terrLayer.current = L.layerGroup().addTo(m);
     cluster.current = L.markerClusterGroup({
       chunkedLoading: true, chunkInterval: 120, removeOutsideVisibleBounds: true, showCoverageOnHover: false,
@@ -79,7 +80,7 @@ export default function LeafletMap(props: Props) {
     ms.clear();
     for (const p of props.points) {
       const mk = L.circleMarker([p.lat, p.lng], {
-        radius: 6, weight: 1.5, color: "#fff", fillColor: TIER_COLOUR[p.tier], fillOpacity: 0.95,
+        radius: p.tier === 1 ? 6 : 5, weight: 1.5, color: "#fff", fillColor: TIER_COLOUR[p.tier], fillOpacity: p.tier === 1 ? 0.95 : 0.85,
         ...( { tier: p.tier, sel: false } as object),
       });
       mk.on("mouseover", (e) => {
@@ -108,7 +109,7 @@ export default function LeafletMap(props: Props) {
       if (!mk) return;
       (mk.options as { sel?: boolean }).sel = on;
       const tier = (mk.options as { tier?: 1 | 2 }).tier ?? 1;
-      mk.setStyle({ fillColor: on ? SELECTED : TIER_COLOUR[tier], radius: on ? 7.5 : 6 });
+      mk.setStyle({ fillColor: on ? SELECTED : TIER_COLOUR[tier], radius: on ? 8 : tier === 1 ? 6 : 5, weight: on ? 3 : 1.5 });
     };
     for (const id of prevSel.current) if (!props.selected.has(id)) restyle(id, false);
     for (const id of props.selected) if (!prevSel.current.has(id)) restyle(id, true);

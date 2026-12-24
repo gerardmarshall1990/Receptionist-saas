@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/lib/session";
 import DownloadsApp from "@/components/admin/DownloadsApp";
 
-export const metadata = { title: "Downloads" };
+export const metadata = { title: "Offers and mailers" };
 
 export default async function DownloadsPage() {
   const { supabase } = await requireAdmin();

@@ -38,6 +38,8 @@ export default function TerritoriesApp({ initialTerritories, closers, campaigns:
   const [trailCloser, setTrailCloser] = useState(trailInit ?? closers.find((c) => c.role === "closer")?.id ?? "");
   const [trailDay, setTrailDay] = useState(new Date().toLocaleDateString("en-CA"));
   const [trail, setTrail] = useState<(TrailStop & { address: string })[]>([]);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [assigning, setAssigning] = useState<string | null>(null);
 
   const shown = useMemo(() => territories.filter((t) => !campaign || t.campaign_id === campaign), [territories, campaign]);
   const names = Object.fromEntries(closers.map((c) => [c.id, c.name || c.email]));
@@ -154,101 +156,134 @@ export default function TerritoriesApp({ initialTerritories, closers, campaigns:
     setMsg(rows.length ? `${rows.length} stops${rows.some((r) => r.lat == null) ? ` (${rows.filter((r) => r.lat == null).length} without GPS)` : ""}.` : "No activity that day.");
   }
 
+  async function routeSheets() {
+    setMsg("Starting route sheets…");
+    const r = await fetch("/api/jobs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "route_sheets", source: "all_closers", day: new Date().toLocaleDateString("en-CA", { timeZone: "Pacific/Auckland" }) }) });
+    const j = await r.json().catch(() => ({}));
+    setMsg(r.ok ? "Route sheets for today are building: download them from Offers and mailers." : j.error ?? "Couldn't start the route sheets.");
+  }
+
   const mapTerritories = [...shown, ...preview].map((t) => (t.id === editing && editPoly ? { ...t, polygon: editPoly } : t));
+  const camp = campaigns.find((c) => c.id === campaign);
+  const tierWord = camp ? (camp.tier === "tier1" ? "Tier 1 " : camp.tier === "tier2" ? "Tier 2 " : "") : "";
+  const totalSites = shown.reduce((a, t) => a + (progress[t.id]?.sites ?? 0), 0);
+  const headline = shown.length ? `${shown.length} ${shown.length === 1 ? "territory" : "territories"}, about ${Math.round(totalSites / shown.length).toLocaleString()} ${tierWord}sites each` : "No territories yet";
+  const isToday = trailDay === new Date().toLocaleDateString("en-CA");
+  const labels = useMemo(() => Object.fromEntries(shown.map((t) => [t.id, t.closer_id ? names[t.closer_id] ?? "" : `Unassigned${progress[t.id] ? ` · ${progress[t.id].sites.toLocaleString()} sites` : ""}`])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shown, progress, closers]);
+  const closerSelect = (t: Territory) => (
+    <select id={`closer-${t.id}`} value={t.closer_id ?? ""} onChange={(e) => { update(t.id, { closer_id: e.target.value || null }); setAssigning(null); }} style={{ flex: 1 }}>
+      <option value="">— Unassigned —</option>{closers.map((c) => <option key={c.id} value={c.id}>{c.name || c.email}</option>)}
+    </select>);
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(420px, 46%) 1fr", height: "100vh" }}>
-      <div style={{ overflowY: "auto", padding: "20px 22px", background: "var(--ivory)" }}>
-        <div className="pagehead">
-          <h1>Territories</h1>
-          <div className="row">
-            <button className={`btn sm ${tab === "territories" ? "primary" : ""}`} onClick={() => { setTab("territories"); setTrail([]); }}>Territories</button>
-            <button className={`btn sm ${tab === "trails" ? "primary" : ""}`} onClick={() => setTab("trails")}>Closer trails</button>
-          </div>
+    <div style={{ display: "flex", height: "100vh" }}>
+      <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
+        <TerritoryMap territories={tab === "trails" ? shown : mapTerritories} editingId={editing} drawing={drawing} onPolygon={onPolygon}
+          trail={tab === "trails" ? trail : []} labels={labels}
+          points={tab === "territories" && preview.length && points ? points.filter((p) => preview.some((pv) => pv.site_ids.includes(p.id))).map((p) => ({ lat: p.lat, lng: p.lng, colour: preview.find((pv) => pv.site_ids.includes(p.id))!.colour })) : []} />
+        <div style={{ position: "absolute", left: 20, top: 20, display: "flex", flexWrap: "wrap", gap: 8, zIndex: 900, right: 70 }}>
+          <button className={`pill ${splitOpen && tab === "territories" ? "on" : ""}`} style={{ fontWeight: 700 }} onClick={() => { setTab("territories"); setTrail([]); setSplitOpen(!splitOpen || tab !== "territories"); }}>
+            Auto-split {tier === "tier1" ? "Tier 1" : tier === "tier2" ? "Tier 2" : "sites"}</button>
+          <button className={`pill ${drawing ? "coral" : ""}`} onClick={() => { setTab("territories"); setDrawing(!drawing); }}>{drawing ? "Click corners, double-click to finish" : "Draw territory"}</button>
+          <button className={`pill ${tab === "trails" ? "on" : ""}`} onClick={() => { if (tab === "trails") { setTab("territories"); setTrail([]); } else setTab("trails"); }}>
+            Show closer trails: {isToday ? "today" : new Date(trailDay + "T00:00:00").toLocaleDateString("en-NZ", { day: "numeric", month: "short" })}</button>
         </div>
-        {msg && <div className="card pad small" style={{ marginBottom: 12 }}>{msg}</div>}
+      </div>
+
+      <aside className="panel" style={{ flex: "0 0 400px", minWidth: 0, height: "auto", padding: 24 }}>
+        <div>
+          <div className="eyebrow" style={{ fontSize: 12 }}>Territories · {camp ? camp.name : "all campaigns"}</div>
+          <h1 style={{ margin: "4px 0 0", fontSize: 26 }}>{tab === "trails" ? "Closer trails" : headline}</h1>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <select aria-label="Campaign" value={campaign} onChange={(e) => setCampaign(e.target.value)} style={{ flex: 1 }}>
+            <option value="">All campaigns</option>
+            {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <button className="btn" onClick={newCampaign}>+ Campaign</button>
+        </div>
+        {msg && <div className="small" style={{ background: "var(--green-soft)", borderRadius: 10, padding: "10px 12px" }}>{msg}{/Offers and mailers/.test(msg) && <> <a href="/downloads">Open</a></>}</div>}
 
         {tab === "territories" && <>
-          <div className="card pad" style={{ marginBottom: 14 }}>
-            <div className="row" style={{ marginBottom: 10 }}>
-              <label className="field" style={{ flex: 1 }}>Campaign
-                <select value={campaign} onChange={(e) => setCampaign(e.target.value)}>
-                  <option value="">All campaigns</option>
-                  {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </label>
-              <button className="btn sm" style={{ alignSelf: "end" }} onClick={newCampaign}>+ Campaign</button>
-            </div>
-            <h3 style={{ marginBottom: 8 }}>Auto-split</h3>
-            <div className="row" style={{ flexWrap: "wrap", alignItems: "end" }}>
-              <label className="field">Area<select value={area} onChange={(e) => setArea(e.target.value)}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></label>
-              <label className="field">Sites<select value={tier} onChange={(e) => setTier(e.target.value)}><option value="tier1">Tier 1</option><option value="tier2">Tier 2</option><option value="all">Both</option></select></label>
-              <label className="field" style={{ width: 90 }}>Territories<input type="number" min={1} max={60} value={n} onChange={(e) => setN(Number(e.target.value))} /></label>
-              <label className="row small" style={{ fontWeight: 600 }}><input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} /> Only sites without a territory</label>
-            </div>
-            <div className="row" style={{ marginTop: 10 }}>
-              <button className="btn primary sm" onClick={doPreview}>Preview split</button>
-              {preview.length > 0 && <><button className="btn coral sm" onClick={savePreview}>Save {preview.length} territories</button><button className="btn sm" onClick={() => setPreview([])}>Discard</button></>}
-              <button className={`btn sm ${drawing ? "coral" : ""}`} onClick={() => setDrawing(!drawing)}>{drawing ? "Click corners, double-click to finish" : "Draw a territory"}</button>
-            </div>
-          </div>
+          {(splitOpen || preview.length > 0) && (
+            <div style={{ border: "1px solid var(--line)", borderRadius: 12, padding: "12px 14px", display: "grid", gap: 10 }}>
+              <div className="spread"><b>Auto-split</b><button className="btn ghost sm" style={{ minHeight: 0 }} onClick={() => setSplitOpen(false)} aria-label="Close">✕</button></div>
+              <div className="row" style={{ alignItems: "end", gap: 8 }}>
+                <label className="field" style={{ flex: 1 }}>Area<select value={area} onChange={(e) => setArea(e.target.value)}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select></label>
+                <label className="field" style={{ flex: 1 }}>Sites<select value={tier} onChange={(e) => setTier(e.target.value)}><option value="tier1">Tier 1</option><option value="tier2">Tier 2</option><option value="all">Both</option></select></label>
+                <label className="field" style={{ width: 80 }}>Count<input type="number" min={1} max={60} value={n} onChange={(e) => setN(Number(e.target.value))} /></label>
+              </div>
+              <label className="row small" style={{ fontWeight: 600, gap: 6 }}><input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} /> Only sites without a territory</label>
+              <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+                <button className="btn primary sm" onClick={doPreview}>Preview split</button>
+                {preview.length > 0 && <><button className="btn coral sm" onClick={savePreview}>Save {preview.length} territories</button><button className="btn sm" onClick={() => setPreview([])}>Discard</button></>}
+              </div>
+            </div>)}
 
-          <div className="card">
-            <table className="data">
-              <thead><tr><th>Territory</th><th>Closer</th><th>Sites</th><th>Flyered</th><th>Knocked</th><th>Leads</th><th>Visits</th><th>Signed</th><th></th></tr></thead>
-              <tbody>
-                {shown.length === 0 && <tr><td colSpan={9} className="empty">No territories yet. Use Auto-split or Draw.</td></tr>}
-                {shown.map((t) => {
-                  const p = progress[t.id];
-                  return (
-                    <tr key={t.id}>
-                      <td><span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: t.colour, marginRight: 6 }} /><b>{t.name}</b></td>
-                      <td><select value={t.closer_id ?? ""} onChange={(e) => update(t.id, { closer_id: e.target.value || null })}>
-                        <option value="">— Unassigned —</option>{closers.map((c) => <option key={c.id} value={c.id}>{c.name || c.email}</option>)}</select></td>
-                      <td className="num">{p?.sites ?? "…"}</td>
-                      <td className="num">{p ? pct(p.flyered, p.sites) : ""}</td>
-                      <td className="num">{p ? pct(p.knocked, p.sites) : ""}</td>
-                      <td className="num">{p?.leads ?? ""}</td><td className="num">{p?.visits ?? ""}</td><td className="num">{p?.signed ?? ""}</td>
-                      <td style={{ whiteSpace: "nowrap" }}>
-                        {editing === t.id
-                          ? <><button className="btn coral sm" onClick={saveShape}>Save shape</button> <button className="btn sm" onClick={() => { setEditing(null); setEditPoly(null); }}>Cancel</button></>
-                          : <button className="btn sm" onClick={() => { setEditing(t.id); setEditPoly(null); }}>Edit shape</button>}{" "}
-                        <input type="color" value={t.colour} onChange={(e) => update(t.id, { colour: e.target.value })} style={{ width: 28, height: 26, padding: 0, border: 0, verticalAlign: "middle" }} />{" "}
-                        <button className="btn ghost sm" onClick={() => remove(t)} title="Delete">✕</button>
-                      </td>
-                    </tr>);
-                })}
-              </tbody>
-            </table>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {shown.length === 0 && <div className="small muted">No territories yet. Use Auto-split or Draw territory on the map.</div>}
+            {shown.map((t) => {
+              const p = progress[t.id];
+              const knockedPct = p?.sites ? Math.round((100 * p.knocked) / p.sites) : 0;
+              const free = !t.closer_id;
+              return (
+                <div key={t.id} className={free ? "dashed-coral" : ""} style={{ border: free ? undefined : "1px solid var(--line)", borderRadius: 12, padding: "12px 14px" }}>
+                  <div className="spread" style={{ fontSize: 14, alignItems: "baseline" }}>
+                    <span style={{ fontWeight: 800, display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                      <span className="dot" style={{ background: t.colour, borderRadius: 3 }} />{t.name}</span>
+                    <span className="muted num" style={{ whiteSpace: "nowrap" }}>{p ? `${p.sites.toLocaleString()} sites` : "…"}</span>
+                  </div>
+                  {free ? <>
+                    <div style={{ fontSize: 13, color: "var(--coral-dark)", fontWeight: 700, marginTop: 6 }}>Not assigned yet</div>
+                    {assigning === t.id
+                      ? <div className="row" style={{ marginTop: 10, gap: 8 }}><label htmlFor={`closer-${t.id}`} className="small muted">Closer</label>{closerSelect(t)}</div>
+                      : <button className="btn coral block" style={{ marginTop: 10, borderRadius: 8 }} onClick={() => setAssigning(t.id)}>Assign a closer</button>}
+                  </> : <>
+                    <div className="row" style={{ marginTop: 8, gap: 8 }}><label htmlFor={`closer-${t.id}`} className="small muted">Closer</label>{closerSelect(t)}</div>
+                    <div className="progress" style={{ marginTop: 10 }}><div style={{ width: `${knockedPct}%` }} /></div>
+                  </>}
+                  <div className="spread small" style={{ marginTop: 4, gap: 4, color: "var(--ink-2)" }}>
+                    <span title={p ? `${pct(p.flyered, p.sites)} flyered · ${p.leads} leads · ${p.visits} visits` : undefined}>
+                      {p ? (free ? `${pct(p.flyered, p.sites)} flyered · ${p.leads} leads` : `${knockedPct}% knocked · ${p.signed} signed · ${p.leads} leads`) : "…"}</span>
+                    <span className="row" style={{ gap: 2, flex: "none" }}>
+                      {editing === t.id
+                        ? <><button className="btn coral sm" onClick={saveShape}>Save shape</button><button className="btn sm" onClick={() => { setEditing(null); setEditPoly(null); }}>Cancel</button></>
+                        : <button className="btn ghost sm" style={{ minHeight: 24, padding: "0 6px", fontWeight: 600 }} onClick={() => { setEditing(t.id); setEditPoly(null); }}>Edit shape</button>}
+                      <input type="color" aria-label="Colour" value={t.colour} onChange={(e) => update(t.id, { colour: e.target.value })} style={{ width: 22, height: 20, padding: 0, border: 0, background: "none" }} />
+                      <button className="btn ghost sm" style={{ minHeight: 24, padding: "0 6px" }} onClick={() => remove(t)} title="Delete" aria-label={`Delete ${t.name}`}>✕</button>
+                    </span>
+                  </div>
+                </div>);
+            })}
           </div>
-          {editing && <p className="small muted">Drag the white handles to reshape, then Save shape: sites inside join this territory, its sites outside leave it.</p>}
+          {editing && <p className="small muted" style={{ margin: 0 }}>Drag the white handles to reshape, then Save shape: sites inside join this territory, its sites outside leave it.</p>}
         </>}
 
         {tab === "trails" && <>
-          <div className="card pad row" style={{ alignItems: "end", marginBottom: 14, flexWrap: "wrap" }}>
+          <div className="row" style={{ alignItems: "end", flexWrap: "wrap", gap: 8 }}>
             <label className="field" style={{ flex: 1 }}>Closer<select value={trailCloser} onChange={(e) => setTrailCloser(e.target.value)}>{closers.map((c) => <option key={c.id} value={c.id}>{c.name || c.email}</option>)}</select></label>
             <label className="field">Date<input type="date" value={trailDay} onChange={(e) => setTrailDay(e.target.value)} /></label>
             <button className="btn primary" onClick={loadTrail}>Show trail</button>
           </div>
-          <div className="card">
-            <table className="data">
-              <thead><tr><th>#</th><th>Time</th><th>Outcome</th><th>Address</th><th>Note</th></tr></thead>
-              <tbody>
-                {trail.length === 0 && <tr><td colSpan={5} className="empty">Pick a closer and a day.</td></tr>}
-                {trail.map((s, i) => (
-                  <tr key={i}><td>{i + 1}</td><td className="num">{s.time}</td>
-                    <td><span className="chip" style={{ background: s.colour, color: "#fff" }}>{s.label.split(" · ")[0]}</span></td>
-                    <td>{s.address}</td><td>{s.note}</td></tr>))}
-              </tbody>
-            </table>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
+            {trail.length === 0 && <div className="small muted">Pick a closer and a day.</div>}
+            {trail.map((s, i) => (
+              <div key={i} className="row" style={{ alignItems: "flex-start", gap: 10 }}>
+                <span style={{ flex: "none", width: 24, height: 24, borderRadius: 99, background: s.colour, color: "#fff", fontWeight: 800, fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
+                <div style={{ minWidth: 0 }}><b>{s.time} · {s.label.split(" · ")[0]}</b><div className="muted">{s.address}</div>{s.note && <div className="muted"><i>{s.note}</i></div>}</div>
+              </div>))}
           </div>
-          <p className="small muted">{names[trailCloser]}: GPS points joined in time order. Saves made offline use the phone&apos;s time.</p>
+          <p className="small muted" style={{ margin: 0 }}>{names[trailCloser]}: GPS points joined in time order. Saves made offline use the phone&apos;s time.</p>
         </>}
-      </div>
-      <div style={{ position: "relative" }}>
-        <TerritoryMap territories={tab === "trails" ? shown : mapTerritories} editingId={editing} drawing={drawing} onPolygon={onPolygon}
-          trail={tab === "trails" ? trail : []}
-          points={tab === "territories" && preview.length && points ? points.filter((p) => preview.some((pv) => pv.site_ids.includes(p.id))).map((p) => ({ lat: p.lat, lng: p.lng, colour: preview.find((pv) => pv.site_ids.includes(p.id))!.colour })) : []} />
-      </div>
+
+        <div style={{ marginTop: "auto", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+          <button className="btn" style={{ minHeight: 44, fontSize: 13 }} onClick={routeSheets}>Download route sheets</button>
+          <a className="btn" style={{ minHeight: 44, fontSize: 13 }} href="/downloads">Download mailers (PDF)</a>
+          <a className="btn" style={{ minHeight: 44, fontSize: 13 }} href="/api/export/sites">Export sites (CSV)</a>
+          <a className="btn" style={{ minHeight: 44, fontSize: 13 }} href="/api/export/activities">Export activity (CSV)</a>
+        </div>
+      </aside>
     </div>
   );
 }

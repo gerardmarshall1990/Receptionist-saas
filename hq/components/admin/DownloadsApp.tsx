@@ -63,7 +63,7 @@ export default function DownloadsApp({ closers, territories, batches, initialJob
 
   return (
     <main className="main">
-      <div className="pagehead"><h1>Downloads</h1></div>
+      <div className="pagehead"><div><div className="eyebrow">Print and export</div><h1>Offers and mailers</h1></div></div>
       {msg && <p className={msg.startsWith("Started") ? "muted" : "err"}>{msg}</p>}
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))", alignItems: "start", marginBottom: 18 }}>
         <section className="card pad grid">

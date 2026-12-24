@@ -15,7 +15,11 @@ interface Props {
   drawing: boolean;
   onPolygon(id: string | null, poly: GeoJSONPolygon): void; // id null = newly drawn
   trail?: TrailStop[];
+  /** second line of each territory's map label (closer name, or "Unassigned") */
+  labels?: Record<string, string>;
 }
+
+const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export default function TerritoryMap(props: Props) {
   const el = useRef<HTMLDivElement>(null);
@@ -24,13 +28,15 @@ export default function TerritoryMap(props: Props) {
   const pts = useRef<L.LayerGroup | null>(null);
   const trail = useRef<L.LayerGroup | null>(null);
   const edit = useRef<L.LayerGroup | null>(null);
+  const fitted = useRef("");
   const cb = useRef(props);
   cb.current = props;
 
   useEffect(() => {
     if (!el.current || map.current) return;
-    const m = L.map(el.current, { preferCanvas: true }).setView([-36.88, 174.7], 11);
+    const m = L.map(el.current, { preferCanvas: true, zoomControl: false }).setView([-36.88, 174.7], 11);
     addBasemaps(m);
+    L.control.zoom({ position: "bottomright" }).addTo(m);
     pts.current = L.layerGroup().addTo(m);
     layer.current = L.layerGroup().addTo(m);
     trail.current = L.layerGroup().addTo(m);
@@ -52,14 +58,22 @@ export default function TerritoryMap(props: Props) {
     const bounds: L.LatLngBounds[] = [];
     for (const t of props.territories) {
       if (!t.polygon || t.id === props.editingId) continue;
+      // design: assigned territories filled in their colour, unassigned ones sand with a dashed outline
+      const free = !t.preview && !t.closer_id;
+      const sub = props.labels?.[t.id];
       const gj = L.geoJSON(t.polygon as GeoJSON.Polygon, {
-        style: { color: t.colour, weight: 2.5, fillOpacity: t.preview ? 0.18 : 0.1, dashArray: t.preview ? "6 4" : undefined },
-      }).bindTooltip(t.name, { sticky: true }).addTo(g);
+        style: free
+          ? { color: "#4A5A52", weight: 1.5, dashArray: "6 4", fillColor: "#E9E4DA", fillOpacity: 0.65 }
+          : { color: t.colour, weight: 1.5, fillColor: t.colour, fillOpacity: t.preview ? 0.25 : 0.35, dashArray: t.preview ? "6 4" : undefined },
+      }).bindTooltip(`<b>${esc(t.name)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}`, { permanent: true, direction: "center", className: "terr-label" }).addTo(g);
       bounds.push(gj.getBounds());
     }
+    const key = props.territories.map((t) => t.id).join();
+    if (key === fitted.current) return;
+    fitted.current = key;
     if (bounds.length && !props.trail?.length) m.fitBounds(bounds.reduce((a, b) => a.extend(b)), { padding: [30, 30] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.territories, props.editingId]);
+  }, [props.territories, props.editingId, props.labels]);
 
   // vertex editor for the polygon being edited
   useEffect(() => {

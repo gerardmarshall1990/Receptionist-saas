@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Logo from "@/components/Logo";
 import type { Metadata } from "next";
 import { supabaseAnon } from "@/lib/supabase/server";
 import { siteNumbers, nzd, signedNzd, productLabel, type Product } from "@/lib/finance";
@@ -22,7 +23,7 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="o-page">
       <style>{CSS}</style>
-      <header className="o-head"><img src="/brand/logo.svg" alt="Plus One Homes" height={28} />{s.contact_phone && <a href={`tel:${s.contact_phone}`} className="o-call">Call {s.contact_phone}</a>}</header>
+      <header className="o-head"><span role="img" aria-label="Plus One Homes"><Logo size={16} /></span>{s.contact_phone && <a href={`tel:${s.contact_phone}`} className="o-call">Call {s.contact_phone}</a>}</header>
       <section className="o-hero">
         <div className="o-kick">Your personal offer</div>
         <h1>{shortAddress(site.address)}</h1>

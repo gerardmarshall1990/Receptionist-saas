@@ -15,7 +15,7 @@ export default async function DealsPage() {
   const rows = (deals ?? []) as D[];
   return (
     <main className="main">
-      <div className="pagehead"><h1>Deals</h1><a className="btn" href="/api/export/deals">Export CSV</a></div>
+      <div className="pagehead"><div><div className="eyebrow">{rows.length} {rows.length === 1 ? "deal" : "deals"}</div><h1>Deals</h1></div><a className="btn" href="/api/export/deals">Export CSV</a></div>
       <div className="card" style={{ marginBottom: 16, overflowX: "auto" }}>
         <table className="data">
           <thead><tr><th>Signed</th><th>Address</th><th>Product</th><th>Closer</th><th>Stage</th><th>Supplier</th><th>Lender</th><th>Our fee</th><th>Commission</th></tr></thead>

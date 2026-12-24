@@ -1,21 +1,22 @@
 "use client";
 import { useState } from "react";
-import { nzd, signedNzd, siteNumbers } from "@/lib/finance";
+import { nzd, PRODUCTS, productLabel, signedNzd, siteNumbers } from "@/lib/finance";
 import { planSvg, type SitePlan } from "@/lib/plan";
 import { enqueue, uuid } from "@/lib/offline";
 import type { Settings } from "@/lib/types";
 import type { CloserSite } from "./CloserApp";
 
-const OUTCOMES: { type: string; label: string; hot?: boolean }[] = [
-  { type: "knocked", label: "Spoke · no lead" },
+// order and wording from design/hq/CloserSite, plus the extra outcomes the app records
+const OUTCOMES: { type: string; label: string }[] = [
+  { type: "lead", label: "Interested · lead" },
+  { type: "visit_booked", label: "Book a visit" },
   { type: "no_answer", label: "No answer" },
   { type: "not_interested", label: "Not interested" },
   { type: "renting_landlord_pack", label: "Renting · landlord pack" },
-  { type: "no_hawkers", label: "No hawkers" },
+  { type: "no_hawkers", label: "No hawkers sign" },
+  { type: "knocked", label: "Spoke · no lead" },
   { type: "flyer_delivered", label: "Flyer only" },
-  { type: "lead", label: "Lead", hot: true },
-  { type: "visit_booked", label: "Visit booked", hot: true },
-  { type: "signed", label: "Signed", hot: true },
+  { type: "signed", label: "Signed" },
 ];
 
 function position(): Promise<GeolocationPosition | null> {
@@ -67,51 +68,59 @@ export default function DoorView({ site, plan, settings, meId, stop, onSaved, on
   }
 
   const best = n.best;
+  const crane = site.crane_needed_3bed || site.crane_needed_2bed;
   return (
     <div>
-      <div className="spread" style={{ marginBottom: 8 }}>
-        <button className="btn ghost sm" onClick={onBack}>← Route</button>
-        {stop && <span className="small muted">Stop {stop}</span>}
+      <div className="door-head bleed">
+        <button className="back" onClick={onBack}>‹ Route{stop ? ` · stop ${stop}` : ""}</button>
+        <h1>{site.address.replace(/,? Auckland \d{4}$/, "")}</h1>
+        <div style={{ fontSize: 13, color: "var(--ink-2)", marginTop: 2 }}>
+          {site.suburb} · {Math.round(site.site_m2).toLocaleString()} m² · {site.tier === "tier1" ? "Tier 1" : "Tier 2"}{crane ? " · crane" : ""}
+        </div>
       </div>
-      <h1 style={{ fontSize: 21, lineHeight: 1.2 }}>{site.address.replace(/ Auckland \d{4}$/, "")}</h1>
-      <div className="row small muted" style={{ margin: "4px 0 10px", flexWrap: "wrap", gap: 6 }}>
-        <span>{site.suburb}</span><span>·</span><span>{Math.round(site.site_m2).toLocaleString()} m²</span>
-        <span className={`chip ${site.tier === "tier1" ? "t1" : "t2"}`}>{site.tier === "tier1" ? "Tier 1" : "Tier 2"}</span>
-        {(site.crane_needed_3bed || site.crane_needed_2bed) && <span className="chip coral">Crane</span>}
-      </div>
-      {site.do_not_knock && <div className="card pad" style={{ background: "var(--ink)", color: "#fff", marginBottom: 10 }}><b>Do not knock.</b> Flyer only.</div>}
-      <div style={{ borderRadius: 14, overflow: "hidden", border: "1px solid var(--line)", marginBottom: 10 }}
-        dangerouslySetInnerHTML={{ __html: planSvg(plan, { width: 520, height: 300, product: best ?? "both" }).replace(/width="520" height="300"/, 'width="100%"') }} />
-      <div className="row" style={{ gap: 8, marginBottom: 12 }}>
-        {(["3bed", "2bed"] as const).map((k) => {
-          const v = n[k];
-          return (
-            <div key={k} className={`card ${best === k ? "best" : ""}`} style={{ flex: 1, padding: 10, opacity: v.fits ? 1 : 0.4 }}>
-              <div className="spread"><b>{k === "3bed" ? "3-bed" : "2-bed"}</b>{best === k && <span className="tag-best">Best</span>}</div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: (v.surplus ?? 0) >= 0 ? "var(--green)" : "var(--coral-dark)" }}>{v.fits ? signedNzd(v.surplus) : "Doesn't fit"}</div>
-              <div className="small muted">a week · rent {nzd(v.rent)} − repay {nzd(v.repayment)}</div>
-            </div>);
-        })}
-      </div>
-      <a className="btn bigbtn" href={`/api/offer/${site.site_id}`} target="_blank" rel="noreferrer" style={{ marginBottom: 14 }}>Show offer</a>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {site.do_not_knock && <div style={{ background: "var(--ink)", color: "var(--ivory)", borderRadius: 12, padding: "12px 14px" }}><b>Do not knock.</b> Flyer only.</div>}
+        <div className="card" style={{ borderRadius: 14, padding: 12 }}>
+          <div style={{ borderRadius: 8, overflow: "hidden" }}
+            dangerouslySetInnerHTML={{ __html: planSvg(plan, { width: 520, height: 260, product: best ?? "both" }).replace(/width="520" height="260"/, 'width="100%" style="display:block"') }} />
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+          {PRODUCTS.map((k) => {
+            const v = n[k];
+            return (
+              <div key={k} className={`door-prod ${best === k ? "best" : ""}`} style={{ opacity: v.fits ? 1 : 0.5 }}>
+                <div className="t">{productLabel(k, settings)} · left over</div>
+                <div className="v num">{v.fits ? (v.surplus == null ? "—" : `${signedNzd(v.surplus)}/wk`) : "Doesn't fit"}</div>
+                {v.fits && <div className="r">Rent {nzd(v.rent)} · Loan {nzd(v.repayment)}</div>}
+              </div>);
+          })}
+        </div>
 
-      <h3 style={{ marginBottom: 8 }}>What happened?</h3>
-      <div className="outcomes" style={{ marginBottom: 12 }}>
-        {OUTCOMES.map((o) => (
-          <button key={o.type} className={`outcome ${o.hot ? "hot" : ""} ${outcome === o.type ? "on" : ""}`} onClick={() => setOutcome(o.type)}>{o.label}</button>))}
+        <div className="label">What happened?</div>
+        <div className="outcomes">
+          {OUTCOMES.map((o) => (
+            <button key={o.type} className={`outcome ${outcome === o.type ? "on" : ""}`} aria-pressed={outcome === o.type} onClick={() => setOutcome(o.type)}>{o.label}</button>))}
+        </div>
+        {needsLead && (
+          <div className="card grid" style={{ padding: 14, gap: 10, borderRadius: 12 }}>
+            <label className="field">Homeowner name<input value={lead.name} onChange={(e) => setLead({ ...lead, name: e.target.value })} autoComplete="off" /></label>
+            <label className="field">Phone<input type="tel" value={lead.phone} onChange={(e) => setLead({ ...lead, phone: e.target.value })} /></label>
+            <label className="field">Email<input type="email" value={lead.email} onChange={(e) => setLead({ ...lead, email: e.target.value })} /></label>
+            <label className="field">Best time<input value={lead.best_time} onChange={(e) => setLead({ ...lead, best_time: e.target.value })} placeholder="e.g. weekday evenings" /></label>
+            {outcome === "visit_booked" && <label className="field">Visit date and time<input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></label>}
+          </div>)}
+        <label htmlFor="door-note" className="label">Note</label>
+        <textarea id="door-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything HQ should know"
+          style={{ borderRadius: 12, padding: "10px 12px", fontSize: 15, resize: "none", marginTop: -6 }} />
+        {err && <p className="err" style={{ margin: 0 }}>{err}</p>}
+        <div style={{ fontSize: 11, color: "var(--ink-2)" }}>Time and GPS saved with every tap. Works offline: it syncs when you&apos;re back in signal.</div>
       </div>
-      {needsLead && (
-        <div className="card pad grid" style={{ marginBottom: 12 }}>
-          <label className="field">Homeowner name<input value={lead.name} onChange={(e) => setLead({ ...lead, name: e.target.value })} autoComplete="off" /></label>
-          <label className="field">Phone<input type="tel" value={lead.phone} onChange={(e) => setLead({ ...lead, phone: e.target.value })} /></label>
-          <label className="field">Email<input type="email" value={lead.email} onChange={(e) => setLead({ ...lead, email: e.target.value })} /></label>
-          <label className="field">Best time<input value={lead.best_time} onChange={(e) => setLead({ ...lead, best_time: e.target.value })} placeholder="e.g. weekday evenings" /></label>
-          {outcome === "visit_booked" && <label className="field">Visit date and time<input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></label>}
-        </div>)}
-      <label className="field" style={{ marginBottom: 12 }}>Note<textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything HQ should know" /></label>
-      {err && <p className="err">{err}</p>}
-      <button className="btn coral bigbtn" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save · next stop"}</button>
-      <p className="small muted" style={{ textAlign: "center" }}>Saved with the time and your GPS. Works offline: it syncs when you&apos;re back in signal.</p>
+      <div className="door-bar">
+        <div>
+          <a className="btn outline-green bigbtn" href={`/api/offer/${site.site_id}`} target="_blank" rel="noreferrer">Show offer</a>
+          <button className="btn primary bigbtn" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save · next stop"}</button>
+        </div>
+      </div>
     </div>
   );
 }

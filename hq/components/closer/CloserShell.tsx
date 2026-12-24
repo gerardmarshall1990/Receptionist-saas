@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { onQueueChange, pending, sync } from "@/lib/offline";
+import { LogoMark } from "@/components/Logo";
 
 export default function CloserShell({ children, name, isAdmin }: { children: React.ReactNode; name: string; isAdmin: boolean }) {
   const path = usePathname();
@@ -24,17 +25,20 @@ export default function CloserShell({ children, name, isAdmin }: { children: Rea
   return (
     <div className="closer">
       <header className="chead">
-        <img src="/brand/logo.svg" alt="Plus One Homes" style={{ height: 26 }} />
+        <span className="row" style={{ gap: 8, minWidth: 0 }} aria-label="Plus One Homes">
+          <LogoMark stroke="#F7F4EE" width={30} />
+          <span className="word">Plus One Homes</span>
+        </span>
         <div className="row small" style={{ gap: 6 }}>
           {!online && <span className="chip dark">Offline</span>}
           {queued > 0 && <button className="chip coral" onClick={() => sync()}>{queued} to sync</button>}
           {failed > 0 && <Link href="/closer/leads#sync" className="chip dark">{failed} failed</Link>}
           {isAdmin && <Link href="/map" className="chip">HQ</Link>}
-          <span className="muted">{name.split(" ")[0]}</span>
+          <span style={{ color: "#CFE3D8" }}>{name.split(" ")[0]}</span>
         </div>
       </header>
       <div className="cbody">{children}</div>
-      <nav className="cnav">{tab("/closer", "Route")}{tab("/closer/leads", "My leads")}{tab("/closer/visits", "My visits")}</nav>
+      <nav className="cnav">{tab("/closer", "Route")}{tab("/closer/leads", "My leads")}{tab("/closer/visits", "Visits")}</nav>
     </div>
   );
 }

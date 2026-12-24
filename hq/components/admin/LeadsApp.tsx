@@ -71,7 +71,7 @@ export default function LeadsApp({ initial, closers, overdueHours }: { initial: 
   return (
     <main className="main">
       <div className="pagehead">
-        <h1>Leads <span className="muted" style={{ fontSize: 16 }}>{filtered.length.toLocaleString()}</span></h1>
+        <div><div className="eyebrow">{filtered.length.toLocaleString()} {filtered.length === 1 ? "lead" : "leads"} shown</div><h1>Leads</h1></div>
         <div className="row">
           <button className="btn" onClick={() => downloadText("leads.csv", toCsv(filtered.map((l) => ({ ...l, assigned_closer_name: l.assigned_closer ? names[l.assigned_closer] : "" }))))}>Export CSV</button>
           <button className="btn primary" onClick={() => setAdding(!adding)}>+ Add lead</button>

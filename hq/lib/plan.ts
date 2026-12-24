@@ -29,8 +29,8 @@ export function planSvg(plan: SitePlan | null | undefined, opts: PlanOptions = {
   }
   const product = opts.product ?? "both";
   const fps: { ring: XY[]; eaves: XY[] | null; label: string; main: boolean }[] = [];
-  if ((product === "3bed" || product === "both") && plan.fp3) fps.push({ ring: plan.fp3, eaves: plan.fp3_eaves, label: "3-bed 65 m²", main: product !== "both" || !plan.fp2 });
-  if ((product === "2bed" || product === "both") && plan.fp2) fps.push({ ring: plan.fp2, eaves: plan.fp2_eaves, label: "2-bed 55 m²", main: true });
+  if ((product === "3bed" || product === "both") && plan.fp3) fps.push({ ring: plan.fp3, eaves: plan.fp3_eaves, label: "3-bed", main: product !== "both" || !plan.fp2 });
+  if ((product === "2bed" || product === "both") && plan.fp2) fps.push({ ring: plan.fp2, eaves: plan.fp2_eaves, label: "2-bed", main: true });
 
   const all = [...plan.parcel, ...plan.buildings.flatMap((b) => b.ring ?? [])];
   const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
@@ -41,6 +41,11 @@ export function planSvg(plan: SitePlan | null | undefined, opts: PlanOptions = {
   const tx = (p: XY) => `${(ox + (p[0] - minX) * s).toFixed(1)},${(oy + (maxY - p[1]) * s).toFixed(1)}`;
   const path = (r: XY[] | null) => (r && r.length ? "M" + r.map(tx).join("L") + "Z" : "");
   const sw = opts.compact ? 1 : 1.6;
+  /** does an 11 px label fit inside this ring's on-screen box? */
+  const fitsText = (r: XY[], text: string) => {
+    const rx = r.map((q) => q[0]), ry = r.map((q) => q[1]);
+    return (Math.max(...rx) - Math.min(...rx)) * s >= text.length * 6.6 + 6 && (Math.max(...ry) - Math.min(...ry)) * s >= 15;
+  };
 
   const parts: string[] = [];
   parts.push(`<rect width="${W}" height="${H}" fill="${C.ivory}"/>`);
@@ -58,11 +63,16 @@ export function planSvg(plan: SitePlan | null | undefined, opts: PlanOptions = {
     const house = plan.buildings.find((b) => b.cls === "main_house")?.ring;
     if (house) {
       const [cx, cy] = centroid(house);
-      parts.push(label(tx([cx, cy]), "House", C.ink));
+      if (fitsText(house, "House")) parts.push(label(tx([cx, cy]), "House", C.ink));
     }
     for (const f of fps.filter((f) => f.main)) {
       const [cx, cy] = centroid(f.ring);
-      parts.push(label(tx([cx, cy]), f.label, "#FFFFFF", true));
+      if (fitsText(f.ring, f.label)) parts.push(label(tx([cx, cy]), f.label, "#FFFFFF", true));
+      else {
+        // too small to hold the text at this scale: label it just outside, in ink
+        const top = Math.max(...f.ring.map((q) => q[1]));
+        parts.push(label(tx([cx, top]).replace(/,([\d.-]+)$/, (_, y) => "," + (Number(y) - 9).toFixed(1)), f.label, C.ink, true));
+      }
     }
   }
   if (!opts.compact) {

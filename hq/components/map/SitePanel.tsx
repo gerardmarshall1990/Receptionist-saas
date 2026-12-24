@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { nzd, signedNzd, siteNumbers } from "@/lib/finance";
+import { nzd, siteNumbers } from "@/lib/finance";
+import { ProductCards } from "./HoverCard";
 import { planSvg, type SitePlan } from "@/lib/plan";
 import { ACTIVITY_LABEL, STATUS_LABEL, type ActivityType, type Profile, type Settings, type SiteRow, type Territory } from "@/lib/types";
 
@@ -18,6 +19,7 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
   const [leads, setLeads] = useState<{ id: string; name: string; phone: string; source: string; status: string; created_at: string }[]>([]);
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
+  const [assigning, setAssigning] = useState(false);
   const names = Object.fromEntries(closers.map((c) => [c.id, c.name || c.email]));
 
   const load = useCallback(async () => {
@@ -45,95 +47,103 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
     setNote(""); load();
   }
 
-  if (!site) return <aside className="panel"><div className="empty">Loading…</div></aside>;
+  if (!site) return <aside className="panel"><div className="eyebrow">Selected site</div><div className="empty">Loading…</div></aside>;
   const n = siteNumbers(site, settings);
+  const terr = territories.find((t) => t.id === site.territory_id);
+  const closerId = site.assigned_closer ?? terr?.closer_id ?? null;
+  const fmt = (iso: string) => new Date(iso).toLocaleString("en-NZ", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const breakdown = (k: "3bed" | "2bed") => {
+    const v = n[k];
+    return `unit ${nzd(v.costs.unit)} + site ${nzd(v.costs.site)}${v.crane ? ` + crane ${nzd(v.costs.crane)}` : ""} + council ${nzd(v.costs.dc)} + Watercare ${v.costs.igc == null ? "not yet counted" : nzd(v.costs.igc)}`;
+  };
   return (
     <aside className="panel">
-      <div className="spread" style={{ alignItems: "flex-start" }}>
-        <div>
-          <h2 style={{ lineHeight: 1.2 }}>{site.address}</h2>
-          <div className="row small muted" style={{ marginTop: 4, flexWrap: "wrap", gap: 6 }}>
-            <span>{site.suburb}</span><span>·</span><span>{Math.round(site.site_m2).toLocaleString()} m²</span>
-            <span className={`chip ${site.tier === "tier1" ? "t1" : "t2"}`}>{site.tier === "tier1" ? "Tier 1" : "Tier 2"}</span>
-            {(site.crane_needed_3bed || site.crane_needed_2bed) && <span className="chip coral">Crane</span>}
-            {site.do_not_knock && <span className="chip dark">Do not knock</span>}
-          </div>
+      <div>
+        <div className="spread" style={{ alignItems: "flex-start" }}>
+          <div className="eyebrow" style={{ fontSize: 12 }}>Selected site</div>
+          <button className="btn ghost sm" style={{ minHeight: 0, padding: "0 4px", marginTop: -4 }} onClick={onClose} aria-label="Close">✕</button>
         </div>
-        <button className="btn ghost sm" onClick={onClose} aria-label="Close">✕</button>
+        <h1 style={{ margin: "4px 0 0" }}>{site.address.replace(/,? Auckland \d{4}$/, "")}</h1>
+        <div style={{ fontSize: 13, color: "var(--ink-2)", marginTop: 4 }}>
+          {site.area}{terr ? ` · Territory ${terr.name}` : " · No territory"} · Closer: {closerId ? names[closerId] ?? "—" : "none"}
+        </div>
+        <div className="row small" style={{ marginTop: 8, flexWrap: "wrap", gap: 6 }}>
+          <span className={`chip ${site.tier === "tier1" ? "t1" : "t2"}`}>{site.tier === "tier1" ? "Tier 1" : "Tier 2"}</span>
+          <span className="chip">{site.suburb} · {Math.round(site.site_m2).toLocaleString()} m²</span>
+          {(site.crane_needed_3bed || site.crane_needed_2bed) && <span className="chip coral">Crane needed</span>}
+          {site.do_not_knock && <span className="chip dark">Do not knock</span>}
+        </div>
       </div>
 
-      <div style={{ margin: "12px 0", borderRadius: 12, overflow: "hidden", border: "1px solid var(--line)" }}
-        dangerouslySetInnerHTML={{ __html: planSvg(plan, { width: 380, height: 260, product: n.best ?? "both" }).replace(/width="380" height="260"/, 'width="100%"') }} />
+      <div style={{ background: "#EEF5F0", borderRadius: 12, overflow: "hidden", padding: 8 }}
+        dangerouslySetInnerHTML={{ __html: planSvg(plan, { width: 380, height: 220, product: n.best ?? "both" }).replace(/width="380" height="220"/, 'width="100%" style="display:block;border-radius:8px"') }} />
 
-      <div className="row" style={{ gap: 8, marginBottom: 12 }}>
-        <span className="chip">{STATUS_LABEL[site.status] ?? site.status}</span>
-        {site.last_activity_at && <span className="small muted">last activity {new Date(site.last_activity_at).toLocaleString("en-NZ")}</span>}
+      <ProductCards n={n} settings={settings} />
+
+      <div className="kv">
+        <div>Status</div><div>{STATUS_LABEL[site.status] ?? site.status}</div>
+        {(["3bed", "2bed"] as const).map((k) => [
+          <div key={k + "l"}>All-in {k === "3bed" ? "3-bed" : "2-bed"}</div>,
+          <div key={k + "v"} className="num" title={breakdown(k)}>{n[k].fits ? <>{nzd(n[k].allIn)}{n[k].crane && <span className="small muted" style={{ fontWeight: 400 }}> incl. crane</span>}</> : <span className="muted" style={{ fontWeight: 400 }}>doesn&apos;t fit</span>}</div>,
+        ])}
+        <div>Rent source</div><div>{site.rent_3bed_source ?? site.rent_2bed_source ?? "—"}</div>
+        {site.last_activity_at && <><div>Last activity</div><div style={{ fontWeight: 400 }}>{fmt(site.last_activity_at)}</div></>}
       </div>
+      <details className="small muted" style={{ marginTop: -6 }}>
+        <summary style={{ cursor: "pointer" }}>How all-in is worked out</summary>
+        <p style={{ margin: "6px 0 0" }}>
+          All-in = supplier price + site costs{settings.crane_cost ? " (+ crane where needed)" : ""} + council contribution ({site.ipa ? "Investment Priority Area" : "normal area"}{site.ipa_area ? `: ${site.ipa_area}` : ""}, {nzd(n["3bed"].costs.dc)}){n["3bed"].costs.igc == null ? "; Watercare connection charge not yet counted" : ` + Watercare ${nzd(n["3bed"].costs.igc)}`}. Hover a cost for the breakdown. Per week at {settings.rate}% over {settings.term_years} years.
+        </p>
+      </details>
 
-      <table className="data" style={{ marginBottom: 8 }}>
-        <thead><tr><th></th><th>All-in</th><th>Rent/wk</th><th>Repay/wk</th><th>Surplus/wk</th></tr></thead>
-        <tbody>{(["3bed", "2bed"] as const).map((k) => {
-          const v = n[k];
-          return (
-            <tr key={k} className={n.best === k ? "best" : ""} style={{ opacity: v.fits ? 1 : 0.45 }}>
-              <td style={{ fontWeight: 700 }}>{k === "3bed" ? "3-bed" : "2-bed"} {n.best === k && <span className="tag-best">Best</span>}{!v.fits && <span className="small"> doesn&apos;t fit</span>}</td>
-              <td className="num" title={`unit ${nzd(v.costs.unit)} + site ${nzd(v.costs.site)}${v.crane ? ` + crane ${nzd(v.costs.crane)}` : ""} + council ${nzd(v.costs.dc)} + Watercare ${v.costs.igc == null ? "not yet counted" : nzd(v.costs.igc)}`}>{nzd(v.allIn)}{v.crane && <div className="small muted">incl. crane</div>}</td>
-              <td className="num">{nzd(v.rent)}</td><td className="num">{nzd(v.repayment)}</td>
-              <td className="num" style={{ fontWeight: 800 }}>{signedNzd(v.surplus)}</td>
-            </tr>);
-        })}</tbody>
-      </table>
-      <p className="small muted" style={{ marginTop: 0 }}>
-        Rent: {site.rent_3bed_source ?? "—"}<br />
-        All-in = supplier price + site costs{settings.crane_cost ? " (+ crane where needed)" : ""} + council contribution ({site.ipa ? "Investment Priority Area" : "normal area"}{site.ipa_area ? `: ${site.ipa_area}` : ""}, {nzd(n["3bed"].costs.dc)}){n["3bed"].costs.igc == null ? "; Watercare connection charge not yet counted" : ` + Watercare ${nzd(n["3bed"].costs.igc)}`}. Hover a cost for the breakdown.
-      </p>
-
-      <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
-        <label className="field">Assigned closer
-          <select value={site.assigned_closer ?? ""} onChange={(e) => update({ assigned_closer: e.target.value || null })}>
-            <option value="">— Territory closer —</option>
-            {closers.map((c) => <option key={c.id} value={c.id}>{c.name || c.email}</option>)}
-          </select>
-        </label>
-        <label className="field">Territory
-          <select value={site.territory_id ?? ""} onChange={(e) => update({ territory_id: e.target.value || null })}>
-            <option value="">— None —</option>
-            {territories.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </label>
-      </div>
-      <div className="row" style={{ marginBottom: 12, flexWrap: "wrap" }}>
-        <label className="row small" style={{ fontWeight: 600 }}>
+      <a className="btn coral lg block" href={`/api/offer/${site.site_id}`} target="_blank" rel="noreferrer">Generate offer (PDF)</a>
+      <button className="btn block" style={{ minHeight: 44, borderRadius: 12, marginTop: -6 }} onClick={() => setAssigning(!assigning)} aria-expanded={assigning}>Assign or reassign closer</button>
+      {assigning && (
+        <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: -6 }}>
+          <label className="field">Assigned closer
+            <select value={site.assigned_closer ?? ""} onChange={(e) => update({ assigned_closer: e.target.value || null })}>
+              <option value="">— Territory closer —</option>
+              {closers.map((c) => <option key={c.id} value={c.id}>{c.name || c.email}</option>)}
+            </select>
+          </label>
+          <label className="field">Territory
+            <select value={site.territory_id ?? ""} onChange={(e) => update({ territory_id: e.target.value || null })}>
+              <option value="">— None —</option>
+              {territories.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </label>
+        </div>)}
+      <div className="row small" style={{ flexWrap: "wrap", gap: 8, marginTop: -4 }}>
+        <label className="row small" style={{ fontWeight: 600, gap: 6 }}>
           <input type="checkbox" checked={site.do_not_knock} onChange={(e) => update({ do_not_knock: e.target.checked })} /> Do not knock
         </label>
-        <a className="btn coral sm" href={`/api/offer/${site.site_id}`} target="_blank" rel="noreferrer">Generate offer (PDF)</a>
+        <span style={{ flex: 1 }} />
         <a className="btn sm" href={`/o/${site.site_id}`} target="_blank" rel="noreferrer">QR page</a>
         {site.satellite && <a className="btn sm" href={site.satellite} target="_blank" rel="noreferrer">Satellite</a>}
       </div>
-      {err && <p className="err">{err}</p>}
+      {err && <p className="err" style={{ margin: 0 }}>{err}</p>}
 
-      {leads.length > 0 && <>
-        <h3 style={{ margin: "8px 0" }}>Leads</h3>
-        {leads.map((l) => <div key={l.id} className="small" style={{ padding: "4px 0" }}><b>{l.name}</b> {l.phone} · {l.source} · {l.status} · {new Date(l.created_at).toLocaleDateString("en-NZ")}</div>)}
-      </>}
+      {leads.length > 0 && (
+        <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, fontSize: 13, display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ fontWeight: 700 }}>Leads</div>
+          {leads.map((l) => <div key={l.id} style={{ color: "#2E3B35" }}><b>{l.name}</b> {l.phone} · {l.source} · {l.status} · {new Date(l.created_at).toLocaleDateString("en-NZ")}</div>)}
+        </div>)}
 
-      <h3 style={{ margin: "12px 0 8px" }}>Activity</h3>
-      <div className="row" style={{ marginBottom: 10 }}>
-        <input placeholder="Add an admin note…" value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addNote()} />
-        <button className="btn primary sm" onClick={addNote}>Add</button>
-      </div>
-      {acts.length === 0 && <p className="small muted">No activity yet.</p>}
-      <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
+      <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, fontSize: 13, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ fontWeight: 700 }}>Activity</div>
+        {acts.length === 0 && <div className="muted">No activity yet.</div>}
         {acts.map((a) => (
-          <li key={a.id} style={{ padding: "8px 0", borderTop: "1px solid var(--ivory-2)" }}>
-            <div className="spread small"><b>{ACTIVITY_LABEL[a.type]}</b><span className="muted">{new Date(a.recorded_at ?? a.created_at).toLocaleString("en-NZ")}</span></div>
-            <div className="small muted">{a.closer_id ? names[a.closer_id] ?? "Closer" : "QR page"}
-              {a.lat != null && <> · <a href={`https://www.google.com/maps?q=${a.lat},${a.lng}`} target="_blank" rel="noreferrer">GPS {a.lat.toFixed(5)}, {a.lng!.toFixed(5)}</a>{a.gps_accuracy != null && ` ±${Math.round(a.gps_accuracy)} m`}</>}
-            </div>
-            {a.note && <div style={{ marginTop: 2 }}>{a.note}</div>}
-          </li>
+          <div key={a.id} style={{ color: "#2E3B35" }}>
+            {ACTIVITY_LABEL[a.type]} · {fmt(a.recorded_at ?? a.created_at)} · {a.closer_id ? names[a.closer_id] ?? "Closer" : "QR page"}
+            {a.lat != null && <> · <a href={`https://www.google.com/maps?q=${a.lat},${a.lng}`} target="_blank" rel="noreferrer" title={`${a.lat.toFixed(5)}, ${a.lng!.toFixed(5)}${a.gps_accuracy != null ? ` ±${Math.round(a.gps_accuracy)} m` : ""}`}>GPS checked</a></>}
+            {a.note && <div className="muted" style={{ marginTop: 2 }}>{a.note}</div>}
+          </div>
         ))}
-      </ol>
+        <div className="row" style={{ marginTop: 4, gap: 6 }}>
+          <input placeholder="Add an admin note…" value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addNote()} />
+          <button className="btn primary" onClick={addNote}>Add</button>
+        </div>
+      </div>
     </aside>
   );
 }

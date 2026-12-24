@@ -14,7 +14,7 @@ describe("site plan", () => {
     expect(svg).toContain("stroke-dasharray=\"5 4\"");
     expect(svg).toContain(">N<");
     expect(svg).toMatch(/>\d+ m</);
-    expect(svg).toContain("3-bed 65 m²");
+    expect(svg).toContain(">3-bed<");
     expect(svg).toContain("House");
   });
   it("keeps north up: a point further north is drawn higher", () => {

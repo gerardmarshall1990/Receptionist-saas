@@ -11,6 +11,7 @@ import HoverCard from "./HoverCard";
 import SitePanel from "./SitePanel";
 import BulkBar from "./BulkBar";
 import type { MapHandle } from "./LeafletMap";
+import { SELECTED, TIER_COLOUR } from "./colours";
 
 const LeafletMap = dynamic(() => import("./LeafletMap"), { ssr: false, loading: () => <div className="empty">Loading map…</div> });
 
@@ -77,7 +78,15 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const visible = useMemo(() => applyFilters(points, filters), [points, filters, version]);
   const suburbs = useMemo(() => Array.from(new Set(points.map((p) => p.suburb))).sort(), [points]);
-  const stats = useMemo(() => ({ t1: visible.filter((p) => p.tier === 1).length, t2: visible.filter((p) => p.tier === 2).length }), [visible]);
+  // live chip counts: sites per tier under every other filter
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tierCounts = useMemo(() => {
+    if (loading) return null;
+    const pts = applyFilters(points, { ...filters, tier: undefined });
+    let t1 = 0;
+    for (const p of pts) if (p.tier === 1) t1++;
+    return { t1, t2: pts.length - t1 };
+  }, [points, filters, version, loading]);
 
   const onHover = useCallback(async (p: MapPoint | null, x: number, y: number) => {
     setHover(p ? { p, x, y } : null);
@@ -113,52 +122,69 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
 
   const target = selected.size ? [...selected] : visible.map((p) => p.id);
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "250px 1fr", height: "100vh" }}>
-      <div style={{ padding: 14, overflowY: "auto", borderRight: "1px solid var(--line)", background: "var(--white)" }}>
-        <h2 style={{ marginBottom: 10 }}>Sites</h2>
-        <div style={{ position: "relative", marginBottom: 12 }}>
-          <input placeholder="Search address or suburb" value={q} onChange={(e) => search(e.target.value)} />
+    <div style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", padding: "16px 24px", background: "var(--white)", borderBottom: "1px solid var(--line)", position: "relative", zIndex: 1100 }}>
+        <div style={{ position: "relative", flex: "1 1 280px" }}>
+          <label htmlFor="map-q" style={{ position: "absolute", left: -9999 }}>Search address or suburb</label>
+          <input id="map-q" placeholder="Search address or suburb" value={q} onChange={(e) => search(e.target.value)}
+            style={{ height: 44, borderRadius: 10, padding: "0 14px", fontSize: 15, background: "var(--ivory)" }} />
           {results.length > 0 && (
-            <div className="card" style={{ position: "absolute", top: 40, left: 0, right: 0, zIndex: 1100, maxHeight: 320, overflowY: "auto" }}>
+            <div className="card" style={{ position: "absolute", top: 50, left: 0, right: 0, zIndex: 1200, maxHeight: 320, overflowY: "auto", boxShadow: "var(--shadow)" }}>
               {results.map((r) => (
-                <button key={r.site_id} className="btn ghost" style={{ width: "100%", justifyContent: "flex-start", textAlign: "left", borderRadius: 0 }}
+                <button key={r.site_id} className="btn ghost" style={{ width: "100%", justifyContent: "flex-start", textAlign: "left", borderRadius: 0, fontWeight: 400 }}
                   onClick={() => { handle.current?.flyTo(r.lat, r.lon); setParams(filters, r.site_id); setResults([]); setQ(r.address); }}>
                   <span><b>{r.address}</b><br /><span className="small muted">{r.suburb}</span></span>
                 </button>))}
             </div>)}
         </div>
-        <Filters f={filters} set={(f) => setParams(f)} suburbs={suburbs} territories={territories} closers={closers} />
-        <div className="small muted" style={{ marginTop: 14 }}>Filters are in the address bar: copy it to share this view.</div>
+        <Filters f={filters} set={(f) => setParams(f)} suburbs={suburbs} territories={territories} closers={closers} counts={tierCounts} />
       </div>
-      <div style={{ position: "relative", minWidth: 0 }}>
-        <div className="card" style={{ position: "absolute", top: 12, left: 60, right: focused ? 432 : 60, zIndex: 900, padding: "8px 12px" }}>
-          <div className="spread" style={{ flexWrap: "wrap" }}>
-            <div className="row small" style={{ gap: 12, flexWrap: "wrap" }}>
-              {loading ? <b>Loading sites…</b> : <b>{visible.length.toLocaleString()} sites</b>}
-              <span className="row" style={{ gap: 4 }}><span style={{ width: 10, height: 10, borderRadius: 5, background: "#1F4D3A", display: "inline-block" }} /> Tier 1 {stats.t1.toLocaleString()}</span>
-              <span className="row" style={{ gap: 4 }}><span style={{ width: 10, height: 10, borderRadius: 5, background: "#2D6CDF", display: "inline-block" }} /> Tier 2 {stats.t2.toLocaleString()}</span>
-              {selected.size > 0 && <span className="row" style={{ gap: 4 }}><span style={{ width: 10, height: 10, borderRadius: 5, background: "#F2694B", display: "inline-block" }} /> Selected {selected.size.toLocaleString()}</span>}
+
+      <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
+        <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
+          <div className="card toolbar" style={{ position: "absolute", top: 16, left: 16, right: 64, zIndex: 900, padding: "8px 12px", borderRadius: 12, boxShadow: "0 1px 4px rgba(20,35,28,.12)", maxWidth: 760 }}>
+            <div className="spread" style={{ flexWrap: "wrap", gap: 8 }}>
+              <div className="small">{loading ? <b>Loading sites…</b> : <><b>{visible.length.toLocaleString()} sites</b> shown{selected.size > 0 && <> · <b style={{ color: "var(--coral-dark)" }}>{selected.size.toLocaleString()} selected</b></>}</>}</div>
+              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                <button className={`btn sm ${lasso ? "coral" : ""}`} onClick={() => setLasso(!lasso)}>{lasso ? "Draw around sites…" : "Lasso"}</button>
+                <button className="btn sm" onClick={() => setSelected(new Set(visible.map((p) => p.id)))}>Select filtered</button>
+                {selected.size > 0 && <button className="btn sm" onClick={() => setSelected(new Set())}>Clear</button>}
+                <button className="btn sm" onClick={() => handle.current?.fitTo(visible)}>Zoom to</button>
+              </div>
             </div>
-            <div className="row">
-              <button className={`btn sm ${lasso ? "coral" : ""}`} onClick={() => setLasso(!lasso)}>{lasso ? "Draw around sites…" : "Lasso"}</button>
-              <button className="btn sm" onClick={() => setSelected(new Set(visible.map((p) => p.id)))}>Select filtered</button>
-              {selected.size > 0 && <button className="btn sm" onClick={() => setSelected(new Set())}>Clear</button>}
-              <button className="btn sm" onClick={() => handle.current?.fitTo(visible)}>Zoom to</button>
-            </div>
+            <BulkBar ids={target} usingSelection={selected.size > 0} closers={closers} territories={territories}
+              statuses={SITE_STATUSES.map((s) => [s, STATUS_LABEL[s]])} meId={meId}
+              onApplied={(patch) => { target.forEach((id) => onSiteChanged(id, patch)); }} />
           </div>
-          <BulkBar ids={target} usingSelection={selected.size > 0} closers={closers} territories={territories}
-            statuses={SITE_STATUSES.map((s) => [s, STATUS_LABEL[s]])} meId={meId}
-            onApplied={(patch) => { target.forEach((id) => onSiteChanged(id, patch)); }} />
+          {loadErr && <div className="card pad err" style={{ position: "absolute", top: 130, left: 16, zIndex: 900 }}>Couldn&apos;t load sites: {loadErr}</div>}
+          <LeafletMap points={points} visible={visible} selected={selected} focused={focused} territories={territories}
+            lasso={lasso} onLasso={onLasso} onHover={onHover} onClick={(p) => setParams(filters, p.id)} handleRef={handle} />
+          <div className="map-legend">
+            <span><span className="dot" style={{ background: TIER_COLOUR[1] }} />Tier 1</span>
+            <span><span className="dot" style={{ background: TIER_COLOUR[2] }} />Tier 2</span>
+            <span><span className="dot" style={{ background: SELECTED }} />Selected</span>
+          </div>
+          {hover && <HoverCard p={hover.p} x={hover.x} y={hover.y} address={addr[hover.p.id]} settings={settings} />}
         </div>
-        {loadErr && <div className="card pad err" style={{ position: "absolute", top: 120, left: 60, zIndex: 900 }}>Couldn&apos;t load sites: {loadErr}</div>}
-        <LeafletMap points={points} visible={visible} selected={selected} focused={focused} territories={territories}
-          lasso={lasso} onLasso={onLasso} onHover={onHover} onClick={(p) => setParams(filters, p.id)} handleRef={handle} />
-        {hover && <HoverCard p={hover.p} x={hover.x} y={hover.y} address={addr[hover.p.id]} settings={settings} />}
-        {focused && (
-          <div style={{ position: "absolute", top: 0, right: 0, bottom: 0, width: 420, zIndex: 950 }}>
-            <SitePanel siteId={focused} settings={settings} closers={closers} territories={territories} meId={meId}
-              onClose={() => setParams(filters, null)} onChanged={(patch) => onSiteChanged(focused, patch)} />
-          </div>)}
+        <div style={{ flex: "0 0 380px", minWidth: 0, position: "relative", zIndex: 950 }}>
+          {focused
+            ? <SitePanel siteId={focused} settings={settings} closers={closers} territories={territories} meId={meId}
+                onClose={() => setParams(filters, null)} onChanged={(patch) => onSiteChanged(focused, patch)} />
+            : <aside className="panel">
+                <div>
+                  <div className="eyebrow" style={{ fontSize: 12 }}>Selected site</div>
+                  <h1 style={{ margin: "4px 0 0" }}>No site selected</h1>
+                  <div style={{ fontSize: 13, color: "var(--ink-2)", marginTop: 6 }}>Hover a site for its numbers. Click one to see the plan, status, activity and offer.</div>
+                </div>
+                {tierCounts && <div className="kv">
+                  <div>Shown</div><div className="num">{visible.length.toLocaleString()}</div>
+                  <div>Tier 1</div><div className="num">{tierCounts.t1.toLocaleString()}</div>
+                  <div>Tier 2</div><div className="num">{tierCounts.t2.toLocaleString()}</div>
+                  <div>Selected</div><div className="num">{selected.size.toLocaleString()}</div>
+                </div>}
+                <div className="small muted">Lasso or Select filtered, then use Bulk action to assign, set status or add to a mailer batch.</div>
+              </aside>}
+        </div>
       </div>
     </div>
   );
