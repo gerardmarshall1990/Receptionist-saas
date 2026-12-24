@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -66,6 +67,28 @@ def _dur(seconds: int) -> str:
     return f"{h} h {m:02d} min" if h else f"{m} min"
 
 
+REFRESH_STEPS = (
+    "crawl extract",
+    "crawl prune-pages",
+    "score run",
+    "compliance check",
+    "export run",
+)
+
+
+def _refresh_process() -> tuple[str, int] | None:
+    """A refresh step seen in the process list (a refresh started before step files existed)."""
+    out = subprocess.run(
+        ["/usr/bin/ps", "-eo", "etimes=,args="], capture_output=True, text=True, check=False
+    ).stdout
+    for line in out.splitlines():
+        secs, _, args = line.strip().partition(" ")
+        for step in REFRESH_STEPS:
+            if f"leads {step}" in args and "uv run" not in args:
+                return step, int(datetime.now(UTC).timestamp()) - int(secs)
+    return None
+
+
 def refresh_lines(exports: list[Path]) -> list[str]:
     """Refresh state from scripts/pipeline.sh (data/.refresh-step, data/.refresh-last)."""
     now = int(datetime.now(UTC).timestamp())
@@ -77,6 +100,12 @@ def refresh_lines(exports: list[Path]) -> list[str]:
             f"- **Refresh running:** yes ({mode}), step `{step}` since {_hm(step_at)}"
             f" ({_dur(now - int(step_at))}); refresh started {_hm(started)}"
             f" ({_dur(now - int(started))} ago)"
+        )
+    elif proc := _refresh_process():
+        pstep, pstart = proc
+        out.append(
+            f"- **Refresh running:** yes, step `{pstep}` since {_hm(str(pstart))}"
+            f" ({_dur(now - pstart)})"
         )
     else:
         out.append("- **Refresh running:** no (crawling; next refresh within 20 min)")
