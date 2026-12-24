@@ -43,3 +43,23 @@ The per-area table below is not deduped (Henderson is also inside West Auckland)
 - Tue 22 Dec 07:22 NZ — placement + export re-run for all areas with 2 m clearance from every building (granny-flat exemption)
 - Tue 22 Dec 09:22 NZ — batch hit the 2-hour task limit during South Auckland 2 m placement re-run; relaunched from checkpoint
 - Tue 22 Dec 19:27 NZ — all areas exported with 2 m clearance from every building; South Auckland finished ~09:20 NZ, counter stopped before its final update; final update written by hand
+
+## 24 Dec 2026: 3-bed at 65 m² (6.0 × 10.8 m), all areas re-placed
+
+Only the 3-bed was re-placed; every 2-bed result is unchanged. Combined, deduplicated list
+(`output/auckland_tier1_tier2_deduped.csv`, loaded into Plus One HQ):
+
+| Area | Tier 1 (was) | Tier 2 (was) |
+|---|---:|---:|
+| Henderson | 317 (310) | 653 (658) |
+| West Auckland (excl. Henderson) | 2,108 (2,081) | 5,145 (5,151) |
+| North Shore | 2,996 (2,988) | 11,163 (11,162) |
+| Central | 3,080 (3,070) | 5,703 (5,713) |
+| East | 1,355 (1,347) | 3,069 (3,092) |
+| South | 3,549 (3,521) | 4,681 (4,696) |
+| **Total** | **13,405 (13,317)** | **30,414 (30,472)** |
+
+- Tier 1 that fit the 3-bed: 12,807 (was 13,054); 2-bed only: 598 (was 263); 3-bed needs a crane: 7,898 (was 8,128).
+- 286 sites joined the list and 256 left; the 256 had no campaign history and were removed from HQ.
+- Investment Priority Area (PROVISIONAL, FDS joint priority areas): 3,665 sites. Mt Roskill 556/1,070, Tāmaki 511/427,
+  Māngere 455/339, Westgate 93/197, Drury 4/7, Red Hills 1/5 (Tier 1/Tier 2).
