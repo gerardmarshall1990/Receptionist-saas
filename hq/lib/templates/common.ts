@@ -1,5 +1,5 @@
 import QRCode from "qrcode";
-import { siteNumbers, type SiteNumbers } from "../finance";
+import { productLabel, siteNumbers, type SiteNumbers } from "../finance";
 import type { SitePlan } from "../plan";
 import type { Settings } from "../types";
 
@@ -8,6 +8,7 @@ export interface OfferSite {
   ipa?: boolean | null; ipa_area?: string | null;
   fits_3bed: boolean; fits_2bed: boolean; crane_needed_3bed: boolean | null; crane_needed_2bed: boolean | null;
   rent_3bed_median: number | null; rent_2bed_median: number | null; rent_3bed_source: string | null; rent_2bed_source: string | null;
+  rent_3bed_lq?: number | null; rent_3bed_uq?: number | null; rent_2bed_lq?: number | null; rent_2bed_uq?: number | null;
   footprint_3bed?: string | null; footprint_2bed?: string | null; lat?: number; lon?: number;
   plan?: SitePlan | null;
 }
@@ -44,6 +45,63 @@ export function rentSourceLine(s: OfferSite, product: "3bed" | "2bed"): string {
   return `Median weekly rent, ${beds}-bedroom houses, ${near} (SA2): Tenancy Services bond data${period ? `, ${period}` : ""}.`;
 }
 
+/** "12 Example Street, Glen Eden" from "12 Example Street Glen Eden Auckland 0600" and the suburb column. */
+export function displayAddress(s: Pick<OfferSite, "address" | "suburb">): string {
+  const a = shortAddress(s.address ?? "").trim();
+  const sub = (s.suburb ?? "").trim();
+  if (sub && a.toLowerCase().endsWith(" " + sub.toLowerCase())) return `${a.slice(0, a.length - sub.length).trim()}, ${a.slice(a.length - sub.length)}`;
+  return a;
+}
+/** "12 Example Street" (no suburb). */
+export function streetAddress(s: Pick<OfferSite, "address" | "suburb">): string {
+  return displayAddress(s).split(", ")[0];
+}
+/** "Example Street" from the street address (drops the house number), for the street label on the plan. */
+export function streetName(s: Pick<OfferSite, "address" | "suburb">): string {
+  return streetAddress(s).replace(/^[\d\s/\-A-Za-z]*?\d+[A-Za-z]?\s+/, "").trim();
+}
+/** "December 2026", NZ time. */
+export function monthYear(d = new Date()): string {
+  return d.toLocaleDateString("en-NZ", { month: "long", year: "numeric", timeZone: "Pacific/Auckland" });
+}
+const MONTHS: Record<string, string> = { Jan: "Jan", Feb: "Feb", Mar: "Mar", Apr: "Apr", May: "May", Jun: "Jun", Jul: "Jul", Aug: "Aug", Sep: "Sep", Oct: "Oct", Nov: "Nov", Dec: "Dec" };
+/** "Oct 2025 to Sep 2026" from "Q4 2025 (Oct-Dec) to Q3 2026 (Jul-Sep)"; falls back to the raw period. */
+export function rentPeriodShort(source: string | null | undefined): string | null {
+  const p = rentPeriod(source);
+  if (!p) return null;
+  const m = p.match(/^Q\d (\d{4}) \((\w{3})-\w{3}\)(?: to Q\d (\d{4}) \(\w{3}-(\w{3})\))?$/);
+  if (!m || !MONTHS[m[2]]) return p;
+  return m[3] ? `${m[2]} ${m[1]} to ${m[4]} ${m[3]}` : `${m[2]} ${m[1]}`;
+}
+/** "Henderson North" or "Henderson North and neighbouring areas", as in rentSourceLine. */
+export function rentArea(s: OfferSite, product: "3bed" | "2bed"): string {
+  const src = product === "3bed" ? s.rent_3bed_source : s.rent_2bed_source;
+  return src && /SA2s within/.test(src) ? `${sa2Name(s.sa2)} and neighbouring areas` : sa2Name(s.sa2);
+}
+/** Floor area (m²) of a product from Settings, via productLabel (no sizes hard-coded here). */
+export function productArea(p: "3bed" | "2bed", settings: Settings): string {
+  return productLabel(p, settings).match(/([\d.]+) m²/)?.[1] ?? "";
+}
+/** "6.0 × 10.8 m" from the site's footprint column ("6.0x10.8"), else measured from the placed footprint. */
+export function footprintDims(s: OfferSite, p: "3bed" | "2bed"): string | null {
+  const raw = p === "3bed" ? s.footprint_3bed : s.footprint_2bed;
+  const m = raw?.match(/([\d.]+)\s*[x×]\s*([\d.]+)/);
+  if (m) return `${Number(m[1]).toFixed(1)} × ${Number(m[2]).toFixed(1)} m`;
+  const ring = p === "3bed" ? s.plan?.fp3 : s.plan?.fp2;
+  if (ring && ring.length >= 3) {
+    const d = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const [x, y] = [d(ring[0], ring[1]), d(ring[1], ring[2])].sort((a, b) => a - b);
+    return `${x.toFixed(1)} × ${y.toFixed(1)} m`;
+  }
+  return null;
+}
+/** "a, b, and c" */
+export function listJoin(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+}
+
 export function numbersFor(s: OfferSite, settings: Settings): SiteNumbers {
   return siteNumbers(s, settings);
 }
@@ -59,11 +117,23 @@ html,body{font-family:"Plus Jakarta Sans",Arial,sans-serif;color:var(--ink);-web
 .num{font-variant-numeric:tabular-nums}
 .best-tag{display:inline-block;background:var(--coral);color:#fff;font-size:9pt;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:99px}
 .disclaimer{font-size:7.5pt;color:var(--ink3)}
-.logo{height:28px}
+.logo{white-space:nowrap;flex:none}
+.logo .mark{flex:none}
 `;
 
-export const LOGO_SVG = `<svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" height="28"><rect x="2" y="6" width="36" height="36" rx="9" fill="#1F4D3A"/><path d="M20 14v20M10 24h20" stroke="#F2694B" stroke-width="5" stroke-linecap="round"/><text x="48" y="31" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="21" font-weight="800" fill="#14231C">Plus One<tspan fill="#B8432A" font-weight="600"> Homes</tspan></text></svg>`;
-export const LOGO_SVG_LIGHT = LOGO_SVG.replace('fill="#14231C">Plus One', 'fill="#FFFFFF">Plus One').replace('fill="#B8432A" font-weight="600"', 'fill="#F2694B" font-weight="600"');
+/** The Plus One mark: two house outlines and a coral plus (from design/). */
+export function logoMark(stroke = "#1F4D3A", width = 52): string {
+  const h = Math.round((width * 40) / 52);
+  return `<svg class="mark" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${h}" viewBox="0 0 52 40" aria-hidden="true"><path d="M3 20 L15 9 L27 20 V36 H3 Z" fill="none" stroke="${stroke}" stroke-width="3" stroke-linejoin="round"/><path d="M21 23 L31 14 L41 23 V36 H27" fill="none" stroke="${stroke}" stroke-width="3" stroke-linejoin="round"/><path d="M44 4 V16 M38 10 H50" stroke="#F2694B" stroke-width="3.5" stroke-linecap="round"/></svg>`;
+}
+/** mark + "Plus One Homes" wordmark */
+export function logo(opts: { light?: boolean; size?: number; word?: string } = {}): string {
+  const ink = opts.light ? "#F7F4EE" : "#1F4D3A";
+  const size = opts.size ?? 22;
+  return `<span class="logo" style="display:inline-flex;align-items:center;gap:${Math.round(size * 0.55)}px;color:${ink};font:800 ${size}px/1 'Plus Jakarta Sans',Inter,sans-serif;letter-spacing:-.01em">${logoMark(ink, Math.round(size * 2.35))}${opts.word ?? "Plus One Homes"}</span>`;
+}
+export const LOGO_SVG = logo();
+export const LOGO_SVG_LIGHT = logo({ light: true });
 
 export function htmlDoc(title: string, pageCss: string, body: string): string {
   return `<!doctype html><html lang="en-NZ"><head><meta charset="utf-8"><title>${esc(title)}</title>${FONT_LINK}<style>${BASE_CSS}${pageCss}</style></head><body>${body}</body></html>`;

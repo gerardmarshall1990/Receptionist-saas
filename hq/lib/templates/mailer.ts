@@ -1,77 +1,135 @@
-/** A5 mailers (front + back per site), print-ready, with an A5 cover sheet per route. Addressed to "The Homeowner". */
-import { nzd, signedNzd, productLabel, type Product } from "../finance";
-import { planSvg } from "../plan";
+/** A5 mailers (front + back per site, design/offer/MailerFront + MailerBack), print-ready, with an A5 cover sheet per route. Addressed to "the homeowner" only. */
+import { nzd, signedNzd, type Product } from "../finance";
 import type { Settings } from "../types";
-import { DISCLAIMER, esc, htmlDoc, LOGO_SVG, LOGO_SVG_LIGHT, numbersFor, qrSvg, sa2Name, shortAddress, siteUrl, type OfferSite } from "./common";
+import { DISCLAIMER, displayAddress, esc, htmlDoc, LOGO_SVG, logo, numbersFor, productArea, qrSvg, shortAddress, siteUrl, streetAddress, type OfferSite } from "./common";
+import { sitePlanSvg } from "./sitePlan";
 
 export const MAILER_COPY = {
-  frontHeadline: "Your backyard could earn you",
-  frontSub: "a week, with a brand-new granny flat and $0 upfront.",
-  backTitle: "How it works",
-  backPoints: [
-    "We've checked your section: a granny flat fits, clear of boundaries and buildings.",
-    "100% financed. Nothing to pay upfront.",
-    "The tenant's rent covers the repayments, and the surplus is yours.",
-    "Consent-exempt design: no building consent needed.",
-  ],
+  frontTo: "For the homeowner at",
+  frontHeadline: "Your section fits a granny flat.",
+  frontFoot: "Renting? Please pass this to your landlord.",
+  backKicker: "Your site plan",
+  backCta: "Scan for your free site check",
 };
 
 const PAGE_CSS = `
 @page{size:A5;margin:0}
-.page{width:148mm;height:210mm;padding:10mm}
-.front{background:#1F4D3A;color:#fff}
-.front .to{font-size:9pt;color:#BFD0C6;margin-top:8mm}
-.front .addr{font-size:14pt;font-weight:800;margin-top:1mm}
-.front h1{font-size:19pt;line-height:1.15;font-weight:800;margin-top:12mm}
-.front .big{font-size:56pt;font-weight:800;color:#F2694B;letter-spacing:-.03em;line-height:1;margin:3mm 0}
-.front .sub{font-size:13pt;color:#DDE8E1;line-height:1.35}
-.front .bottom{position:absolute;left:10mm;right:10mm;bottom:10mm;display:flex;justify-content:space-between;align-items:flex-end}
-.qrbox{background:#fff;border-radius:3mm;padding:3mm;text-align:center;font-size:7pt;color:#4A5A52;font-weight:700}
-.back h2{font-size:15pt;font-weight:800;margin:5mm 0 3mm}
-.back li{font-size:9.5pt;line-height:1.4;margin:0 0 2mm 4mm;color:#4A5A52}
-.mini{display:flex;gap:3mm;margin-top:4mm}
-.mini .c{flex:1;background:#fff;border:1px solid #E2DDD2;border-radius:3mm;padding:3mm;font-size:8.5pt}
-.mini .c.best{border:1.5px solid #F2694B}
-.mini .s{font-size:15pt;font-weight:800;color:#1F4D3A}
-.plan{background:#fff;border:1px solid #E2DDD2;border-radius:3mm;overflow:hidden;margin-top:3mm}
-.foot{position:absolute;left:10mm;right:10mm;bottom:6mm;font-size:6.5pt;color:#7D8A83}
+html,body{background:#F7F4EE}
+.page{width:148mm;height:210mm;display:flex;flex-direction:column;background:#F7F4EE;color:#14231C}
+.front{background:#1F4D3A;color:#F7F4EE;position:relative}
+.front .top{padding:40px 44px 0;display:flex;align-items:center}
+.front .hd{padding:36px 44px 0;display:flex;flex-direction:column;gap:14px;position:relative;z-index:1}
+.front .to{font-size:15px;color:#CFE3D8}
+.front .addr{font-size:24px;font-weight:700;line-height:1.2}
+.front h1{margin-top:8px;font-size:60px;line-height:1;font-weight:800;letter-spacing:-2px}
+.front .cards{margin:28px 44px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;position:relative;z-index:1}
+.front .cards>div{border-radius:14px;padding:18px;color:#14231C}
+.front .cards .l{font-size:13px}
+.front .cards .v{font-size:40px;font-weight:800;letter-spacing:-1px;white-space:nowrap}
+.front .cards .v span{font-size:16px;letter-spacing:0}
+.front .blurb{margin:16px 44px 0;font-size:15px;line-height:1.5;color:#E4EEE8;position:relative;z-index:1}
+.front .art{position:absolute;left:0;bottom:64px}
+.front .bot{position:absolute;left:0;right:0;bottom:0;height:64px;background:#173D2E;display:flex;align-items:center;justify-content:space-between;padding:0 44px;font-size:12px;color:#CFE3D8}
+.back .hd{padding:34px 40px 0;display:flex;flex-direction:column;gap:12px}
+.back .k{font-size:14px;font-weight:600;color:#B8432A}
+.back .t{font-size:26px;font-weight:800;line-height:1.12;letter-spacing:-.5px;color:#1F4D3A}
+.back .plan{background:#fff;border:1px solid #E2DCD0;border-radius:12px;padding:12px}
+.back .plan svg{display:block;width:100%;height:auto}
+.back table{width:100%;border-collapse:collapse;font-size:14px}
+.back th{font-weight:600;padding:6px 0;color:#4A5A52;text-align:right;border-bottom:2px solid #1F4D3A}
+.back th:first-child{text-align:left}
+.back td{padding:7px 0;border-bottom:1px solid #E2DCD0;text-align:right;font-weight:700;width:110px}
+.back td:first-child{text-align:left;font-weight:400;width:auto}
+.back tr:last-child td{border-bottom:0;font-weight:800}
+.back .cta{margin-top:auto;background:#1F4D3A;color:#F7F4EE;padding:22px 40px;display:flex;gap:22px;align-items:center}
+.back .qr{flex:none;width:112px;height:112px;background:#F7F4EE;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.back .fine{background:#173D2E;color:#CFE3D8;padding:10px 40px 14px;font-size:11.5px;line-height:1.4}
+.cover-sheet{padding:10mm}
 .cover-sheet h1{font-size:20pt;font-weight:800;margin:6mm 0 2mm}
 .cover-sheet table{width:100%;border-collapse:collapse;font-size:8pt;margin-top:4mm}
-.cover-sheet td{border-bottom:1px solid #E2DDD2;padding:1.2mm 1mm}
+.cover-sheet td{border-bottom:1px solid #E2DCD0;padding:1.2mm 1mm}
 `;
 
 export interface MailerRoute { name: string; subtitle?: string; sites: OfferSite[] }
+
+const beds = (p: Product) => (p === "3bed" ? "3" : "2");
+
+/** Front illustration (design/offer/MailerFront). */
+const FRONT_ART = `<svg class="art" viewBox="0 0 559 170" width="100%" height="170" preserveAspectRatio="xMinYMax meet" aria-hidden="true">
+  <rect x="0" y="130" width="559" height="40" fill="#173D2E"/>
+  <path d="M60 130 V82 L130 36 L200 82 V130 Z" fill="#F7F4EE"/>
+  <rect x="112" y="96" width="30" height="34" fill="#1F4D3A"/>
+  <path d="M300 130 V92 L362 56 L424 92 V130 Z" fill="#F2694B"/>
+  <rect x="348" y="100" width="26" height="30" fill="#14231C"/>
+  <path d="M480 30 V74 M458 52 H502" stroke="#F2694B" stroke-width="9" stroke-linecap="round"/>
+</svg>`;
 
 async function front(s: OfferSite, settings: Settings) {
   const n = numbersFor(s, settings);
   const best: Product = n.best ?? (s.fits_3bed ? "3bed" : "2bed");
   const v = n[best];
+  const addr = displayAddress(s);
+  const addrSize = addr.length <= 34 ? 24 : 20;
+  const right = v.surplus != null && v.surplus > 0
+    ? `<div style="background:#F2694B"><div class="l">Left after repayments</div><div class="v" style="font-size:${signedNzd(v.surplus).length > 5 ? 34 : 40}px">${signedNzd(v.surplus)}<span>/wk</span></div></div>`
+    : `<div style="background:#F2694B"><div class="l">Likely rent</div><div class="v">${v.rent == null ? "—" : `${nzd(v.rent)}<span>/wk</span>`}</div></div>`;
   return `<section class="page front">
-    ${LOGO_SVG_LIGHT}
-    <div class="to">To The Homeowner</div>
-    <div class="addr">${esc(shortAddress(s.address))}</div>
-    <h1>${esc(MAILER_COPY.frontHeadline)}</h1>
-    <div class="big num">${v.surplus != null && v.surplus > 0 ? nzd(v.surplus) : nzd(v.rent)}</div>
-    <div class="sub">${v.surplus != null && v.surplus > 0 ? esc(MAILER_COPY.frontSub) : "a week in rent, with a brand-new granny flat and $0 upfront."}</div>
-    <div class="bottom">
-      <div style="font-size:9pt;color:#DDE8E1">${esc(productLabel(best, settings))} granny flat<br>${settings.contact_phone ? `<b style="color:#fff;font-size:12pt">${esc(settings.contact_phone)}</b>` : ""}</div>
-      <div class="qrbox">${await qrSvg(siteUrl(s.site_id), 80)}<div>Your plan &amp; numbers</div></div>
+    <div class="top">${logo({ light: true, size: 18 })}</div>
+    <div class="hd">
+      <div class="to">${esc(MAILER_COPY.frontTo)}</div>
+      <div class="addr" style="font-size:${addrSize}px">${esc(addr)}</div>
+      <h1>${esc(MAILER_COPY.frontHeadline)}</h1>
     </div>
+    <div class="cards">
+      <div style="background:#F7F4EE"><div class="l" style="color:#4A5A52">Upfront</div><div class="v" style="color:#1F4D3A">$0</div></div>
+      ${right}
+    </div>
+    <div class="blurb">A ${beds(best)}-bedroom home behind yours can lift your property's value and earns rent that ${v.surplus != null && v.surplus > 0 ? "covers" : "goes towards"} the loan. Your site plan is on the back.</div>
+    ${FRONT_ART}
+    <div class="bot"><div>${esc(MAILER_COPY.frontFoot)}</div><div>Estimates only</div></div>
   </section>`;
 }
 
 async function back(s: OfferSite, settings: Settings) {
   const n = numbersFor(s, settings);
   const best: Product = n.best ?? (s.fits_3bed ? "3bed" : "2bed");
-  const opts = (["3bed", "2bed"] as const).filter((k) => n[k].fits);
+  const fit = (["3bed", "2bed"] as const).filter((k) => n[k].fits);
+  const opts: Product[] = fit.length ? fit : [best];
+  const plan = sitePlanSvg(s.plan, { product: best, width: 640, height: 300, mode: "mailer", street: "Street", flatTitle: `New ${beds(best)}-bed`, flatDetail: `${productArea(best, settings)} m²` });
+  const cell = (v: string, colour?: string) => `<td${colour ? ` style="color:${colour}"` : ""}>${v}</td>`;
+  const left = (k: Product) => cell(n[k].surplus == null ? "—" : signedNzd(n[k].surplus), k === n.best ? "#C94E33" : "#1F4D3A");
+  const k$ = (v: number) => `$${Math.round(v / 1000)}k`;
+  const allIn = opts.map((k) => `${k$(n[k].allIn)} (${beds(k)}-bed)`).join(" or ");
+  const phone = (settings.contact_phone ?? "").trim();
+  const notIncl = ["Rates", "insurance", "upkeep",
+    ...(opts.some((k) => n[k].costs.dc === 0) ? ["council contributions"] : []),
+    ...(opts.some((k) => n[k].costs.igc == null) ? ["the Watercare connection charge"] : [])];
+  const notInclText = `${notIncl.slice(0, -1).join(", ")} and ${notIncl[notIncl.length - 1]} not included.`;
   return `<section class="page back">
-    ${LOGO_SVG}
-    <div class="plan">${planSvg(s.plan, { width: 520, height: 250, product: best }).replace('width="520" height="250"', 'width="100%"')}</div>
-    <div class="mini">${opts.map((k) => `<div class="c ${n.best === k ? "best" : ""}"><b>${esc(productLabel(k, settings))}</b>${n.best === k ? ' <span class="best-tag" style="font-size:6pt">Best return</span>' : ""}<div class="s num">${signedNzd(n[k].surplus)}<span style="font-size:8pt;color:#7D8A83;font-weight:600"> /wk</span></div>rent ${nzd(n[k].rent)} − repay ${nzd(n[k].repayment)}</div>`).join("")}</div>
-    <h2>${esc(MAILER_COPY.backTitle)}</h2>
-    <ul>${MAILER_COPY.backPoints.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
-    <p style="font-size:9pt;margin-top:2mm"><b>Scan the code on the front</b>${settings.contact_phone ? ` or call <b>${esc(settings.contact_phone)}</b>` : ""}${settings.website ? ` · ${esc(settings.website)}` : ""}</p>
-    <div class="foot">${esc(DISCLAIMER)} ${settings.rate}% over ${settings.term_years} yrs; median rents for ${esc(sa2Name(s.sa2))} (Tenancy Services bond data).</div>
+    <div class="hd">
+      <div class="k">${esc(MAILER_COPY.backKicker)}</div>
+      <div class="t">Here's where it goes at ${esc(streetAddress(s))}.</div>
+      <div class="plan">${plan}</div>
+    </div>
+    <div style="padding:16px 40px 0">
+      <table>
+        <thead><tr><th>Per week</th>${opts.map((k) => `<th>${beds(k)}-bed</th>`).join("")}</tr></thead>
+        <tbody>
+          <tr><td>Local rent</td>${opts.map((k) => cell(nzd(n[k].rent))).join("")}</tr>
+          <tr><td>Loan repayment</td>${opts.map((k) => cell(nzd(n[k].repayment))).join("")}</tr>
+          <tr><td style="font-weight:800;color:#1F4D3A">Left over</td>${opts.map(left).join("")}</tr>
+        </tbody>
+      </table>
+      <div style="font-size:12px;color:#4A5A52;margin-top:6px">All-in ${allIn}, $0 upfront, ${settings.rate}% over ${settings.term_years} years.</div>
+    </div>
+    <div class="cta">
+      <div class="qr">${await qrSvg(siteUrl(s.site_id), 92)}</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:22px;font-weight:800;line-height:1.15">${esc(MAILER_COPY.backCta)}</div>
+        <div style="font-size:14px;line-height:1.45">${phone ? `Or call ${esc(phone)}. ` : ""}No obligation.</div>
+      </div>
+    </div>
+    <div class="fine">${esc(DISCLAIMER)} ${esc(notInclText)}</div>
   </section>`;
 }
 
@@ -79,7 +137,7 @@ function coverSheet(r: MailerRoute) {
   return `<section class="page cover-sheet">
     ${LOGO_SVG}
     <h1>${esc(r.name)}</h1>
-    <div style="font-size:10pt;color:#4A5A52">${r.subtitle ? esc(r.subtitle) + " · " : ""}${r.sites.length} mailers in walking order · printed ${new Date().toLocaleDateString("en-NZ")}</div>
+    <div style="font-size:10pt;color:#4A5A52">${r.subtitle ? esc(r.subtitle) + " · " : ""}${r.sites.length} mailers in walking order · printed ${new Date().toLocaleDateString("en-NZ", { timeZone: "Pacific/Auckland" })}</div>
     <table>${r.sites.map((s, i) => `<tr><td style="width:8mm;font-weight:800">${i + 1}</td><td>${esc(shortAddress(s.address))}</td><td style="color:#7D8A83">${esc(s.suburb)}</td></tr>`).join("")}</table>
   </section>`;
 }
