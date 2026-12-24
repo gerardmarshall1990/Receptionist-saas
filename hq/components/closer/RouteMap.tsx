@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import L from "leaflet";
+import { addBasemaps } from "@/lib/basemaps";
 import "leaflet/dist/leaflet.css";
 
 export default function RouteMap({ stops, me, doneIds, height = 190 }: { stops: { site_id: string; lat: number; lon: number }[]; me: { lat: number; lon: number } | null; doneIds: Set<string>; height?: number }) {
@@ -9,8 +10,9 @@ export default function RouteMap({ stops, me, doneIds, height = 190 }: { stops: 
   const g = useRef<L.LayerGroup | null>(null);
   useEffect(() => {
     if (!el.current || map.current) return;
-    map.current = L.map(el.current, { zoomControl: false, attributionControl: false }).setView([-36.88, 174.7], 15);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 20 }).addTo(map.current);
+    map.current = L.map(el.current, { zoomControl: false }).setView([-36.88, 174.7], 15);
+    map.current.attributionControl.setPrefix(false);
+    addBasemaps(map.current, "topright");
     g.current = L.layerGroup().addTo(map.current);
     return () => { map.current?.remove(); map.current = null; };
   }, []);

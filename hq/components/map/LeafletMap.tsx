@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef } from "react";
 import L from "leaflet";
+import { addBasemaps } from "@/lib/basemaps";
 import "leaflet.markercluster";
 import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.css";
@@ -45,14 +46,7 @@ export default function LeafletMap(props: Props) {
   useEffect(() => {
     if (!el.current || map.current) return;
     const m = L.map(el.current, { preferCanvas: true, zoomControl: true }).setView([-36.88, 174.75], 11);
-    const street = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      maxZoom: 20, subdomains: "abcd",
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    }).addTo(m);
-    const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-      maxZoom: 20, maxNativeZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics",
-    });
-    L.control.layers({ Map: street, Satellite: sat }, {}, { position: "topright" }).addTo(m);
+    addBasemaps(m);
     terrLayer.current = L.layerGroup().addTo(m);
     cluster.current = L.markerClusterGroup({
       chunkedLoading: true, chunkInterval: 120, removeOutsideVisibleBounds: true, showCoverageOnHover: false,

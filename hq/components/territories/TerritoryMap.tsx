@@ -2,6 +2,7 @@
 /** Leaflet map for territories: polygons (editable), preview splits, and closer trails. */
 import { useEffect, useRef } from "react";
 import L from "leaflet";
+import { addBasemaps } from "@/lib/basemaps";
 import "leaflet/dist/leaflet.css";
 import type { GeoJSONPolygon, Territory } from "@/lib/types";
 
@@ -29,9 +30,7 @@ export default function TerritoryMap(props: Props) {
   useEffect(() => {
     if (!el.current || map.current) return;
     const m = L.map(el.current, { preferCanvas: true }).setView([-36.88, 174.7], 11);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      maxZoom: 20, subdomains: "abcd", attribution: "&copy; OpenStreetMap &copy; CARTO",
-    }).addTo(m);
+    addBasemaps(m);
     pts.current = L.layerGroup().addTo(m);
     layer.current = L.layerGroup().addTo(m);
     trail.current = L.layerGroup().addTo(m);
