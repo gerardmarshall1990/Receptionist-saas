@@ -8,6 +8,7 @@ cd "$(dirname "$0")/../.."
 mkdir -p data
 echo "== pipeline start $(date -u +%FT%TZ) (boot $(uptime -s))"
 until pg_isready -q; do sleep 2; done
+uv run leads db migrate   # pending migrations (code and schema stay in step after a pull)
 leads_db() { psql "$LEADS_DATABASE_URL" -qAtc "$1"; }
 if [[ $(leads_db "select to_regclass('crawl_sites') is not null") == t ]]; then
   leads_db "update crawl_sites set status = 'pending', locked_by = null where status = 'running'"
