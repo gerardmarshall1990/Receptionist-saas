@@ -213,7 +213,10 @@ def _place_one(rec):
     out = {"site_id": rec["site_id"], "buildable_m2": round(b.area, 1) if not b.is_empty else 0.0,
            "has_frontage": frontage is not None}
     polys = []
+    only = cfg["placement"].get("only_products") or list(cfg["products"])
     for key, prod in cfg["products"].items():
+        if key not in only:
+            continue
         pl = place(b, prod["footprints"], cfg)
         d = {f"fits_{key}": pl.fits, f"fits_nogarage_{key}": pl.fits}
         if not pl.fits and b_nogarage is not None:
@@ -244,8 +247,10 @@ def _place_one(rec):
     return out, polys
 
 
-def run_place(cfg: dict, workers: int = 4, limit: int = 0) -> gpd.GeoDataFrame:
-    log(f"M3 placement: {cfg['area']['name']}")
+def run_place(cfg: dict, workers: int = 4, limit: int = 0, products: list[str] | None = None) -> gpd.GeoDataFrame:
+    """products: re-place only these products and keep every other product's saved result from the main checkpoint
+    (e.g. after a footprint change to one product). The old checkpoint is kept as <slug>_place_pre_<products>.jsonl."""
+    log(f"M3 placement: {cfg['area']['name']}" + (f" (only {', '.join(products)})" if products else ""))
     rules = _read(cfg, "rules")
     todo = rules[rules["status"] != "fail"]
     if limit:
@@ -253,6 +258,13 @@ def run_place(cfg: dict, workers: int = 4, limit: int = 0) -> gpd.GeoDataFrame:
     recs = [{"site_id": r.site_id, "wkt": r.geometry.wkt, "council_wkt": r.council_wkt} for r in todo.itertuples()]
     # resumable: every placed site is appended to a .jsonl checkpoint
     ckpt = os.path.join(cfg["storage"]["dir"], f"{area_slug(cfg)}_place{'_lim' if limit else ''}.jsonl")
+    main_ckpt = ckpt
+    if products:
+        bad = [k for k in products if k not in cfg["products"]]
+        if bad:
+            raise ValueError(f"unknown products {bad}")
+        cfg = {**cfg, "placement": {**cfg["placement"], "only_products": list(products)}}
+        ckpt = main_ckpt.replace(".jsonl", f"_only_{'_'.join(products)}.jsonl")
     results, polys, done = [], [], set()
     if os.path.exists(ckpt):
         with open(ckpt) as fh:
@@ -277,6 +289,8 @@ def run_place(cfg: dict, workers: int = 4, limit: int = 0) -> gpd.GeoDataFrame:
             polys.extend(pl_)
             if i % 500 == 0:
                 log(f"  placed {i:,}/{len(recs):,}")
+    if products:
+        results, polys = _merge_products(main_ckpt, results, polys, products)
     res = pd.DataFrame(results)
     out = rules.merge(res, on="site_id", how="left")
     for key in cfg["products"]:
@@ -302,6 +316,40 @@ def run_place(cfg: dict, workers: int = 4, limit: int = 0) -> gpd.GeoDataFrame:
         f"{k} {v:,}" for k, v in out.loc[out["status"] != "fail", "lead_type"].value_counts().items()))
     log(f"  wrote layer 'results', 'placements', {csv}")
     return out
+
+
+def _merge_products(main_ckpt: str, new_results: list, new_polys: list, products: list[str]) -> tuple[list, list]:
+    """Combine a products-only placement run with the saved results for the other products, then make the merged
+    set the main checkpoint (the previous one is kept as a backup, once)."""
+    suffixes = tuple(f"_{k}" for k in products)
+    base_res, base_polys = {}, []
+    with open(main_ckpt) as fh:
+        for line in fh:
+            try:
+                r, pl = json.loads(line)
+            except ValueError:
+                continue
+            base_res[r["site_id"]] = r
+            base_polys.extend(pl)
+    new_by = {r["site_id"]: r for r in new_results}
+    merged = []
+    for sid in list(base_res) + [s for s in new_by if s not in base_res]:
+        r = {k: v for k, v in base_res.get(sid, {}).items() if not k.endswith(suffixes)}
+        r.update(new_by.get(sid, {}))
+        merged.append(r)
+    polys = [p for p in base_polys if p["product"] not in products] + list(new_polys)
+    backup = main_ckpt.replace(".jsonl", f"_pre_{'_'.join(products)}.jsonl")
+    if not os.path.exists(backup):
+        os.replace(main_ckpt, backup)
+    by_site: dict = {}
+    for p in polys:
+        by_site.setdefault(p["site_id"], []).append(p)
+    with open(main_ckpt + ".tmp", "w") as fh:
+        for r in merged:
+            fh.write(json.dumps([r, by_site.get(r["site_id"], [])]) + "\n")
+    os.replace(main_ckpt + ".tmp", main_ckpt)
+    log(f"  merged {len(new_by):,} re-placed sites ({', '.join(products)}) into {os.path.basename(main_ckpt)}; previous kept as {os.path.basename(backup)}")
+    return merged, polys
 
 
 def apply_lead_type(out: pd.DataFrame, cfg: dict) -> pd.DataFrame:

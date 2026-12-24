@@ -6,7 +6,9 @@ export interface Profile {
   commission_per_sale: number; created_at: string;
 }
 export interface Settings extends FinanceSettings {
-  id: 1; our_fee: number; contact_phone: string; website: string; overdue_hours: number; closer_route_size: number;
+  id: 1; our_fee: number;
+  gfa_3bed: number; gfa_2bed: number; small_unit_max_m2: number; dc_per_hue_normal: number; dc_per_hue_ipa: number;
+  hue_factor_small: number; hue_factor_large: number; igc_small: number | null; igc_large: number | null; contact_phone: string; website: string; overdue_hours: number; closer_route_size: number;
   updated_at: string;
 }
 export interface Campaign { id: string; name: string; tier: string; area: string | null; start_date: string | null; end_date: string | null; target_sales: number }
@@ -43,6 +45,7 @@ export interface SiteRow {
   footprint_3bed: string | null; footprint_2bed: string | null; access_m_3bed: number | null; access_m_2bed: number | null;
   rent_3bed_median: number | null; rent_2bed_median: number | null; rent_3bed_source: string | null; rent_2bed_source: string | null;
   bonds_3bed: number | null; bonds_2bed: number | null; outline_classes: string | null;
+  ipa: boolean | null; ipa_area: string | null; ipa_source: string | null;
   territory_id: string | null; status: string; assigned_closer: string | null; last_activity_at: string | null;
   do_not_knock: boolean; has_lead: boolean; geomaps: string | null; satellite: string | null;
 }

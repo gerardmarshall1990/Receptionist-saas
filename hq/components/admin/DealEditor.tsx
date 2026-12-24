@@ -28,7 +28,7 @@ export default function DealEditor({ deal: initial, site, lead, closers, setting
         <div>
           <a href="/deals" className="small">← Deals</a>
           <h1>{site?.address ?? "Deal"}</h1>
-          <div className="muted">{site?.suburb} · {d.product === "3bed" ? "3-bed 70 m²" : "2-bed 55 m²"}{lead && <> · {lead.name} {lead.phone} ({SOURCE_LABEL[lead.source]})</>}</div>
+          <div className="muted">{site?.suburb} · {d.product === "3bed" ? "3-bed 65 m²" : "2-bed 55 m²"}{lead && <> · {lead.name} {lead.phone} ({SOURCE_LABEL[lead.source]})</>}</div>
         </div>
         {msg && <span className={msg.startsWith("Saved") ? "muted" : "err"}>{msg}</span>}
       </div>
@@ -47,7 +47,7 @@ export default function DealEditor({ deal: initial, site, lead, closers, setting
       <div className="grid" style={{ gridTemplateColumns: "1fr 1fr" }}>
         <div className="card pad grid">
           <h3>Deal</h3>
-          <label className="field">Product<select value={d.product} onChange={(e) => save({ product: e.target.value })}><option value="3bed">3-bed 70 m²</option><option value="2bed">2-bed 55 m²</option></select></label>
+          <label className="field">Product<select value={d.product} onChange={(e) => save({ product: e.target.value })}><option value="3bed">3-bed 65 m²</option><option value="2bed">2-bed 55 m²</option></select></label>
           <label className="field">Supplier<input defaultValue={d.supplier ?? ""} onBlur={txt("supplier")} /></label>
           <label className="field">Lender<input defaultValue={d.lender ?? ""} onBlur={txt("lender")} /></label>
           <label className="field">All-in cost ($)<input type="number" defaultValue={d.all_in_cost ?? ""} key={d.all_in_cost} onBlur={num("all_in_cost")} /></label>

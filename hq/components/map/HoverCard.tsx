@@ -6,7 +6,7 @@ import type { Settings } from "@/lib/types";
 export default function HoverCard({ p, x, y, address, settings }: { p: MapPoint; x: number; y: number; address?: string; settings: Settings }) {
   const n = siteNumbers({
     fits_3bed: p.fits3, fits_2bed: p.fits2, crane_needed_3bed: p.crane3, crane_needed_2bed: p.crane2,
-    rent_3bed_median: p.rent3, rent_2bed_median: p.rent2,
+    rent_3bed_median: p.rent3, rent_2bed_median: p.rent2, ipa: p.ipa,
   }, settings);
   const left = Math.min(x + 16, (typeof window !== "undefined" ? window.innerWidth : 1200) - 300);
   const top = Math.min(y + 12, (typeof window !== "undefined" ? window.innerHeight : 800) - 220);

@@ -24,8 +24,12 @@ Leaflet + marker clustering · headless Chromium for PDFs · deployed on Vercel.
 - **Weekly repayment** = P·r / (1 − (1+r)^−n), with r = rate / 100 / 52, n = term_years × 52 and P = all-in cost (`lib/finance.ts`, unit-tested).
 - **Weekly surplus** = median weekly rent − repayment. **Best option** = the higher surplus among the options that fit.
 - **Paid down at years 5, 10, 20 and 30** = P − remaining balance.
-- **All-in cost** = supplier price + site costs (+ crane cost when the site needs a crane). With the defaults: 3-bed $200,000 + $45,000 = **$245,000**; 2-bed $160,000 + $30,000 = **$190,000**; crane +$4,000.
-  **It does not include council development contributions.** If you want offers to carry an allowance for them, add it to the site costs in Settings.
+- **All-in cost** = supplier price + site costs (+ crane cost when the site needs a crane) + **council development contribution** + **Watercare Infrastructure Growth Charge**.
+  - Council contribution = DC per household unit equivalent (HUE) × HUE factor. DC per HUE: $20,400 normally, $49,000 in an Investment Priority Area. HUE factor: 0.6 up to 65 m², 0.8 above. Both flats are small units (3-bed 65 m² gross outside the walls, 6.0 × 10.8 m; 2-bed 55 m²), so the default is $12,240, or $29,400 in a priority area.
+  - Watercare IGC: $29,348 for a unit over 65 m². The small-unit figure is blank until Watercare confirms it. While it's blank it's left out of the total, and page 3 of the offer lists it under "Not yet counted".
+  - With the defaults in a normal area: 3-bed $200,000 + $45,000 + $12,240 = **$257,240**; 2-bed $160,000 + $30,000 + $12,240 = **$202,240**; crane +$4,000.
+  - Every figure is in Settings. Change one and every map card, offer, mailer and closer screen recalculates.
+- **Investment Priority Area** (`sites.ipa`, `ipa_area`, `ipa_source`) is tagged by `python -m gsf.grannyflat.combine` in `granny-site-finder`. Until the Contributions Policy 2025 funding-area boundaries are supplied (`contributions.ipa_file` in its config), the tag is **provisional**: it uses the council's Future Development Strategy joint priority areas for Mt Roskill, Tāmaki, Māngere, Drury, Red Hills and Westgate.
 - **Rent:** the median weekly bond rent for 3- or 2-bedroom houses in the site's SA2, over the data period shown on each offer (e.g. Q4 2025 to Q3 2026). Thin areas are pooled with neighbouring SA2s, and the source line says so.
 
 ## Rules the app enforces

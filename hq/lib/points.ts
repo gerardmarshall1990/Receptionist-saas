@@ -2,7 +2,7 @@
 export interface MapPoint {
   id: string; lat: number; lng: number; tier: 1 | 2; status: string; territory: string | null; closer: string | null;
   area: string; suburb: string; fits3: boolean; crane3: boolean; crane2: boolean; hasLead: boolean; dnk: boolean;
-  last: number | null; m2: number; rent3: number | null; rent2: number | null; fits2: boolean;
+  last: number | null; m2: number; rent3: number | null; rent2: number | null; fits2: boolean; ipa: boolean;
 }
 
 export function parsePoints(raw: unknown[][]): MapPoint[] {
@@ -11,7 +11,7 @@ export function parsePoints(raw: unknown[][]): MapPoint[] {
     territory: (p[5] as string) ?? null, closer: (p[6] as string) ?? null, area: p[7] as string, suburb: p[8] as string,
     fits3: Boolean(p[9]), crane3: Boolean(p[10]), crane2: Boolean(p[11]), hasLead: Boolean(p[12]), dnk: Boolean(p[13]),
     last: p[14] == null ? null : Number(p[14]), m2: Number(p[15]), rent3: p[16] == null ? null : Number(p[16]),
-    rent2: p[17] == null ? null : Number(p[17]), fits2: p[18] == null ? true : Boolean(p[18]),
+    rent2: p[17] == null ? null : Number(p[17]), fits2: p[18] == null ? true : Boolean(p[18]), ipa: Boolean(p[19]),
   }));
 }
 

@@ -1,5 +1,5 @@
 /** A5 mailers (front + back per site), print-ready, with an A5 cover sheet per route. Addressed to "The Homeowner". */
-import { nzd, signedNzd, PRODUCT_LABEL, type Product } from "../finance";
+import { nzd, signedNzd, productLabel, type Product } from "../finance";
 import { planSvg } from "../plan";
 import type { Settings } from "../types";
 import { DISCLAIMER, esc, htmlDoc, LOGO_SVG, LOGO_SVG_LIGHT, numbersFor, qrSvg, sa2Name, shortAddress, siteUrl, type OfferSite } from "./common";
@@ -54,7 +54,7 @@ async function front(s: OfferSite, settings: Settings) {
     <div class="big num">${v.surplus != null && v.surplus > 0 ? nzd(v.surplus) : nzd(v.rent)}</div>
     <div class="sub">${v.surplus != null && v.surplus > 0 ? esc(MAILER_COPY.frontSub) : "a week in rent, with a brand-new granny flat and $0 upfront."}</div>
     <div class="bottom">
-      <div style="font-size:9pt;color:#DDE8E1">${esc(PRODUCT_LABEL[best])} granny flat<br>${settings.contact_phone ? `<b style="color:#fff;font-size:12pt">${esc(settings.contact_phone)}</b>` : ""}</div>
+      <div style="font-size:9pt;color:#DDE8E1">${esc(productLabel(best, settings))} granny flat<br>${settings.contact_phone ? `<b style="color:#fff;font-size:12pt">${esc(settings.contact_phone)}</b>` : ""}</div>
       <div class="qrbox">${await qrSvg(siteUrl(s.site_id), 80)}<div>Your plan &amp; numbers</div></div>
     </div>
   </section>`;
@@ -67,7 +67,7 @@ async function back(s: OfferSite, settings: Settings) {
   return `<section class="page back">
     ${LOGO_SVG}
     <div class="plan">${planSvg(s.plan, { width: 520, height: 250, product: best }).replace('width="520" height="250"', 'width="100%"')}</div>
-    <div class="mini">${opts.map((k) => `<div class="c ${n.best === k ? "best" : ""}"><b>${esc(PRODUCT_LABEL[k])}</b>${n.best === k ? ' <span class="best-tag" style="font-size:6pt">Best return</span>' : ""}<div class="s num">${signedNzd(n[k].surplus)}<span style="font-size:8pt;color:#7D8A83;font-weight:600"> /wk</span></div>rent ${nzd(n[k].rent)} − repay ${nzd(n[k].repayment)}</div>`).join("")}</div>
+    <div class="mini">${opts.map((k) => `<div class="c ${n.best === k ? "best" : ""}"><b>${esc(productLabel(k, settings))}</b>${n.best === k ? ' <span class="best-tag" style="font-size:6pt">Best return</span>' : ""}<div class="s num">${signedNzd(n[k].surplus)}<span style="font-size:8pt;color:#7D8A83;font-weight:600"> /wk</span></div>rent ${nzd(n[k].rent)} − repay ${nzd(n[k].repayment)}</div>`).join("")}</div>
     <h2>${esc(MAILER_COPY.backTitle)}</h2>
     <ul>${MAILER_COPY.backPoints.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
     <p style="font-size:9pt;margin-top:2mm"><b>Scan the code on the front</b>${settings.contact_phone ? ` or call <b>${esc(settings.contact_phone)}</b>` : ""}${settings.website ? ` · ${esc(settings.website)}` : ""}</p>

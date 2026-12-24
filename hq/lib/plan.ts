@@ -29,7 +29,7 @@ export function planSvg(plan: SitePlan | null | undefined, opts: PlanOptions = {
   }
   const product = opts.product ?? "both";
   const fps: { ring: XY[]; eaves: XY[] | null; label: string; main: boolean }[] = [];
-  if ((product === "3bed" || product === "both") && plan.fp3) fps.push({ ring: plan.fp3, eaves: plan.fp3_eaves, label: "3-bed 70 m²", main: product !== "both" || !plan.fp2 });
+  if ((product === "3bed" || product === "both") && plan.fp3) fps.push({ ring: plan.fp3, eaves: plan.fp3_eaves, label: "3-bed 65 m²", main: product !== "both" || !plan.fp2 });
   if ((product === "2bed" || product === "both") && plan.fp2) fps.push({ ring: plan.fp2, eaves: plan.fp2_eaves, label: "2-bed 55 m²", main: true });
 
   const all = [...plan.parcel, ...plan.buildings.flatMap((b) => b.ring ?? [])];

@@ -21,9 +21,9 @@ export function parseCsv(text: string): string[][] {
 }
 
 const INT = new Set(["rank", "n_addresses", "nztm_x", "nztm_y"]);
-const BOOL = /^(fits|rear_yard|crane_needed|tier1)_/;
+const BOOL = /^((fits|rear_yard|crane_needed|tier1)_|ipa$)/;
 const TEXT = new Set(["site_id", "area", "address", "suburb", "rules_status", "tier", "lead_type", "reason_codes", "reasons", "zone", "title_type",
-  "legal_description", "outline_classes", "footprint_3bed", "footprint_2bed", "sa2", "rent_3bed_source", "rent_2bed_source", "geomaps", "satellite"]);
+  "legal_description", "outline_classes", "footprint_3bed", "footprint_2bed", "sa2", "rent_3bed_source", "rent_2bed_source", "geomaps", "satellite", "ipa_area", "ipa_source"]);
 
 /** CSV header -> column: "3bed_clearance_m" -> "clearance_m_3bed", "status" -> "rules_status". */
 export function columnName(h: string): string {

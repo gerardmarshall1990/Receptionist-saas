@@ -15,9 +15,9 @@ export interface CloserSite {
   site_id: string; address: string; suburb: string; lat: number; lon: number; tier: string; status: string; do_not_knock: boolean;
   fits_3bed: boolean; fits_2bed: boolean; crane_needed_3bed: boolean | null; crane_needed_2bed: boolean | null;
   rent_3bed_median: number | null; rent_2bed_median: number | null; rent_3bed_source: string | null; rent_2bed_source: string | null;
-  site_m2: number; territory_id: string | null;
+  site_m2: number; territory_id: string | null; ipa: boolean | null;
 }
-const FIELDS = "site_id,address,suburb,lat,lon,tier,status,do_not_knock,fits_3bed,fits_2bed,crane_needed_3bed,crane_needed_2bed,rent_3bed_median,rent_2bed_median,rent_3bed_source,rent_2bed_source,site_m2,territory_id";
+const FIELDS = "site_id,address,suburb,lat,lon,tier,status,do_not_knock,fits_3bed,fits_2bed,crane_needed_3bed,crane_needed_2bed,rent_3bed_median,rent_2bed_median,rent_3bed_source,rent_2bed_source,site_m2,territory_id,ipa";
 const today = () => new Date().toLocaleDateString("en-CA");
 const ls = {
   get<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } },

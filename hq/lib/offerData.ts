@@ -4,7 +4,7 @@ import type { OfferSite } from "./templates/common";
 import type { SitePlan } from "./plan";
 import { nearestNeighbourRoute } from "./route";
 
-export const OFFER_FIELDS = "site_id,address,suburb,site_m2,sa2,tier,lat,lon,territory_id,status,do_not_knock,fits_3bed,fits_2bed,crane_needed_3bed,crane_needed_2bed,rent_3bed_median,rent_2bed_median,rent_3bed_source,rent_2bed_source";
+export const OFFER_FIELDS = "site_id,address,suburb,site_m2,sa2,tier,lat,lon,territory_id,status,do_not_knock,fits_3bed,fits_2bed,crane_needed_3bed,crane_needed_2bed,rent_3bed_median,rent_2bed_median,rent_3bed_source,rent_2bed_source,ipa,ipa_area";
 export type OfferSiteRow = OfferSite & { lat: number; lon: number; territory_id: string | null; status: string; do_not_knock: boolean };
 
 /** Sites with their plans, in the order given. RLS applies to whichever client is passed. */

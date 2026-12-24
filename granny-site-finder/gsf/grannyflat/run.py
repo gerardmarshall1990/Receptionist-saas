@@ -28,6 +28,7 @@ def main(argv=None) -> int:
     ap.add_argument("--vision", type=int, default=0, help="handcheck: sites whose class the vision model decided")
     ap.add_argument("--include", action="append", default=[], help="handcheck: address prefix to always include")
     ap.add_argument("--name", default=None, help="handcheck: output file name")
+    ap.add_argument("--products", default=None, help="place: re-place only these products (comma list), keep the others' saved results")
     a = ap.parse_args(argv)
     cfg = load(area=a.area)
     if a.stage in ("ingest", "all"):
@@ -41,7 +42,7 @@ def main(argv=None) -> int:
         run_rules(cfg)
     if a.stage in ("place", "all"):
         from .pipeline import run_place
-        run_place(cfg, workers=a.workers, limit=a.limit)
+        run_place(cfg, workers=a.workers, limit=a.limit, products=a.products.split(",") if a.products else None)
     if a.stage in ("rents", "all"):
         from .rents import run_rents
         run_rents(cfg)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allInCost, paidDownAt, remainingBalance, siteNumbers, weeklyRepayment, type FinanceSettings } from "../lib/finance";
+import { allInCost, costBreakdown, paidDownAt, remainingBalance, siteNumbers, weeklyRepayment, type FinanceSettings } from "../lib/finance";
 
 const S: FinanceSettings = {
   rate: 8, term_years: 30, crane_cost: 4000,
@@ -57,5 +57,40 @@ describe("site numbers", () => {
     const a = siteNumbers({ fits_2bed: true, rent_2bed_median: 600 }, S)["2bed"].repayment;
     const b = siteNumbers({ fits_2bed: true, rent_2bed_median: 600 }, { ...S, rate: 6 })["2bed"].repayment;
     expect(b).toBeLessThan(a);
+  });
+});
+
+describe("council contributions and Watercare charge", () => {
+  const C = {
+    rate: 8, term_years: 30, crane_cost: 4000, price_3bed: 200000, site_costs_3bed: 45000, price_2bed: 160000, site_costs_2bed: 30000,
+    gfa_3bed: 65, gfa_2bed: 55, small_unit_max_m2: 65, dc_per_hue_normal: 20400, dc_per_hue_ipa: 49000,
+    hue_factor_small: 0.6, hue_factor_large: 0.8, igc_small: null, igc_large: 29348,
+  };
+  it("65 m² counts as a small unit: DC = DC/HUE x 0.6, blank IGC not counted", () => {
+    const b = costBreakdown("3bed", false, C, false);
+    expect(b.small).toBe(true);
+    expect(b.dc).toBe(12240);
+    expect(b.igc).toBeNull();
+    expect(b.total).toBe(245000 + 12240);
+  });
+  it("Investment Priority Areas use the higher DC per HUE", () => {
+    expect(costBreakdown("3bed", false, C, true).dc).toBe(29400);
+    expect(costBreakdown("2bed", true, C, true).total).toBe(190000 + 4000 + 29400);
+  });
+  it("adds the IGC once it is filled in, and treats '' as blank", () => {
+    expect(costBreakdown("3bed", false, { ...C, igc_small: 9000 }).total).toBe(245000 + 12240 + 9000);
+    expect(costBreakdown("3bed", false, { ...C, igc_small: "" }).igc).toBeNull();
+  });
+  it("over the small-unit size: HUE 0.8 and the larger IGC", () => {
+    const b = costBreakdown("3bed", false, { ...C, gfa_3bed: 70 });
+    expect(b.small).toBe(false);
+    expect(b.dc).toBe(16320);
+    expect(b.igc).toBe(29348);
+  });
+  it("repayment and surplus are on the full all-in cost", () => {
+    const n = siteNumbers({ fits_3bed: true, rent_3bed_median: 800, ipa: true }, C)["3bed"];
+    expect(n.allIn).toBe(274400);
+    expect(n.repayment).toBeCloseTo(weeklyRepayment(274400, 8, 30), 6);
+    expect(n.surplus).toBeCloseTo(800 - n.repayment, 6);
   });
 });

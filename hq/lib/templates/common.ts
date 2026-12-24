@@ -5,6 +5,7 @@ import type { Settings } from "../types";
 
 export interface OfferSite {
   site_id: string; address: string; suburb: string; site_m2: number; sa2: string | null; tier?: string;
+  ipa?: boolean | null; ipa_area?: string | null;
   fits_3bed: boolean; fits_2bed: boolean; crane_needed_3bed: boolean | null; crane_needed_2bed: boolean | null;
   rent_3bed_median: number | null; rent_2bed_median: number | null; rent_3bed_source: string | null; rent_2bed_source: string | null;
   footprint_3bed?: string | null; footprint_2bed?: string | null; lat?: number; lon?: number;

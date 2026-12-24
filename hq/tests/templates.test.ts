@@ -7,7 +7,8 @@ import { mergePdfs } from "../lib/pdfMerge";
 import { nzMidnight } from "../lib/time";
 import type { Settings } from "../lib/types";
 
-const settings = { rate: 8, term_years: 30, crane_cost: 4000, price_3bed: 200000, site_costs_3bed: 45000, price_2bed: 160000, site_costs_2bed: 30000, our_fee: 15000, contact_phone: "0800 000 000", website: "example.nz", overdue_hours: 24, closer_route_size: 60 } as unknown as Settings;
+const settings = { rate: 8, term_years: 30, crane_cost: 4000, price_3bed: 200000, site_costs_3bed: 45000, price_2bed: 160000, site_costs_2bed: 30000, our_fee: 15000, contact_phone: "0800 000 000", website: "example.nz", overdue_hours: 24, closer_route_size: 60,
+  gfa_3bed: 65, gfa_2bed: 55, small_unit_max_m2: 65, dc_per_hue_normal: 20400, dc_per_hue_ipa: 49000, hue_factor_small: 0.6, hue_factor_large: 0.8, igc_small: null, igc_large: 29348 } as unknown as Settings;
 const site: OfferSite = {
   site_id: "123", address: "1 Test Street Henderson Auckland 0612", suburb: "Henderson", site_m2: 820, sa2: "123400 Henderson North",
   fits_3bed: true, fits_2bed: true, crane_needed_3bed: false, crane_needed_2bed: false,
@@ -24,12 +25,12 @@ describe("offer pack", () => {
     for (const pg of p) expect(pg).toContain(DISCLAIMER);
   });
   it("puts Best return on the higher surplus only", async () => {
-    // 3-bed: 700 - 414.60 = 285; 2-bed: 600 - 321.53 = 278 -> 3-bed best
+    // with contributions: 3-bed 257,240 -> 435.31/wk, surplus 264.7; 2-bed 202,240 -> 342.25/wk, surplus 257.8 -> 3-bed best
     const p3 = pages(await offerHtml(site, settings))[2];
     const cards = p3.split('<div class="card');
     expect(cards.find((c) => c.includes("3-bed"))).toContain("Best return");
     expect(cards.find((c) => c.includes("2-bed ·"))).not.toContain("Best return");
-    const p3b = pages(await offerHtml({ ...site, rent_2bed_median: 650 }, settings))[2].split('<div class="card');
+    const p3b = pages(await offerHtml({ ...site, rent_2bed_median: 660 }, settings))[2].split('<div class="card');
     expect(p3b.find((c) => c.includes("2-bed ·"))).toContain("Best return");
   });
   it("makes no dollar claim about property value on page 4", async () => {
@@ -45,6 +46,23 @@ describe("offer pack", () => {
   });
   it("includes a QR code for the site's page", async () => {
     expect(await offerHtml(site, settings)).toContain("<svg width=");
+  });
+});
+
+describe("offer page 3 costs", () => {
+  it("shows council contributions and the Watercare line, and lists only what's missing", async () => {
+    const p3 = pages(await offerHtml(site, settings))[2];
+    expect(p3).toContain("Council contributions");
+    expect(p3).toContain("$12,240");
+    expect(p3).toContain("Watercare connection charge");
+    expect(p3).toContain("Not yet counted");
+    expect(p3).not.toMatch(/Not yet counted[\s\S]*council development contribution/i);
+    const filled = pages(await offerHtml(site, { ...settings, igc_small: 9000 } as Settings))[2];
+    expect(filled).not.toContain("Not yet counted");
+    expect(filled).toContain("$9,000");
+  });
+  it("uses the priority-area rate for IPA sites", async () => {
+    expect(pages(await offerHtml({ ...site, ipa: true }, settings))[2]).toContain("$29,400");
   });
 });
 

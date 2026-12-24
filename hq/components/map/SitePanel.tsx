@@ -77,7 +77,7 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
           return (
             <tr key={k} className={n.best === k ? "best" : ""} style={{ opacity: v.fits ? 1 : 0.45 }}>
               <td style={{ fontWeight: 700 }}>{k === "3bed" ? "3-bed" : "2-bed"} {n.best === k && <span className="tag-best">Best</span>}{!v.fits && <span className="small"> doesn&apos;t fit</span>}</td>
-              <td className="num">{nzd(v.allIn)}{v.crane && <div className="small muted">incl. crane</div>}</td>
+              <td className="num" title={`unit ${nzd(v.costs.unit)} + site ${nzd(v.costs.site)}${v.crane ? ` + crane ${nzd(v.costs.crane)}` : ""} + council ${nzd(v.costs.dc)} + Watercare ${v.costs.igc == null ? "not yet counted" : nzd(v.costs.igc)}`}>{nzd(v.allIn)}{v.crane && <div className="small muted">incl. crane</div>}</td>
               <td className="num">{nzd(v.rent)}</td><td className="num">{nzd(v.repayment)}</td>
               <td className="num" style={{ fontWeight: 800 }}>{signedNzd(v.surplus)}</td>
             </tr>);
@@ -85,7 +85,7 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
       </table>
       <p className="small muted" style={{ marginTop: 0 }}>
         Rent: {site.rent_3bed_source ?? "—"}<br />
-        All-in = supplier price + site costs{settings.crane_cost ? " (+ crane where needed)" : ""}; excludes council development contributions.
+        All-in = supplier price + site costs{settings.crane_cost ? " (+ crane where needed)" : ""} + council contribution ({site.ipa ? "Investment Priority Area" : "normal area"}{site.ipa_area ? `: ${site.ipa_area}` : ""}, {nzd(n["3bed"].costs.dc)}){n["3bed"].costs.igc == null ? "; Watercare connection charge not yet counted" : ` + Watercare ${nzd(n["3bed"].costs.igc)}`}. Hover a cost for the breakdown.
       </p>
 
       <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>

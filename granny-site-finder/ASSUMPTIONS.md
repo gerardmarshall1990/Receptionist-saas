@@ -225,3 +225,23 @@ Every judgement call made while building the scanner. Values marked *config* liv
 - Buffers are polygonised arcs, so measured gaps can be a few millimetres under 2.000 m (min seen 1.9977 m).
 - Tier 1 "clearance ≥ 0.5 m" is spare room beyond all of the above: the distance from the footprint + eaves to
   the nearest edge of the buildable area.
+
+## 3-bed at 65 m² and council contributions (24 Dec 2026)
+
+- **3-bed = 65 m² gross floor area measured outside the walls: one 6.0 × 10.8 m plan (64.8 m²)**, to stay in
+  Auckland's small ancillary dwelling (≤ 65 m²) contributions category. It replaces the earlier 70 m² 3-bed and its
+  three alternative shapes (7.0 × 10.0, 8.0 × 8.75, 6.0 × 11.7). Eaves are still added by `placement.eave_allowance_m`.
+- **Coverage allowance for the 3-bed: 74 m²**, scaled from the earlier 80 m² for 70 m² (same ratio). The 2-bed's
+  64 m² is unchanged and always smaller, so no site's rules-stage status depends on this number.
+- **Only the 3-bed was re-placed** (`run place --products 3bed`). Every 2-bed result is kept from the previous run;
+  the previous checkpoint is kept as `<area>_place_pre_3bed.jsonl`.
+- **Combined list** (`python -m gsf.grannyflat.combine`): duplicates are resolved before the tier filter, and the
+  first area in `combine.areas` wins (Henderson, whose building classes were hand-checked).
+- **Investment Priority Area tag is provisional.** Auckland Council's website refuses automated downloads, so the
+  Contributions Policy 2025 funding-area maps couldn't be fetched, and the council publishes no GIS layer of them.
+  Until a boundary file is supplied (`contributions.ipa_file`), sites are tagged from the council's open-data Future
+  Development Strategy joint spatial priority areas (Mt Roskill, Tāmaki, Māngere, Drury, Red Hills, Westgate).
+  Those name the same places as the policy's priority areas but are smaller planning boundaries, so some sites in a
+  priority funding area may be tagged as normal. Whenuapai (Inner Northwest) has no polygon in that layer.
+- The `3bed_all_in_cost` / `2bed_all_in_cost` columns in the leads CSVs are unit price + site costs only.
+  HQ computes the full all-in cost, including council and Watercare charges, from its own Settings.

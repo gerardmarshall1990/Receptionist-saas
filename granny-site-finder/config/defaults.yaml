@@ -102,10 +102,10 @@ placement:
 
 products:
   3bed:
-    label: "70m² 3-bed"
-    floor_m2: 70
-    roof_allowance_m2: 80
-    footprints: [[7.0, 10.0], [8.0, 8.75], [6.0, 11.7]]
+    label: "65m² 3-bed"
+    floor_m2: 65                      # gross floor area measured outside the walls: 6.0 x 10.8 m = 64.8 m² (small ancillary dwelling, ≤ 65 m²)
+    roof_allowance_m2: 74             # coverage allowance, scaled from the earlier 80 m² for 70 m² (same 8/7 ratio)
+    footprints: [[6.0, 10.8]]         # one fixed plan; walls, eaves added by placement.eave_allowance_m
     unit_price: 200000
     site_costs: 45000
   2bed:
@@ -213,3 +213,22 @@ buildings:
 storage:
   publish_max_mb: 95                  # leads CSVs bigger than this are committed gzipped (GitHub limit 100 MB)
   dir: data/grannyflat
+
+combine:                              # one Auckland-wide list: python -m gsf.grannyflat.combine
+  areas: [henderson, west_auckland, north_shore, central, east, south]   # first wins on duplicate sites
+  labels: {henderson: Henderson, west_auckland: West Auckland, north_shore: North Shore, central: Central, east: East, south: South}
+  tiers: [tier1, tier2]
+  out: output/auckland_tier1_tier2_deduped.csv
+
+contributions:                        # Investment Priority Area tag (Auckland Council Contributions Policy 2025)
+  # A local boundary file of the policy's Investment Priority funding areas wins when set (GeoJSON / GPKG,
+  # any CRS, with a name column). Until then the tag is PROVISIONAL, from the council's Future Development
+  # Strategy joint spatial priority areas, which name the same places but are not the funding-area boundaries.
+  ipa_file: ""
+  ipa_file_name_field: name
+  ipa_file_source: "Auckland Council Contributions Policy 2025 funding area maps"
+  ipa_layer: "https://services1.arcgis.com/n4yPwebTjJCmXB6W/ArcGIS/rest/services/Joint_Spatial_Priority_Areas/FeatureServer/0"
+  ipa_layer_name_field: fds_strategicareaname
+  ipa_layer_names: [Mt Roskill, Tāmaki, Māngere, Drury, Red Hills, Westgate]
+  ipa_layer_source: "PROVISIONAL: Future Development Strategy 2023 joint spatial priority areas (stand-in for the Contributions Policy 2025 funding area maps)"
+  ipa_cache: data/ipa_areas.geojson

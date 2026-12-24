@@ -238,3 +238,24 @@ describe("overdue leads", () => {
     expect(+after.created_at).toBe(+l.created_at);
   });
 });
+
+describe("contributions in the SQL cost", () => {
+  it("matches the app: small-unit DC, IPA rate, blank IGC left out", async () => {
+    const [{ b }] = await as(ADMIN, "select cost_breakdown('3bed', false, false) as b");
+    expect(Number(b.dc)).toBe(12240);
+    expect(b.igc).toBeNull();
+    expect(Number(b.total)).toBe(257240);
+    const [{ t }] = await as(ADMIN, "select all_in_cost('2bed', true, true) as t");
+    expect(Number(t)).toBe(190000 + 4000 + 29400);
+    await db.query("update settings set igc_small = 9000");
+    const [{ t: t2 }] = await as(ADMIN, "select all_in_cost('3bed', false) as t");
+    expect(Number(t2)).toBe(257240 + 9000);
+    await db.query("update settings set igc_small = null");
+  });
+  it("is not callable anonymously; the public page gets the IPA tag", async () => {
+    await expect(as(null, "select all_in_cost('3bed', false)")).rejects.toThrow(/permission/);
+    const [{ s }] = await as(null, "select public_site('A1') as s");
+    expect(s.ipa).toBe(false);
+    expect(Number(s.settings.dc_per_hue_ipa)).toBe(49000);
+  });
+});

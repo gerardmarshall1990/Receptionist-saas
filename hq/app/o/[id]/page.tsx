@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { supabaseAnon } from "@/lib/supabase/server";
-import { siteNumbers, nzd, signedNzd, PRODUCT_LABEL, type Product } from "@/lib/finance";
+import { siteNumbers, nzd, signedNzd, productLabel, type Product } from "@/lib/finance";
 import { planSvg } from "@/lib/plan";
 import { DISCLAIMER, rentSourceLine, shortAddress, type OfferSite } from "@/lib/templates/common";
 import type { Settings } from "@/lib/types";
@@ -28,7 +28,7 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
         <h1>{shortAddress(site.address)}</h1>
         <p style={{ color: "#DDE8E1", marginTop: 4 }}>{site.suburb}</p>
         <div className="o-big">
-          <div style={{ fontSize: 13, color: "#4A5A52", fontWeight: 600 }}>{PRODUCT_LABEL[best]} granny flat · estimated weekly surplus</div>
+          <div style={{ fontSize: 13, color: "#4A5A52", fontWeight: 600 }}>{productLabel(best, s)} granny flat · estimated weekly surplus</div>
           <div className="o-num">{signedNzd(n[best].surplus)}</div>
           <div style={{ fontSize: 13, color: "#4A5A52" }}>rent {nzd(n[best].rent)} − repayments {nzd(n[best].repayment)} a week · $0 upfront</div>
         </div>
@@ -41,9 +41,12 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
         <div className="o-opts">
           {opts.map((k) => (
             <div key={k} className={`o-card ${n.best === k ? "o-best" : ""}`}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><b>{PRODUCT_LABEL[k]}</b>{n.best === k && <span className="o-tag">Best return</span>}</div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><b>{productLabel(k, s)}</b>{n.best === k && <span className="o-tag">Best return</span>}</div>
               <div className="o-surplus">{signedNzd(n[k].surplus)}<small> /week</small></div>
-              <div className="o-row"><span>All-in cost{n[k].crane ? " (incl. crane)" : ""}</span><b>{nzd(n[k].allIn)}</b></div>
+              <div className="o-row"><span>Granny flat + site works{n[k].crane ? " + crane" : ""}</span><b>{nzd(n[k].costs.unit + n[k].costs.site + n[k].costs.crane)}</b></div>
+              <div className="o-row"><span>Council contributions</span><b>{nzd(n[k].costs.dc)}</b></div>
+              <div className="o-row"><span>Watercare connection charge</span><b>{n[k].costs.igc == null ? "not yet counted" : nzd(n[k].costs.igc)}</b></div>
+              <div className="o-row"><span>All-in cost</span><b>{nzd(n[k].allIn)}</b></div>
               <div className="o-row"><span>You pay upfront</span><b>$0</b></div>
               <div className="o-row"><span>Weekly rent (median)</span><b>{nzd(n[k].rent)}</b></div>
               <div className="o-row"><span>Weekly repayment</span><b>{nzd(n[k].repayment)}</b></div>
@@ -51,7 +54,7 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
             </div>))}
         </div>
         <LeadForm siteId={site.site_id} />
-        <p className="o-muted" style={{ fontSize: 12, textAlign: "center" }}>{DISCLAIMER} Finance at {s.rate}% over {s.term_years} years. All-in cost excludes any council development contributions.</p>
+        <p className="o-muted" style={{ fontSize: 12, textAlign: "center" }}>{DISCLAIMER} Finance at {s.rate}% over {s.term_years} years. All-in cost includes council contributions{n[best].costs.igc == null ? "; the Watercare connection charge is not counted yet" : " and the Watercare connection charge"}.</p>
       </main>
     </div>
   );

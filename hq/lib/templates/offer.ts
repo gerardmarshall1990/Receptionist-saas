@@ -2,7 +2,7 @@
  * 5-page A4 offer pack: 1 cover, 2 your site, 3 the numbers, 4 what you build (value), 5 next steps.
  * Placeholder layout in the brand until design/offer is added; copy is kept in one place (COPY) for easy edits.
  */
-import { nzd, signedNzd, PRODUCT_LABEL, type Product } from "../finance";
+import { nzd, signedNzd, productLabel, type Product } from "../finance";
 import { planSvg } from "../plan";
 import type { Settings } from "../types";
 import { DISCLAIMER, esc, htmlDoc, LOGO_SVG, LOGO_SVG_LIGHT, numbersFor, qrSvg, rentSourceLine, sa2Name, shortAddress, siteUrl, type OfferSite } from "./common";
@@ -46,7 +46,7 @@ p{font-size:11pt;line-height:1.5;color:#4A5A52}
 .card.best{border:2px solid #F2694B}
 .card h3{font-size:13pt;font-weight:800;display:flex;justify-content:space-between;align-items:center}
 .rowv{display:flex;justify-content:space-between;font-size:10.5pt;padding:2.2mm 0;border-bottom:1px solid #EFEAE0}
-.rowv b{font-weight:800}
+.rowv b{font-weight:800;white-space:nowrap;padding-left:3mm}
 .surplus{font-size:26pt;font-weight:800;color:#1F4D3A;margin-top:4mm}
 .surplus.neg{color:#B8432A}
 .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin-top:6mm}
@@ -68,6 +68,9 @@ p{font-size:11pt;line-height:1.5;color:#4A5A52}
 .cta{margin-top:8mm;background:#1F4D3A;color:#fff;border-radius:6mm;padding:8mm 10mm;display:flex;justify-content:space-between;align-items:center}
 .cta .p{font-size:20pt;font-weight:800}
 .cta p{color:#DDE8E1}
+.notyet{margin-top:6mm;background:#fff;border:1px dashed #B8432A;border-radius:4mm;padding:4mm 6mm;font-size:9.5pt;color:#4A5A52}
+.notyet b{color:#B8432A;font-size:10pt}
+.notyet ul{margin:1.5mm 0 0 5mm}
 `;
 
 function foot(n: number, s: OfferSite, settings: Settings, light = false) {
@@ -81,6 +84,11 @@ export async function offerHtml(s: OfferSite, settings: Settings): Promise<strin
   const qr = await qrSvg(siteUrl(s.site_id), 110);
   const qrBig = await qrSvg(siteUrl(s.site_id), 140);
   const options = (["3bed", "2bed"] as const).filter((k) => n[k].fits);
+  // costs the offer can't include yet (blank in Settings)
+  const notCounted = [
+    ...(options.some((k) => n[k].costs.dc === 0) ? ["Council development contribution (rate not set)"] : []),
+    ...(options.some((k) => n[k].costs.igc == null) ? ["Watercare connection charge (Infrastructure Growth Charge), awaiting Watercare's figure"] : []),
+  ];
 
   const cover = `<section class="page cover">
     ${LOGO_SVG_LIGHT}
@@ -90,7 +98,7 @@ export async function offerHtml(s: OfferSite, settings: Settings): Promise<strin
     <h1>${esc(COPY.coverHeadline)}</h1>
     <p>${esc(COPY.coverSub)}</p>
     <div class="hero">
-      <div><div class="lbl">${esc(PRODUCT_LABEL[best])} · estimated weekly surplus</div>
+      <div><div class="lbl">${esc(productLabel(best, settings))} · estimated weekly surplus</div>
         <div class="big num">${b.surplus != null ? signedNzd(b.surplus) : "—"}</div>
         <div class="lbl" style="margin-top:2mm">rent ${nzd(b.rent)} − repayments ${nzd(b.repayment)} a week</div></div>
       <div class="qrbox">${qr}<div style="margin-top:2mm">Scan for your<br>plan &amp; numbers</div></div>
@@ -107,7 +115,7 @@ export async function offerHtml(s: OfferSite, settings: Settings): Promise<strin
     <div class="plan">${planSvg(s.plan, { width: 680, height: 470, product: best }).replace('width="680" height="470"', 'width="100%"')}</div>
     <div class="facts">
       <div class="fact"><div class="v">${Math.round(s.site_m2).toLocaleString()} m²</div><div class="l">Section size</div></div>
-      <div class="fact"><div class="v">${esc(PRODUCT_LABEL[best])}</div><div class="l">Shown on the plan ${n.best ? '<span class="best-tag" style="font-size:7pt">Best return</span>' : ""}</div></div>
+      <div class="fact"><div class="v">${esc(productLabel(best, settings))}</div><div class="l">Shown on the plan ${n.best ? '<span class="best-tag" style="font-size:7pt">Best return</span>' : ""}</div></div>
       <div class="fact"><div class="v">2 m</div><div class="l">Clear of boundaries &amp; buildings</div></div>
     </div>
     <p class="src">Plan drawn from LINZ parcel and building outlines; orange = flat footprint, dashed = eaves and the 2 m setback. ${b.crane ? "Access is narrow: the flat is craned in (included in the cost)." : ""} Final position confirmed at the site visit.</p>
@@ -117,9 +125,13 @@ export async function offerHtml(s: OfferSite, settings: Settings): Promise<strin
   const card = (k: Product) => {
     const v = n[k];
     return `<div class="card ${n.best === k ? "best" : ""}">
-      <h3>${esc(PRODUCT_LABEL[k])} ${n.best === k ? '<span class="best-tag">Best return</span>' : ""}</h3>
+      <h3>${esc(productLabel(k, settings))} ${n.best === k ? '<span class="best-tag">Best return</span>' : ""}</h3>
       <div style="margin-top:4mm">
-        <div class="rowv"><span>All-in cost${v.crane ? " (incl. crane)" : ""}</span><b class="num">${nzd(v.allIn)}</b></div>
+        <div class="rowv"><span>Granny flat</span><b class="num">${nzd(v.costs.unit)}</b></div>
+        <div class="rowv"><span>Site works${v.crane ? " + crane" : ""}</span><b class="num">${nzd(v.costs.site + v.costs.crane)}</b></div>
+        <div class="rowv"><span>Council contributions</span><b class="num">${nzd(v.costs.dc)}</b></div>
+        <div class="rowv"><span>Watercare connection charge</span><b class="num">${v.costs.igc == null ? '<span style="font-weight:600;color:#7D8A83">not yet counted</span>' : nzd(v.costs.igc)}</b></div>
+        <div class="rowv" style="border-bottom:1.5px solid #14231C"><span><b>All-in cost</b></span><b class="num">${nzd(v.allIn)}</b></div>
         <div class="rowv"><span>You pay upfront</span><b class="num">$0</b></div>
         <div class="rowv"><span>Weekly rent (median)</span><b class="num">${nzd(v.rent)}</b></div>
         <div class="rowv"><span>Weekly repayment</span><b class="num">${nzd(v.repayment)}</b></div>
@@ -134,8 +146,9 @@ export async function offerHtml(s: OfferSite, settings: Settings): Promise<strin
     <h2>${esc(COPY.numbersTitle)}</h2>
     <p style="margin-bottom:6mm">Fully financed at ${settings.rate}% over ${settings.term_years} years. The tenant's rent pays the loan; anything left over is yours each week.</p>
     <div class="cards">${options.map(card).join("")}</div>
+    ${notCounted.length ? `<div class="notyet"><b>Not yet counted</b><ul>${notCounted.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
     <p class="src">Weekly repayment = loan × r ÷ (1 − (1 + r)<sup>−n</sup>), r = ${settings.rate}% ÷ 52, n = ${settings.term_years} × 52 weeks.
-      All-in cost = flat + site works${options.some((k) => n[k].crane) ? " + crane" : ""}; council development contributions, if any, are not included.
+      Council contributions = ${nzd(b.costs.dcPerHue)} per household unit equivalent (${s.ipa ? "Investment Priority Area" : "standard area"}) × ${b.costs.hueFactor} for a ${b.costs.small ? "small" : "larger"} unit, Auckland Council Contributions Policy 2025.
       Rents are medians for ${esc(sa2Name(s.sa2))}; your rent may be higher or lower.</p>
     ${foot(3, s, settings)}
   </section>`;
@@ -147,7 +160,7 @@ export async function offerHtml(s: OfferSite, settings: Settings): Promise<strin
     <h2>${esc(COPY.valueTitle)}</h2>
     <p>${esc(COPY.valueBody)}</p>
     <div class="card" style="margin-top:8mm">
-      <h3>${esc(PRODUCT_LABEL[best])}: loan paid down</h3>
+      <h3>${esc(productLabel(best, settings))}: loan paid down</h3>
       <div class="bars">
         ${([5, 10, 20, 30] as const).map((y) => `<div class="bar"><div class="y">Year ${y}</div><div class="t"><div class="f" style="width:${Math.min(100, (100 * b.paidDown[y]) / max).toFixed(1)}%"></div></div><div class="v num">${nzd(b.paidDown[y])}</div></div>`).join("")}
       </div>
