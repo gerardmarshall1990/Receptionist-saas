@@ -12,6 +12,9 @@ import {
 } from "./common";
 import { sitePlanSvg } from "./sitePlan";
 
+/** drawn tick: serverless Chromium has no fallback font for U+2713 */
+const TICK = `<svg width="11" height="9" viewBox="0 0 11 9" style="margin-right:6px;vertical-align:0" aria-hidden="true"><path d="M1 4.6 L4 7.5 L10 1.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
 export const COPY = {
   coverKicker: "Your granny flat plan",
   coverSub: "We checked your section against the new granny flat rules. Here is where it goes, what it costs you upfront, and what it earns.",
@@ -216,7 +219,7 @@ export async function offerHtml(s: OfferSite, settings: Settings): Promise<strin
       ${fact("Delivery", crane ? "Crane lift, priced in" : "Truck delivery")}
       ${fact("Building consent", "Not needed")}
     </div>
-    <div class="rules"><div class="t">${esc(COPY.rulesTitle)}</div>${COPY.rules.map((r) => `<div>✓ ${esc(r)}</div>`).join("")}</div>
+    <div class="rules"><div class="t">${esc(COPY.rulesTitle)}</div>${COPY.rules.map((r) => `<div>${TICK}${esc(r)}</div>`).join("")}</div>
     ${footer(2)}
   </section>`;
 
