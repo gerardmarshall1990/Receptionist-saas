@@ -6,11 +6,12 @@ import argparse
 import asyncio
 import json
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
-from leads_engine.config_loader import load_config
+from leads_engine.config_loader import CrawlConfig, load_config
 from leads_engine.crawl import report as rpt
-from leads_engine.crawl import runner
+from leads_engine.crawl import retry, runner
 from leads_engine.crawl.compact import all_signatures, compact_file
 from leads_engine.crawl.store import run_extract
 from leads_engine.runs import recorded_run
@@ -28,27 +29,59 @@ def cmd_enqueue(args: argparse.Namespace) -> int:
     return 0
 
 
+def _crawl_cfg(cfg: Any, args: argparse.Namespace) -> CrawlConfig:
+    """config/crawl.yaml with this run's overrides, re-validated (floors still apply)."""
+    over = {k: v for k, v in (("concurrency_sites", args.concurrency),
+                              ("per_site_delay_s", args.per_site_delay),
+                              ("timeout_s", args.timeout)) if v is not None}  # fmt: skip
+    return CrawlConfig.model_validate({**cfg.crawl.model_dump(), **over})
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     s = get_settings()
     cfg = load_config(s.config_dir)
+    crawl_cfg = _crawl_cfg(cfg, args)
     if args.dry_run:
         print(json.dumps(rpt.queue_status(s.database_url) | {
             "would_claim_up_to": args.max_sites, "time_limit_min": args.minutes,
-            "concurrency_sites": cfg.crawl.concurrency_sites,
-            "per_site_delay_s": cfg.crawl.per_site_delay_s,
+            "concurrency_sites": crawl_cfg.concurrency_sites,
+            "per_site_delay_s": crawl_cfg.per_site_delay_s, "timeout_s": crawl_cfg.timeout_s,
             "max_pages_per_site": cfg.crawl.max_pages_per_site, "user_agent": cfg.crawl.user_agent,
             "cost_usd": 0.0,
         }, indent=1))  # fmt: skip
         return 0
-    params = {"max_sites": args.max_sites, "minutes": args.minutes}
+    params = {"max_sites": args.max_sites, "minutes": args.minutes,
+              "concurrency_sites": crawl_cfg.concurrency_sites,
+              "per_site_delay_s": crawl_cfg.per_site_delay_s, "timeout_s": crawl_cfg.timeout_s,
+              "pending_only": args.pending_only}  # fmt: skip
     with recorded_run(s.database_url, "stage2.crawl", cfg.config_hash, dry_run=False,
                       budget_usd=s.run_budget_usd, params=params) as run:  # fmt: skip
         run.counts = asyncio.run(
-            runner.run(s.database_url, cfg.crawl, s.data_dir, max_sites=args.max_sites,
+            runner.run(s.database_url, crawl_cfg, s.data_dir, max_sites=args.max_sites,
                        time_limit_s=args.minutes * 60, run_id=run.id,
-                       signatures=all_signatures(cfg), niche_batch=args.batch)
+                       signatures=all_signatures(cfg), niche_batch=args.batch,
+                       pending_only=args.pending_only)
         )  # fmt: skip
     print(f"crawl: {run.counts}")
+    return 0
+
+
+def cmd_retry_queue(args: argparse.Namespace) -> int:
+    s = get_settings()
+    cfg = load_config(s.config_dir)
+    counts = retry.queue_pass(s.database_url, s.data_dir, args.pass_no, cfg.crawl.max_attempts,
+                              threads=args.dns_threads)  # fmt: skip
+    print(json.dumps(counts, indent=1))
+    return 0
+
+
+def cmd_retry_report(args: argparse.Namespace) -> int:
+    s = get_settings()
+    counts, md = retry.report(s.database_url, s.data_dir)
+    if args.out:
+        Path(args.out).write_text(md, encoding="utf-8")
+    (s.data_dir / "error-retry" / "report.json").write_text(json.dumps(counts, indent=1))
+    print(md)
     return 0
 
 
@@ -122,6 +155,8 @@ COMMANDS: dict[tuple[str, str], Callable[[argparse.Namespace], int]] = {
     ("crawl", "enqueue"): cmd_enqueue,
     ("crawl", "run"): cmd_run,
     ("crawl", "extract"): cmd_extract,
+    ("crawl", "retry-queue"): cmd_retry_queue,
+    ("crawl", "retry-report"): cmd_retry_report,
     ("crawl", "status"): cmd_status,
     ("crawl", "compact"): cmd_compact,
     ("crawl", "prune-pages"): cmd_prune_pages,
@@ -144,6 +179,19 @@ def add_parser(groups: Any) -> None:
     r.add_argument(
         "--batch", help="only sites of businesses in this niche_batch (e.g. tier1-pilot)"
     )
+    r.add_argument("--concurrency", type=int, help="sites at once (default: config)")
+    r.add_argument("--per-site-delay", type=float, help="seconds between requests to one site")
+    r.add_argument("--timeout", type=float, help="request timeout, seconds")
+    r.add_argument(
+        "--pending-only", action="store_true", help="never re-claim errored sites (retry pass)"
+    )
+    rq = c.add_parser(
+        "retry-queue", help="error retry pass: re-queue transient errors (DNS-checked)"
+    )
+    rq.add_argument("--pass", dest="pass_no", type=int, required=True, choices=[1, 2])
+    rq.add_argument("--dns-threads", type=int, default=32)
+    rr = c.add_parser("retry-report", help="error retry pass: recovered sites, new Band 1 leads")
+    rr.add_argument("--out", help="also write the markdown report here")
     ex = c.add_parser(
         "extract", help="signals/emails/phones from saved pages (no network; incremental)"
     )

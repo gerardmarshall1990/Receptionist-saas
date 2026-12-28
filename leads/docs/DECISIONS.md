@@ -278,3 +278,22 @@ User chose the recommended option on all four ("best, most efficient and purpose
 - Less memory: only records that gain locations are copied (not every Band 1/2 record), the Band 3
   dedupe key map is freed after use, CSVs and the gate cache are written in batches.
 - The VM gets an 8 GB swap file as a safety net.
+
+## 2026-12-28: Crawl error retry pass after the US waves
+
+- Owner: after US wave 3, re-crawl sites whose crawl errored (not robots or blocks), slower and with
+  a longer timeout, at most 2 extra tries per site; report recovered sites and new Band 1 leads.
+- At the end of wave 1, 532,760 sites were `error` and most had been tried once: crawl workers stop
+  when no site is `pending`, so errors due a retry were rarely re-claimed. 446,718 are transient
+  (connect/timeout/read/protocol errors, 5xx); a DNS sample of the largest group (robots.txt
+  ConnectError) found 73% of hosts no longer exist and 18% reachable now (load on our resolver at
+  96 sites at once is the likely cause).
+- Retried: those transient errors. Never retried: robots.txt 401/403/429 and every block (spec
+  section 7), 404/410, "not HTML", redirect loops, bad URLs. Hosts that don't resolve (NXDOMAIN) are
+  retired without a request (`detail = 'dns: no such domain'`).
+- Settings: 3 workers x 16 sites (main crawl 3 x 32), 4 s per-site delay (2 s), 40 s timeout (15 s);
+  pass 2 an hour after pass 1, only for sites that failed again (`crawl_sites.error_retries`).
+- Runs inside `pipeline.sh` at the end of the wave 3 crawl, before its full pass (keyed on
+  run_max.sh's markers: the running run_max.sh can't take a new phase without a restart). Report:
+  `docs/reports/error-retry.md` (counts only); new Band 1 = Band 1 in the export after the retry,
+  on recovered sites, minus those already Band 1 when pass 1 was queued.

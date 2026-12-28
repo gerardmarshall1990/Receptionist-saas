@@ -95,6 +95,9 @@ uv run leads crawl status
 uv run leads crawl extract       # no network, incremental (new/changed sites); --full after changing rules
 uv run leads crawl report        # docs/reports/stage2-crawl-pilot.md (incl. 100-hit review sample)
 uv run leads crawl compact       # shrink saved pages ~58% (new pages are saved compacted already)
+uv run leads crawl retry-queue --pass 1   # error retry pass: re-queue transient errors (DNS-checked;
+                                 # max 2 passes); scripts/retry_errors.sh runs it at the end of US wave 3
+uv run leads crawl retry-report  # recovered sites + new Band 1 leads -> docs/reports/error-retry.md
 
 # Stage 7: scale-out loop (best-first crawl rounds -> extract -> score -> gate -> export; resumable)
 uv run leads universe load --all --categories plumbing,hvac,electrical,roofing_restoration,dental,law_small,auto_repair

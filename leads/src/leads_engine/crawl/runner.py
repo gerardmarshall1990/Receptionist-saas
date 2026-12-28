@@ -104,12 +104,14 @@ def claim(
     n: int,
     max_attempts: int,
     niche_batch: str | None = None,
+    pending_only: bool = False,
 ) -> list[tuple[str, str]]:
     """Claim up to n sites, best first. Two index-friendly steps: pending sites by priority
     (crawl_sites_claim_idx), then retryable errors and stale locks. A single OR query can't use
     the index and scans the whole queue on every claim, which stalls workers at scale.
     `niche_batch`: only sites of businesses in that batch (a niche pilot never drifts into the
-    rest of the queue)."""
+    rest of the queue). `pending_only`: skip the second step (the error retry pass claims exactly
+    the sites it queued)."""
     scope = ""
     extra: tuple[Any, ...] = ()
     if niche_batch is not None:
@@ -125,7 +127,7 @@ def claim(
     rows = conn.execute(
         take.format(cond="status = 'pending'" + scope), (worker, *extra, n)
     ).fetchall()
-    if len(rows) < n:
+    if len(rows) < n and not pending_only:
         rows += conn.execute(
             take.format(
                 cond="((status = 'error' and attempts < %s and next_attempt_at <= now())"
@@ -249,9 +251,10 @@ async def run(
     run_id: str | None = None,
     signatures: tuple[str, ...] = (),
     niche_batch: str | None = None,
+    pending_only: bool = False,
 ) -> dict[str, int]:
     """`signatures`: when given, saved pages are compacted (crawl/compact.py).
-    `niche_batch`: claim only that batch's sites."""
+    `niche_batch`: claim only that batch's sites. `pending_only`: never re-claim errored sites."""
     run_id = run_id or str(uuid.uuid4())
     worker = f"{socket.gethostname()}:{os.getpid()}"
     buf = Buffer(data_dir / "crawl" / "pages", run_id, signatures)
@@ -287,8 +290,9 @@ async def run(
             room = cfg.concurrency_sites * 2 - len(tasks)
             if room > 0 and claimed < max_sites and time.monotonic() < deadline:
                 batch = claim(
-                    conn, worker, min(room, max_sites - claimed), cfg.max_attempts, niche_batch
-                )
+                    conn, worker, min(room, max_sites - claimed), cfg.max_attempts, niche_batch,
+                    pending_only,
+                )  # fmt: skip
                 claimed += len(batch)
                 for domain, start in batch:
                     tasks.add(asyncio.create_task(one(domain, start)))

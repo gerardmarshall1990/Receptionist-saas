@@ -99,5 +99,15 @@ while running; do
   sleep $((MINUTES * 60))
   refresh incremental
 done
+# Crawl error retry pass (owner, 2026-12-28): once, at the end of the US wave 3 crawl, before its
+# full pass, so the recovered sites go through it. Keyed on run_max.sh's markers: a running
+# run_max.sh can't pick up a new phase until it restarts, but pipeline.sh is started per wave.
+retry_due() { [[ -e "$DATA_DIR/.max-us-w3-load" && ! -e "$DATA_DIR/.max-us-w3-crawl" ]]; }
+if retry_due && [[ ! -e "$DATA_DIR/error-retry/done" ]]; then
+  scripts/retry_errors.sh || echo "error retry pass failed; the full pass runs anyway"
+fi
 refresh full " "                         # end of the wave: full pass (version-aware extract)
+if retry_due && [[ -e "$DATA_DIR/error-retry/done" && ! -e "$DATA_DIR/error-retry/reported" ]]; then
+  scripts/retry_errors.sh report || echo "error retry report failed"
+fi
 echo "done: $(psql "$LEADS_DATABASE_URL" -Atc "select count(*) from businesses where compliance_status = 'pass'") leads pass the gate"

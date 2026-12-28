@@ -142,6 +142,28 @@ def boot_check(log: Path) -> str:
     return f"{verdict} (boot {boot} UTC)"
 
 
+def error_retry(d: Path) -> list[str]:
+    """The crawl error retry pass (end of US wave 3), once it has started."""
+    if not d.exists():
+        return []
+    rep = d / "report.json"
+    if rep.exists():
+        r = json.loads(rep.read_text())
+        return [
+            f"- **Error retry pass:** {r['sites_recovered']:,} sites recovered,"
+            f" {r['new_band1']:,} new Band 1 leads ({'final' if r['final'] else 'provisional'};"
+            " docs/reports/error-retry.md)"
+        ]
+    parts = []
+    for n in (1, 2):
+        f = d / f"pass{n}.json"
+        if f.exists():
+            p = json.loads(f.read_text())
+            state = "done" if (d / f"pass{n}.done").exists() else "running"
+            parts.append(f"pass {n} {state} ({p['queued']:,} sites re-crawled)")
+    return [f"- **Error retry pass:** {', '.join(parts) or 'starting'}"]
+
+
 def main() -> None:
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     done = [p for p in PHASES if (DATA / p).exists()]
@@ -168,6 +190,7 @@ def main() -> None:
         f"- **Disk free:** {shutil.disk_usage(DATA).free / 2**30:.0f} GB",
         *refresh_lines(exports),
         f"- **Last boot check:** {boot_check(DATA / 'boot-check.log')}",
+        *error_retry(DATA / "error-retry"),
         f"- **Last error:** {last_error(DATA / 'run.log')}",
         "",
     ]
