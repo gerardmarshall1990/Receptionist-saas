@@ -179,7 +179,9 @@ def _export_merge(args: argparse.Namespace) -> int:
 
     s = get_settings()
     cfg = load_config(s.config_dir)
-    bases = sorted((s.data_dir / "exports").glob(f"*-{args.base}*"))
+    bases = sorted(
+        d for d in (s.data_dir / "exports").glob(f"*-{args.base}*") if not d.name.startswith(".")
+    )
     if len(bases) != 1:
         raise SystemExit(f"--base {args.base!r} must match exactly one export folder, got {bases}")
     res = merge_export(

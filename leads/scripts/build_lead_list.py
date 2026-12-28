@@ -50,7 +50,11 @@ def shard_of(business_id: str) -> int:
 
 
 def newest_export() -> Path:
-    exports = sorted((ROOT / "data" / "exports").glob("*/manifest.json"))
+    exports = sorted(
+        m
+        for m in (ROOT / "data" / "exports").glob("*/manifest.json")
+        if not m.parent.name.startswith(".")
+    )
     if not exports:
         raise SystemExit("no exports yet: run `leads export run`")
     return exports[-1].parent

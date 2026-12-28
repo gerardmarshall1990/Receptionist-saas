@@ -170,3 +170,49 @@ def test_incremental_score_only_scores_changed_rows(fresh_db: str, tmp_path: Pat
             "update businesses set updated_at = now() where id = %s", (ids["Delta Plumbing"],)
         )
     assert score(True)["scored"] == 1
+
+
+@pytest.mark.db
+@needs_db
+def test_export_folder_appears_only_when_complete(
+    fresh_db: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """2026-12-28: an export killed half-way (out of memory) left a folder with Band 1/2 but no
+    Band 3, which the status page read as Band 3 = 0. Now it stays a hidden .partial-* folder."""
+    import os
+
+    from leads_engine.compliance import export as ex
+
+    _seed(fresh_db, tmp_path)
+    ok = _export(fresh_db, tmp_path)
+    assert ok.path is not None
+    assert not ok.path.name.startswith(".")
+    assert all((ok.path / f).exists() for f in FILES)
+    assert (ok.path / "leads.csv").read_text() == ex.to_csv(ok.records)
+    with psycopg.connect(fresh_db) as c:
+        assert c.execute("select path from exports where id = %s", (ok.export_id,)).fetchone() == (
+            str(ok.path),
+        )
+
+    def boom(*a: Any, **k: Any) -> Any:
+        raise MemoryError
+
+    monkeypatch.setattr(ex._Band3Spool, "finish", boom)
+    with pytest.raises(MemoryError):
+        _export(fresh_db, tmp_path)
+    root = tmp_path / "exports"
+    partial = [d for d in root.iterdir() if d.name.startswith(ex.PARTIAL)]
+    assert len(partial) == 1
+    assert [d for d in root.iterdir() if not d.name.startswith(".")] == [ok.path]
+    with psycopg.connect(fresh_db) as c:
+        assert c.execute("select count(*) from exports").fetchone() == (1,)
+
+    # prune removes a partial folder once it is a day old.
+    monkeypatch.undo()
+    _export(fresh_db, tmp_path)
+    prune_exports(fresh_db, keep=1)
+    assert partial[0].exists()
+    os.utime(partial[0], (0, 0))
+    _export(fresh_db, tmp_path)
+    prune_exports(fresh_db, keep=1)
+    assert not partial[0].exists()

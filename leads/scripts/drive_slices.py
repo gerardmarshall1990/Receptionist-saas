@@ -36,7 +36,11 @@ FILES = {"1": "leads.parquet", "2": BAND2_FILES[0], "3": BAND3_FILE}
 
 def newest_export() -> Path:
     dirs = sorted(
-        (d for d in (ROOT / "data" / "exports").iterdir() if (d / "leads.parquet").exists()),
+        (
+            d
+            for d in (ROOT / "data" / "exports").iterdir()
+            if not d.name.startswith(".") and (d / "leads.parquet").exists()
+        ),
         key=lambda d: d.name,
     )
     return dirs[-1]

@@ -414,6 +414,15 @@ def tiers_at_or_above(min_tier: str) -> list[str]:
     return [t for t, r in TIER_RANK.items() if r >= TIER_RANK[min_tier]]
 
 
+def write_csv(records: Iterable[dict[str, Any]], path: Path) -> None:
+    """Like `to_csv`, streamed to `path` (a full export's CSVs run to hundreds of MB)."""
+    with path.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(CONTRACT_FIELDS), lineterminator="\n")
+        w.writeheader()
+        for r in records:
+            w.writerow({k: json.dumps(v) if k in JSON_FIELDS else v for k, v in r.items()})
+
+
 def to_csv(records: list[dict[str, Any]]) -> str:
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=list(CONTRACT_FIELDS), lineterminator="\n")
@@ -585,7 +594,8 @@ class _Cache:
         return dict(json.loads((self.root / "state.json").read_text()))
 
     def cands(self) -> list[_Cand]:
-        return [_cand_from(r) for r in pq.read_table(self.root / "cands.parquet").to_pylist()]
+        f = pq.ParquetFile(self.root / "cands.parquet")
+        return [_cand_from(r) for b in f.iter_batches(batch_size=20_000) for r in b.to_pylist()]
 
     def audit(self) -> dict[str, str]:
         t = pq.read_table(self.root / "audit.parquet")
@@ -598,8 +608,10 @@ class _Cache:
         if new.exists():
             shutil.rmtree(new)
         new.mkdir(parents=True)
-        pq.write_table(pa.Table.from_pylist([_cand_row(c) for c in cands], schema=_CAND_SCHEMA),
-                       new / "cands.parquet")  # fmt: skip
+        with pq.ParquetWriter(new / "cands.parquet", _CAND_SCHEMA) as w:
+            for i in range(0, len(cands), 20_000):
+                w.write_table(pa.Table.from_pylist([_cand_row(c) for c in cands[i : i + 20_000]],
+                                                   schema=_CAND_SCHEMA))  # fmt: skip
         if band3.exists():
             shutil.copyfile(band3, new / "band3.parquet")
         else:
@@ -762,15 +774,6 @@ def run_export(
         for bid in [b for b in band2 if b in dup_of]:
             del band2[bid]
             counts["band2_candidates"] -= 1
-        # Records are copied: the cache keeps the undeduped originals.
-        kept = {inp.business_id: dict(rec) for inp, _, rec in items if rec is not None} | {
-            b: dict(r) for b, r in band2.items()
-        }
-        band2 = {b: kept[b] for b in band2}
-        items = [(inp, res, kept.get(inp.business_id) if rec is not None else None)
-                 for inp, res, rec in items]  # fmt: skip
-        by_id = {m.business_id: m for m in members}
-        add_locations(kept, dup_of, by_id)
         # Band 3, best score first: a row whose phone, name+postcode or domain is already on the
         # list (any band) is a duplicate listing; it counts as another location of the kept lead.
         owner = {
@@ -780,7 +783,21 @@ def run_export(
             for k in m.keys
         }
         b3_dups, b3_locs = b3.resolve(owner)
+        del owner  # one key per Band 3 listing: millions of strings
         counts["band3_duplicates"] = len(b3_dups)
+        # Only records that gain locations are copied (the cache keeps the undeduped originals);
+        # nothing else mutates a record, so the rest are shared with the cache.
+        touched = set(dup_of.values()) | set(b3_locs)
+        kept = {
+            inp.business_id: dict(rec) if inp.business_id in touched else rec
+            for inp, _, rec in items
+            if rec is not None
+        } | {b: dict(r) if b in touched else r for b, r in band2.items()}
+        band2 = {b: kept[b] for b in band2}
+        items = [(inp, res, kept.get(inp.business_id) if rec is not None else None)
+                 for inp, res, rec in items]  # fmt: skip
+        by_id = {m.business_id: m for m in members}
+        add_locations(kept, dup_of, by_id)
         for bid, locs in list(b3_locs.items()):
             if bid in kept:
                 merge_locations(kept[bid], by_id[bid].location, locs)
@@ -835,7 +852,7 @@ def run_export(
                 )
                 b2_rows = [r for _, r in band2_final]
                 pq.write_table(pa.Table.from_pylist(b2_rows, schema=SCHEMA), path / BAND2_FILES[0])
-                (path / BAND2_FILES[1]).write_text(to_csv(b2_rows), encoding="utf-8")
+                write_csv(b2_rows, path / BAND2_FILES[1])
                 params_json = {**(request or {}), "mode": mode}
                 if use_cache:
                     params_json["base_export"] = prev_state.get("export_id")
@@ -844,7 +861,7 @@ def run_export(
                     " n_candidates, n_passed, n_blocked, path) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                     (export_id, run_id, origin, json.dumps(params_json, default=str), cfg.config_hash,
                      cfg.compliance.version, counts["candidates"], counts["pass"], counts["blocked"],
-                     str(path)),
+                     str(_final(path))),
                 )  # fmt: skip
                 with conn.cursor().copy(
                     "copy export_items (export_id, business_id, status, blocks, warnings, row) from stdin"
@@ -882,6 +899,9 @@ def run_export(
                                 "base_export": params_json.get("base_export")},
                                indent=2, default=str), encoding="utf-8",
                 )  # fmt: skip
+                # Complete: give the folder its real name (until now a crash left only a
+                # hidden .partial-* folder, which nothing reads and prune removes).
+                path = path.rename(_final(path))
         if keep_cache and path is not None:
             state = {"config_hash": cfg.config_hash, "export_id": export_id, "as_of": as_of,
                      "dups": sorted(dup_of)}  # fmt: skip
@@ -1036,6 +1056,13 @@ class _Band3Spool:
         self.tmp.unlink(missing_ok=True)
 
 
+PARTIAL = ".partial-"  # an export folder being written; renamed when the export commits
+
+
+def _final(path: Path) -> Path:
+    return path.with_name(path.name.removeprefix(PARTIAL))
+
+
 def _write_files(
     out_root: Path,
     export_id: str,
@@ -1048,10 +1075,10 @@ def _write_files(
     request: dict[str, Any],
 ) -> Path:
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-    out = out_root / f"{stamp}-{export_id[:8]}"
+    out = out_root / f"{PARTIAL}{stamp}-{export_id[:8]}"
     out.mkdir(parents=True, exist_ok=False)
     pq.write_table(pa.Table.from_pylist(records, schema=SCHEMA), out / "leads.parquet")
-    (out / "leads.csv").write_text(to_csv(records), encoding="utf-8")
+    write_csv(records, out / "leads.csv")
     manifest = {
         "export_id": export_id,
         "created_at": datetime.now(UTC).isoformat(),
@@ -1106,11 +1133,14 @@ def prune_exports(url: str, keep: int) -> dict[str, int]:
                     f.unlink()
                     files += 1
             conn.execute("update exports set pruned_at = now() where id = %s", (export_id,))
-    # Band 3 spool files left behind by an export that failed half-way.
+    # Band 3 spool files and export folders left behind by an export that failed half-way.
     for root in {Path(path).parent for _, path in old if path}:
         for pattern in (".band3-*.parquet", ".changed-*.parquet"):
             for spool in root.glob(pattern):
                 spool.unlink(missing_ok=True)
+        for partial in root.glob(f"{PARTIAL}*"):
+            if partial.stat().st_mtime < datetime.now(UTC).timestamp() - 86_400:
+                shutil.rmtree(partial, ignore_errors=True)
     return {"exports": len(old), "items": items, "files": files}
 
 

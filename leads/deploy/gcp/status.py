@@ -135,7 +135,11 @@ def main() -> None:
     stop = (DATA / ".max-DISK-STOP").exists()
     sites = dict(rows("select status, count(*) from crawl_sites group by 1"))
     biz = rows("select country, count(*) from businesses group by 1 order by 2 desc")
-    exports = sorted(d for d in (DATA / "exports").glob("*") if (d / "leads.parquet").exists())
+    exports = sorted(
+        d
+        for d in (DATA / "exports").glob("*")
+        if not d.name.startswith(".") and (d / "leads.parquet").exists()
+    )
     lines = [
         "# Leads engine status (GCP VM `alphacall-leads`)",
         "",
@@ -161,9 +165,10 @@ def main() -> None:
             "2": "band2_weak_signals.parquet",
             "3": "band3_no_signal.parquet",
         }
+        missing = {band for band, name in files.items() if not (ex / name).exists()}
         for band, name in files.items():
             f = ex / name
-            if not f.exists():
+            if band in missing:
                 continue
             q = (
                 "select country, count(*) from read_parquet(?) "
@@ -179,10 +184,20 @@ def main() -> None:
             "|---|---:|---:|---:|",
         ]
         for c in countries:
-            cells = " | ".join(f"{counts.get((c, b), 0):,}" for b in "123")
+            cells = " | ".join(
+                "file missing" if b in missing else f"{counts.get((c, b), 0):,}" for b in "123"
+            )
             lines.append(f"| {c} | {cells} |")
         tot = [sum(n for (_, b), n in counts.items() if b == band) for band in "123"]
-        lines += ["| **All** | " + " | ".join(f"**{n:,}**" for n in tot) + " |", ""]
+        lines += [
+            "| **All** | "
+            + " | ".join(
+                "file missing" if b in missing else f"**{n:,}**"
+                for b, n in zip("123", tot, strict=True)
+            )
+            + " |",
+            "",
+        ]
     else:
         lines += ["No export yet.", ""]
     (ROOT / "docs" / "status.md").write_text("\n".join(lines), encoding="utf-8")

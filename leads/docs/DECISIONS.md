@@ -267,3 +267,14 @@ User chose the recommended option on all four ("best, most efficient and purpose
   full export exists.
 - Score no longer rewrites every `reasons` row on each run (only weights that differ).
 - A faster disk (pd-balanced) would cut every step further; that is the owner's call (cost).
+
+## 2026-12-28: Export memory, atomic export folders
+
+- The first full export at the end of US wave 1 (2.7M gated rows: 1.8M Band 3, 845k Band 2) was
+  killed by the kernel at 12.9 GB (the VM has 16 GB). It had written Band 1 and Band 2, not Band 3,
+  the audit or the cache; the folder looked like an export and the status page read Band 3 as 0.
+- Exports are now written into a hidden `.partial-*` folder and get their real name only as the
+  export commits; nothing reads a partial folder and `export prune` deletes it after a day.
+- Less memory: only records that gain locations are copied (not every Band 1/2 record), the Band 3
+  dedupe key map is freed after use, CSVs and the gate cache are written in batches.
+- The VM gets an 8 GB swap file as a safety net.
