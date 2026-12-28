@@ -128,6 +128,20 @@ def refresh_lines(exports: list[Path]) -> list[str]:
     return out
 
 
+def boot_check(log: Path) -> str:
+    """The newest boot check: boot time, then its verdict (PASS/FAIL), or pending."""
+    if not log.exists():
+        return "none yet"
+    boot, verdict = "?", "pending (runs 5 min after boot)"
+    for line in log.read_text(errors="replace").splitlines():
+        if line.startswith("== boot "):
+            boot = line.removeprefix("== boot ").split(",")[0]
+            verdict = "pending (runs 5 min after boot)"
+        elif line.startswith("VERDICT: "):
+            verdict = line.removeprefix("VERDICT: ")
+    return f"{verdict} (boot {boot} UTC)"
+
+
 def main() -> None:
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     done = [p for p in PHASES if (DATA / p).exists()]
@@ -153,6 +167,7 @@ def main() -> None:
         "- **Businesses loaded:** " + ", ".join(f"{c} {n:,}" for c, n in biz),
         f"- **Disk free:** {shutil.disk_usage(DATA).free / 2**30:.0f} GB",
         *refresh_lines(exports),
+        f"- **Last boot check:** {boot_check(DATA / 'boot-check.log')}",
         f"- **Last error:** {last_error(DATA / 'run.log')}",
         "",
     ]

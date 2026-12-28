@@ -8,6 +8,7 @@ TimeoutStartSec=900
 User=gerardmarshall1990
 WorkingDirectory=/home/gerardmarshall1990/Receptionist-saas/leads
 EnvironmentFile=/home/gerardmarshall1990/Receptionist-saas/leads/deploy/.env
+Environment=PATH=/home/gerardmarshall1990/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/home/gerardmarshall1990/Receptionist-saas/leads/deploy/gcp/bootcheck.sh
 
 [Install]

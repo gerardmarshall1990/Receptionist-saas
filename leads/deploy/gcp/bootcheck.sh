@@ -10,11 +10,17 @@ sleep "${BOOTCHECK_DELAY:-300}"
   workers=$(pgrep -fc 'leads crawl run' || true)
   echo "crawl processes: $workers"
   psql -Atc "select status, count(*) from crawl_sites group by 1 order by 1" | paste -sd' '
+  pending=$(psql -Atc "select count(*) from crawl_sites where status = 'pending'")
+  step=$(cut -d'|' -f1 data/.refresh-step 2>/dev/null || true)
+  echo "pending: $pending, refresh step: ${step:-none}"
   ui=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/)
   echo "explorer http: $ui"
-  if [[ $act == "active active active" ]] && (( workers > 0 )) && [[ $ui =~ ^(200|401)$ ]]; then
+  # Crawling, or nothing left to crawl (end of a wave: the full pass or the next load runs).
+  if [[ $act == "active active active" ]] && (( workers > 0 || pending == 0 )) && [[ $ui =~ ^(200|401)$ ]]; then
     echo "VERDICT: PASS"
   else
     echo "VERDICT: FAIL"
   fi
 } >> data/boot-check.log 2>&1
+# Publish the verdict in docs/status.md straight away (not only at the next hourly run).
+deploy/gcp/status.sh >> data/status.log 2>&1 || true
