@@ -11,6 +11,8 @@ export interface SitePlan {
   buildings: { cls: string; ring: XY[] | null }[];
   fp3: XY[] | null; fp3_eaves: XY[] | null;
   fp2: XY[] | null; fp2_eaves: XY[] | null;
+  /** named road frontages (scripts/road_frontages.py): edge i runs parcel[i] -> parcel[i + 1]; longest first */
+  roads?: { name: string; edges: number[]; length: number }[];
 }
 
 export interface PlanOptions {

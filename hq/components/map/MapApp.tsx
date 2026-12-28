@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import {
   applyFilters, computeMetrics, FILTER_KEYS, filtersToParams, needsAddresses, parseAddresses, parseExtras, parseFilters, parsePoints,
@@ -30,7 +30,6 @@ const LeafletMap = dynamic(() => import("./LeafletMap"), { ssr: false, loading: 
 
 export default function MapApp({ settings, closers, territories, meId }: { settings: Settings; closers: Profile[]; territories: Territory[]; meId: string }) {
   const sb = supabaseBrowser();
-  const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
   const [points, setPoints] = useState<MapPoint[]>([]);
@@ -49,7 +48,13 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
   const clicked = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
-  useLayoutEffect(() => { if (root.current) setTop(Math.max(0, root.current.getBoundingClientRect().top + window.scrollY)); }, []);
+  // the page fills the viewport below whatever sits above it (admin search bar; the nav too on a phone)
+  useLayoutEffect(() => {
+    const measure = () => { if (root.current) setTop(Math.max(0, root.current.getBoundingClientRect().top + window.scrollY)); };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
 
   // ---- URL state ----
   const filters: MapFilters = useMemo(() => parseFilters(sp), [sp]);
@@ -61,18 +66,32 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
   const heatOn = sp.get("heat") === "1";
   const focused = sp.get("site");
 
-  /** change some query params, keep the rest */
+  /**
+   * Write the URL state. history.replaceState (which Next's router syncs into useSearchParams) instead of
+   * router.replace: the page's server component doesn't read the query, so a server round trip per click only made
+   * every chip and checkbox lag a second or more behind the click.
+   */
+  const writeUrl = useCallback((p: URLSearchParams) => {
+    window.history.replaceState(null, "", `${pathname}${p.size ? "?" + p : ""}`);
+  }, [pathname]);
+  /** change some query params, keep the rest (read from the live URL: useSearchParams can lag a quick second click) */
   const setQuery = useCallback((patch: Record<string, string | null | undefined>) => {
-    const p = new URLSearchParams(sp.toString());
+    const p = new URLSearchParams(window.location.search);
     for (const [k, v] of Object.entries(patch)) { if (v) p.set(k, v); else p.delete(k); }
-    router.replace(`${pathname}${p.size ? "?" + p : ""}`, { scroll: false });
-  }, [router, pathname, sp]);
+    writeUrl(p);
+  }, [writeUrl]);
+  // set by a filter change: once the new filter is applied, close the site panel if the open site is no longer shown
+  const recheckFocus = useRef(false);
+  /** apply the filters the caller changed (vs. what it rendered with) onto the live URL, so fast clicks never undo each other */
   const setFilters = useCallback((f: MapFilters) => {
-    const p = new URLSearchParams(sp.toString());
+    recheckFocus.current = true;
+    const p = new URLSearchParams(window.location.search);
+    const cur = parseFilters(p);
+    for (const k of FILTER_KEYS) if ((f[k] || undefined) !== (filters[k] || undefined)) cur[k] = f[k] || undefined;
     for (const k of FILTER_KEYS) p.delete(k);
-    filtersToParams(f, p);
-    router.replace(`${pathname}${p.size ? "?" + p : ""}`, { scroll: false });
-  }, [router, pathname, sp]);
+    filtersToParams(cur, p);
+    writeUrl(p);
+  }, [writeUrl, filters]);
   const openSite = useCallback((id: string | null) => setQuery({ site: id }), [setQuery]);
 
   // ---- data ----
@@ -159,6 +178,20 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
   const heatLo = Number(settings.score_net_lo ?? SCORE_DEFAULTS.score_net_lo), heatHi = Number(settings.score_net_hi ?? SCORE_DEFAULTS.score_net_hi);
   const heat: HeatLayer | null = useMemo(() => (heatOn ? { net: new Map([...metrics].map(([id, m]) => [id, m.net])), lo: heatLo, hi: heatHi } : null), [heatOn, metrics, heatLo, heatHi]);
   const streetPending = Boolean(filters.street) && !addresses;
+  // sites a draft filter would show (the filters drawer's Apply button)
+  const countFor = useCallback((f: MapFilters) => (loading ? null : applyFilters(points, f, ctx).length), [loading, points, ctx]);
+
+  // a filter change that hides the open site clears the panel (and drops site= from the URL). Waits for data the
+  // filter needs (addresses for a street, lead stats for source / never knocked) so it never closes on a half-applied filter.
+  useEffect(() => {
+    if (!recheckFocus.current || loading) return;
+    if (streetPending || ((filters.source || filters.never) && !extras)) return;
+    recheckFocus.current = false;
+    if (focused && !visible.some((p) => p.id === focused)) setQuery({ site: null });
+  }, [visible, focused, loading, streetPending, filters, extras, setQuery]);
+
+  // back from the list: the map was display:none, so Leaflet must re-measure before tiles and markers draw right
+  useEffect(() => { if (view === "map") handle.current?.invalidate(); }, [view]);
 
   // deep links (site=, global search): fly to a site that wasn't just clicked on the map
   useEffect(() => {
@@ -229,8 +262,8 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
   const bands = heatBands(heatLo, heatHi);
 
   return (
-    <div ref={root} style={{ display: "flex", flexDirection: "column", height: `calc(100vh - ${top}px)` }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", padding: "12px 24px", background: "var(--white)", borderBottom: "1px solid var(--line)", position: "relative", zIndex: 1100 }}>
+    <div ref={root} className="map-page" style={{ display: "flex", flexDirection: "column", height: `calc(100vh - ${top}px)` }}>
+      <div className="fbar">
         <div role="group" aria-label="Map or list" className="row" style={{ gap: 0, border: "1px solid var(--line-2)", borderRadius: 99, overflow: "hidden", flex: "none" }}>
           {(["map", "list"] as const).map((v) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setQuery({ view: v === "map" ? null : "list" })}
@@ -238,22 +271,25 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
               {v === "map" ? "Map" : "List"}
             </button>))}
         </div>
-        <Filters f={filters} set={setFilters} suburbs={suburbs} territories={territories} closers={closers} tags={tags} counts={tierCounts} />
+        <Filters f={filters} set={setFilters} suburbs={suburbs} territories={territories} closers={closers} tags={tags} counts={tierCounts} countFor={countFor} />
         <span style={{ flex: 1 }} />
         <ViewMenu state={stateFromParams(sp)} canShare />
       </div>
       <SummaryBar s={summary} statsLoaded={extras != null} />
 
-      <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
+      <div className="map-main">
         <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
           {view === "map" && (
-            <div className="card toolbar" style={{ position: "absolute", top: 16, left: 16, right: 64, zIndex: 900, padding: "8px 12px", borderRadius: 12, boxShadow: "0 1px 4px rgba(20,35,28,.12)", maxWidth: 820 }}>
+            <div className="card toolbar map-toolbar">
               {actions}
             </div>)}
           {loadErr && <div className="card pad err" style={{ position: "absolute", top: 130, left: 16, zIndex: 1000 }}>Couldn&apos;t load sites: {loadErr}</div>}
-          <LeafletMap points={points} visible={visible} selected={selected} focused={focused} territories={territories}
-            lasso={lasso} onLasso={onLasso} onHover={onHover} heat={heat}
-            onClick={(p) => { clicked.current = p.id; openSite(p.id); }} handleRef={handle} />
+          {/* kept mounted for a fast switch back, but fully hidden in list view (no zoom buttons or credit over the table) */}
+          <div className="map-canvas" hidden={view === "list"}>
+            <LeafletMap points={points} visible={visible} selected={selected} focused={focused} territories={territories}
+              lasso={lasso} onLasso={onLasso} onHover={onHover} heat={heat}
+              onClick={(p) => { clicked.current = p.id; openSite(p.id); }} handleRef={handle} />
+          </div>
           {view === "map" && (
             <div className="map-legend">
               {heat ? <>
@@ -269,10 +305,10 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
             </div>)}
           {view === "map" && hover && <HoverCard p={hover.p} x={hover.x} y={hover.y} address={addr[hover.p.id] ?? addresses?.get(hover.p.id)} settings={settings} score={metrics.get(hover.p.id)?.score} />}
           {view === "list" && (
-            <div style={{ position: "absolute", inset: 0, zIndex: 950, display: "flex", flexDirection: "column", background: "var(--ivory)" }}>
+            <div className="list-pane">
               <div style={{ padding: "8px 16px", background: "var(--white)", borderBottom: "1px solid var(--line)" }}>{actions}</div>
-              <div style={{ flex: 1, minHeight: 0 }}>
-                {!addresses && <div className="small muted" style={{ padding: "6px 16px" }}>Loading addresses…</div>}
+              <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+                {!addresses && <div className="small muted" style={{ padding: "6px 16px", flex: "none" }}>Loading addresses…</div>}
                 <ListView rows={rows} cols={cols} sort={sort} selected={selected} setSelected={setSelected} focused={focused}
                   onSort={(s) => setQuery({ sort: sortToString(s) || null })}
                   onCols={(c: ColKey[]) => setQuery({ cols: colsToString(c) })}
@@ -280,7 +316,7 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
               </div>
             </div>)}
         </div>
-        <div style={{ flex: "0 0 380px", minWidth: 0, position: "relative", zIndex: 960 }}>
+        <div className={`map-side ${focused ? "" : "no-site"} ${view === "list" ? "in-list" : ""}`}>
           {focused
             ? <SitePanel siteId={focused} settings={settings} closers={closers} territories={territories} meId={meId}
                 onClose={() => openSite(null)} onChanged={(patch) => onSiteChanged(focused, patch)} />

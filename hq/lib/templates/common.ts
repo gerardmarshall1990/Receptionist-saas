@@ -79,6 +79,45 @@ export function rentArea(s: OfferSite, product: "3bed" | "2bed"): string {
   const src = product === "3bed" ? s.rent_3bed_source : s.rent_2bed_source;
   return src && /SA2s within/.test(src) ? `${sa2Name(s.sa2)} and neighbouring areas` : sa2Name(s.sa2);
 }
+const QUARTER_MONTHS: Record<string, [string, string]> = { Q1: ["Jan", "Mar"], Q2: ["Apr", "Jun"], Q3: ["Jul", "Sep"], Q4: ["Oct", "Dec"] };
+/** "Oct 25–Sep 26" (or "Oct–Dec 25" for one quarter) from the rents stage's period. */
+function periodCompact(period: string | null): string | null {
+  if (!period) return null;
+  const parts = [...period.matchAll(/(Q[1-4]) (\d{4})(?: \((\w{3})-(\w{3})\))?/g)].map((m) => {
+    const [a, b] = m[3] && MONTHS[m[3]] && MONTHS[m[4]] ? [m[3], m[4]] : QUARTER_MONTHS[m[1]];
+    return { from: a, to: b, yy: m[2].slice(2) };
+  });
+  if (!parts.length) return period;
+  const first = parts[0], last = parts[parts.length - 1];
+  return parts.length === 1 ? `${first.from}–${first.to} ${first.yy}` : `${first.from} ${first.yy}–${last.to} ${last.yy}`;
+}
+/**
+ * The site panel's short rent source, with the raw string kept for a tooltip.
+ *   "pooled: House 3-bed, Glen Eden Central, Q4 2025 (Oct-Dec) to Q3 2026 (Jul-Sep), pooled bond-weighted over 4 cells"
+ *     -> "Glen Eden Central · 3-bed houses · Oct 25–Sep 26"
+ *   "pooled: ALL 2-bed, 16 SA2s within 1500 m, …" (site in Glen Eden Central) -> "Glen Eden Central + nearby · 2-bed homes · Oct 25–Sep 26"
+ *   "unavailable: fewer than 30 bonds for 3-bed (House/ALL) near SA2 157400 Maraetai …" -> "No rent figure · too few 3-bed bonds near Maraetai"
+ * `sa2` is the site's SA2 ("123400 Glen Eden Central"), used to name the area when the source pooled nearby SA2s.
+ */
+export function shortRentSource(source: string | null | undefined, sa2?: string | null): { short: string; full: string } | null {
+  const full = source?.trim();
+  if (!full) return null;
+  const un = full.match(/^unavailable\b/i);
+  if (un) {
+    const beds = full.match(/(\d)-bed/)?.[1];
+    const near = full.match(/near SA2 \d+ (.+?)(?: even\b|;|$)/)?.[1]?.trim() || (sa2 ? sa2Name(sa2) : "");
+    return { short: `No rent figure · too few ${beds ? `${beds}-bed ` : ""}bonds${near ? ` near ${near}` : ""}`, full };
+  }
+  const m = full.match(/^[\w ]+?:\s*(?:(House|ALL|Flat|Apartment|Unit)\s+)?(\d)-bed,\s*(.+?),\s*(Q[1-4] \d{4}.*?)(?:,\s*pooled\b.*)?$/i);
+  if (!m) return { short: full.length > 60 ? `${full.slice(0, 57).trimEnd()}…` : full, full };
+  const [, type, beds, where] = m;
+  const radius = where.match(/^(\d+) SA2s within/);
+  const name = sa2 ? sa2Name(sa2) : null;
+  const area = radius ? (name ? `${name} + nearby` : `${radius[1]} nearby areas`) : where.trim();
+  const kind = !type || /^all$/i.test(type) ? "homes" : `${type.toLowerCase()}s`;
+  const period = periodCompact(rentPeriod(full));
+  return { short: [area, `${beds}-bed ${kind}`, period].filter(Boolean).join(" · "), full };
+}
 /** Floor area (m²) of a product from Settings, via productLabel (no sizes hard-coded here). */
 export function productArea(p: "3bed" | "2bed", settings: Settings): string {
   return productLabel(p, settings).match(/([\d.]+) m²/)?.[1] ?? "";

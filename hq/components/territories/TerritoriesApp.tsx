@@ -177,8 +177,8 @@ export default function TerritoriesApp({ initialTerritories, closers, campaigns:
       <option value="">— Unassigned —</option>{closers.map((c) => <option key={c.id} value={c.id}>{c.name || c.email}</option>)}
     </select>);
   return (
-    <div style={{ display: "flex", height: "calc(100vh - var(--hq-topbar, 0px))" }}>
-      <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
+    <div className="terr-layout">
+      <div className="terr-map">
         <TerritoryMap territories={tab === "trails" ? shown : mapTerritories} editingId={editing} drawing={drawing} onPolygon={onPolygon}
           trail={tab === "trails" ? trail : []} labels={labels}
           points={tab === "territories" && preview.length && points ? points.filter((p) => preview.some((pv) => pv.site_ids.includes(p.id))).map((p) => ({ lat: p.lat, lng: p.lng, colour: preview.find((pv) => pv.site_ids.includes(p.id))!.colour })) : []} />
@@ -191,7 +191,7 @@ export default function TerritoriesApp({ initialTerritories, closers, campaigns:
         </div>
       </div>
 
-      <aside className="panel" style={{ flex: "0 0 400px", minWidth: 0, height: "auto", padding: 24 }}>
+      <aside className="panel terr-side">
         <div>
           <div className="eyebrow" style={{ fontSize: 12 }}>Territories · {camp ? camp.name : "all campaigns"}</div>
           <h1 style={{ margin: "4px 0 0", fontSize: 26 }}>{tab === "trails" ? "Closer trails" : headline}</h1>

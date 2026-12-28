@@ -6,6 +6,7 @@ import { dealScore } from "@/lib/score";
 import { ProductCards } from "./HoverCard";
 import { planSvg, type SitePlan } from "@/lib/plan";
 import SiteExtras from "./SiteExtras";
+import { shortRentSource } from "@/lib/templates/common";
 import { ACTIVITY_LABEL, STATUS_LABEL, type ActivityType, type Profile, type Settings, type SiteRow, type Territory } from "@/lib/types";
 
 interface Activity { id: number; type: ActivityType; note: string | null; created_at: string; recorded_at: string | null; closer_id: string | null; lat: number | null; lng: number | null; gps_accuracy: number | null }
@@ -49,6 +50,14 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
     setNote(""); load();
   }
 
+  /** show the rent-source tooltip above the text when there's no room for it below (panel bottom / screen bottom) */
+  const flipTip = (e: React.SyntheticEvent<HTMLElement>) => {
+    const el = e.currentTarget, box = el.querySelector<HTMLElement>(".tip-box");
+    const panel = el.closest(".panel")?.getBoundingClientRect();
+    const bottom = Math.min(window.innerHeight, panel?.bottom ?? window.innerHeight);
+    el.classList.toggle("up", el.getBoundingClientRect().bottom + (box?.offsetHeight || 90) + 12 > bottom);
+  };
+
   if (!site) return <aside className="panel"><div className="eyebrow">Selected site</div><div className="empty">Loading…</div></aside>;
   const n = siteNumbers(site, settings);
   const ds = dealScore(site, settings, n);
@@ -57,6 +66,10 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
     `outside a priority area ${Math.round(ds.parts.ipa * 100)}% (${settings.score_w_ipa}), site size ${Math.round(ds.parts.size * 100)}% (${settings.score_w_size}), ` +
     `rent confidence ${Math.round(ds.parts.rent * 100)}% (${settings.score_w_rent}). Weights are in Settings.`;
   const terr = territories.find((t) => t.id === site.territory_id);
+  // the rent behind the best option's figures (else whichever source there is), shortened; the full string is the tooltip
+  const rentSrc = n.best === "2bed"
+    ? shortRentSource(site.rent_2bed_source ?? site.rent_3bed_source, site.sa2)
+    : shortRentSource(site.rent_3bed_source ?? site.rent_2bed_source, site.sa2);
   const closerId = site.assigned_closer ?? terr?.closer_id ?? null;
   const fmt = (iso: string) => new Date(iso).toLocaleString("en-NZ", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const breakdown = (k: "3bed" | "2bed") => {
@@ -94,7 +107,12 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
           <div key={k + "l"}>All-in {k === "3bed" ? "3-bed" : "2-bed"}</div>,
           <div key={k + "v"} className="num" title={breakdown(k)}>{n[k].fits ? <>{nzd(n[k].allIn)}{n[k].crane && <span className="small muted" style={{ fontWeight: 400 }}> incl. crane</span>}</> : <span className="muted" style={{ fontWeight: 400 }}>doesn&apos;t fit</span>}</div>,
         ])}
-        <div>Rent source</div><div>{site.rent_3bed_source ?? site.rent_2bed_source ?? "—"}</div>
+        <div>Rent source</div>
+        {rentSrc ? (
+          <div className="tip" style={{ fontWeight: 600 }} onMouseEnter={flipTip} onFocus={flipTip}>
+            <span className="tip-text" tabIndex={0} aria-describedby="rent-src-tip">{rentSrc.short}</span>
+            <span className="tip-box" role="tooltip" id="rent-src-tip">{rentSrc.full}</span>
+          </div>) : <div>—</div>}
         {site.last_activity_at && <><div>Last activity</div><div style={{ fontWeight: 400 }}>{fmt(site.last_activity_at)}</div></>}
       </div>
       <details className="small muted" style={{ marginTop: -6 }}>

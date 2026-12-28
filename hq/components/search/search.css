@@ -14,7 +14,9 @@
 .gs-spin { position: absolute; right: 14px; top: 15px; width: 14px; height: 14px; border-radius: 99px; border: 2px solid var(--line-2);
   border-top-color: var(--green); animation: gs-spin .7s linear infinite; }
 @keyframes gs-spin { to { transform: rotate(360deg); } }
-.gs-drop { position: absolute; top: 50px; left: 0; width: min(720px, calc(100vw - 32px)); max-height: min(72vh, 640px); overflow-y: auto;
+/* wider than the input, but never past the viewport: the box starts after the sidebar (240px, 210px under 1100px,
+   none under 860px) and the bar's 24px (12px) padding */
+.gs-drop { position: absolute; top: 50px; left: 0; width: min(720px, calc(100vw - 240px - 48px)); max-height: min(72vh, 640px); overflow-y: auto;
   z-index: 2000; box-shadow: var(--shadow); padding: 6px 0; }
 .gs-sec { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); padding: 10px 16px 4px; }
 .gs-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px; cursor: pointer; min-height: 40px; }
@@ -44,4 +46,5 @@
 .cs-row .gs-spin { top: 13px; }
 .cs-row .gs-drop { top: 46px; width: 100%; max-height: calc(100vh - 190px); color: var(--ink); }
 .cs-row .gs-opt { min-height: 46px; }
-@media (max-width: 860px) { .hq-topbar { position: static; padding: 10px 12px; } }
+@media (max-width: 1100px) { .gs-drop { width: min(720px, calc(100vw - 210px - 48px)); } }
+@media (max-width: 860px) { .hq-topbar { position: static; padding: 10px 12px; } .gs-drop { width: calc(100vw - 24px); max-height: calc(100dvh - 140px); } }

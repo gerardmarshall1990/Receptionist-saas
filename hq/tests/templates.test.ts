@@ -195,7 +195,7 @@ describe("site diagram", () => {
     expect(p2).toContain("Test Street"); // street label from the address
     expect(p2).toContain(">N<");
     expect(p2).toContain("2 m setback line");
-    expect(p2).toMatch(/>\d+ m from the house</);
+    expect(p2).toMatch(/>\d+\.\d m from house</);
     expect(p2).toMatch(/>\d+\.\d m to boundary</);
   });
   it("draws every label once (no stroked halo copies, so PDF copy-and-paste is clean)", async () => {
@@ -209,6 +209,35 @@ describe("site diagram", () => {
   });
   it("falls back cleanly without a plan", async () => {
     expect(pages(await offerHtml(site, settings))[1]).toContain("Your site plan is drawn at the free site check");
+  });
+  it("labels the house-to-flat distance with one decimal", async () => {
+    const p2 = pages(await offerHtml({ ...site, plan, footprint_3bed: "6.0x10.8" }, settings))[1];
+    expect(p2).toContain(">9.2 m from house<");   // flat top edge y=-4.2 to house bottom y=5
+  });
+  it("on a corner section labels every street it fronts, with the address street as the main one", async () => {
+    const corner = { ...plan, roads: [{ name: "Long Side Road", edges: [1], length: 40 }, { name: "Test Street", edges: [0], length: 20 }] } as OfferSite["plan"];
+    const p2 = pages(await offerHtml({ ...site, plan: corner, footprint_3bed: "6.0x10.8" }, settings))[1];
+    expect(p2).toMatch(/>Test Street</);
+    expect(p2).toMatch(/>Long Side (Road|Rd)</);
+    // the address street is the main (vertical, rotate -90) strip; the other street is drawn along its own edge
+    expect(p2).toMatch(/rotate\(-90[^"]*\)"[^>]*>Test Street</);
+    const back = pages(await mailersHtml([{ name: "R", sites: [{ ...site, plan: corner }] }], settings, { coverSheets: false }))[1];
+    expect(back).toMatch(/>Long Side (Road|Rd)</);
+  });
+  it("ignores road data that doesn't match the parcel", async () => {
+    const bad = { ...plan, roads: [{ name: "Nowhere Road", edges: [99], length: 5 }] } as OfferSite["plan"];
+    const p2 = pages(await offerHtml({ ...site, plan: bad, footprint_3bed: "6.0x10.8" }, settings))[1];
+    expect(p2).not.toContain("Nowhere");
+    expect(p2).toContain("Test Street");
+  });
+});
+
+describe("street abbreviations", () => {
+  it("shortens only the road type at the end", async () => {
+    const { abbreviateStreet } = await import("../lib/templates/sitePlan");
+    expect(abbreviateStreet("Sapphire Sea Road")).toBe("Sapphire Sea Rd");
+    expect(abbreviateStreet("Mount Albert Road")).toBe("Mount Albert Rd");
+    expect(abbreviateStreet("The Strand")).toBe("The Strand");
   });
 });
 

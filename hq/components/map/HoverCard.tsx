@@ -1,4 +1,5 @@
 "use client";
+import { useLayoutEffect, useRef, useState } from "react";
 import { nzd, PRODUCTS, productLabel, signedNzd, siteNumbers, type SiteNumbers } from "@/lib/finance";
 import type { MapPoint } from "@/lib/points";
 import type { Settings } from "@/lib/types";
@@ -23,15 +24,27 @@ export function ProductCards({ n, settings }: { n: SiteNumbers; settings: Settin
   );
 }
 
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
+
 export default function HoverCard({ p, x, y, address, settings, score }: { p: MapPoint; x: number; y: number; address?: string; settings: Settings; score?: number }) {
   const n = siteNumbers({
     fits_3bed: p.fits3, fits_2bed: p.fits2, crane_needed_3bed: p.crane3, crane_needed_2bed: p.crane2,
     rent_3bed_median: p.rent3, rent_2bed_median: p.rent2, ipa: p.ipa, watercare_services: p.services,
   }, settings);
-  const left = Math.min(x + 16, (typeof window !== "undefined" ? window.innerWidth : 1200) - 354);
-  const top = Math.min(y + 12, (typeof window !== "undefined" ? window.innerHeight : 800) - 200);
+  // beside the pointer; flipped to the other side of it near the right or bottom edge, never off screen
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 344, h: 230 });
+  useLayoutEffect(() => {
+    const r = ref.current?.getBoundingClientRect();
+    if (r && (Math.round(r.width) !== size.w || Math.round(r.height) !== size.h)) setSize({ w: Math.round(r.width), h: Math.round(r.height) });
+  });
+  const vw = typeof window !== "undefined" ? document.documentElement.clientWidth : 1200;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+  const M = 8;
+  const left = clamp(x + 16 + size.w > vw - M ? x - 16 - size.w : x + 16, M, vw - M - size.w);
+  const top = clamp(y + 12 + size.h > vh - M ? y - 12 - size.h : y + 12, M, vh - M - size.h);
   return (
-    <div style={{ position: "fixed", left, top, width: 344, zIndex: 1000, pointerEvents: "none", background: "var(--white)", borderRadius: 14,
+    <div ref={ref} style={{ position: "fixed", left, top, width: 344, maxWidth: `calc(100vw - ${2 * M}px)`, zIndex: 1000, pointerEvents: "none", background: "var(--white)", borderRadius: 14,
       boxShadow: "0 10px 30px rgba(20,35,28,0.2)", padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
         <div style={{ fontWeight: 800, fontSize: 15, lineHeight: 1.25 }}>{address?.replace(/,? Auckland \d{4}$/, "") ?? "…"}</div>

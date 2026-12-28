@@ -4,6 +4,7 @@ import { nzd, signedNzd } from "@/lib/finance";
 import { clickSort, COLUMN, COLUMNS, DEFAULT_COLS, type ColKey, type ListRow, type SortKey } from "@/lib/listColumns";
 import { STATUS_LABEL } from "@/lib/types";
 import { shortAddress } from "@/lib/address";
+import { useFitViewport } from "./useFitViewport";
 
 const PAGE_SIZES = [50, 100, 250];
 
@@ -42,13 +43,16 @@ export default function ListView({ rows, cols, sort, onSort, onCols, selected, s
   const [size, setSize] = useState(100);
   const [chooser, setChooser] = useState(false);
   const chooserRef = useRef<HTMLDivElement>(null);
+  const chooserPop = useRef<HTMLDivElement>(null);
+  useFitViewport(chooserPop, chooser);
   const pages = Math.max(1, Math.ceil(rows.length / size));
   useEffect(() => { setPage(0); }, [rows.length, sort, size]);
   useEffect(() => {
     if (!chooser) return;
     const close = (e: MouseEvent) => { if (chooserRef.current && !chooserRef.current.contains(e.target as Node)) setChooser(false); };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setChooser(false); };
+    document.addEventListener("mousedown", close); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
   }, [chooser]);
   const p = Math.min(page, pages - 1);
   const slice = useMemo(() => rows.slice(p * size, p * size + size), [rows, p, size]);
@@ -66,7 +70,7 @@ export default function ListView({ rows, cols, sort, onSort, onCols, selected, s
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
       <div className="spread small" style={{ padding: "8px 16px", flexWrap: "wrap", gap: 8, background: "var(--white)", borderBottom: "1px solid var(--line)" }}>
         <span className="muted">
           {sort.length > 0
@@ -77,7 +81,7 @@ export default function ListView({ rows, cols, sort, onSort, onCols, selected, s
           <div ref={chooserRef} style={{ position: "relative" }}>
             <button className="btn sm" aria-expanded={chooser} onClick={() => setChooser(!chooser)}>Columns ({cols.length})</button>
             {chooser && (
-              <div className="card" style={{ position: "absolute", right: 0, top: 38, width: 260, zIndex: 1300, padding: 10, boxShadow: "var(--shadow)", maxHeight: 420, overflowY: "auto" }}>
+              <div ref={chooserPop} className="card popover" role="group" aria-label="Columns" style={{ right: 0, top: 44, width: 260, padding: 10, maxHeight: 420, overflowY: "auto" }}>
                 {COLUMNS.map((c) => (
                   <label key={c.key} className="row small" style={{ gap: 8, padding: "4px 4px", cursor: "pointer" }}>
                     <input type="checkbox" checked={cols.includes(c.key)} onChange={() => toggleCol(c.key)} /> {c.label}
@@ -120,11 +124,11 @@ export default function ListView({ rows, cols, sort, onSort, onCols, selected, s
         </table>
         {rows.length === 0 && <div className="empty">No sites match these filters.</div>}
       </div>
-      <div className="spread small" style={{ padding: "8px 16px", background: "var(--white)", borderTop: "1px solid var(--line)" }}>
+      <div className="spread small" style={{ padding: "8px 16px", background: "var(--white)", borderTop: "1px solid var(--line)", flexWrap: "wrap", gap: 8 }}>
         <span className="muted">
           {rows.length ? `${(p * size + 1).toLocaleString()}–${Math.min(rows.length, (p + 1) * size).toLocaleString()} of ${rows.length.toLocaleString()}` : "0 sites"}
         </span>
-        <div className="row" style={{ gap: 6 }}>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
           <select aria-label="Rows per page" value={size} onChange={(e) => setSize(Number(e.target.value))} style={{ width: "auto", minHeight: 32, padding: "4px 8px" }}>
             {PAGE_SIZES.map((n) => <option key={n} value={n}>{n} a page</option>)}
           </select>

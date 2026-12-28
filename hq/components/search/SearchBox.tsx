@@ -16,6 +16,7 @@ import {
 } from "@/lib/search";
 import { useSearch } from "./useSearch";
 import OverrideForm from "./OverrideForm";
+import { useFitViewport } from "@/components/list/useFitViewport";
 
 interface Opt { id: string; href?: string; label: string; run?: () => void }
 
@@ -31,6 +32,7 @@ export default function SearchBox({ mode, isAdmin, autoFocus, onDone, inputRef: 
   const ownRef = useRef<HTMLInputElement | null>(null);
   const input = extRef ?? ownRef;
   const box = useRef<HTMLDivElement | null>(null);
+  const drop = useRef<HTMLDivElement | null>(null);
   const listId = mode === "admin" ? "gs-list" : "cs-list";
   const showRecent = s.q.trim().length < MIN_CHARS;
   const r = s.res;
@@ -79,6 +81,8 @@ export default function SearchBox({ mode, isAdmin, autoFocus, onDone, inputRef: 
     return () => document.removeEventListener("mousedown", away);
   }, [open]);
   useEffect(() => { if (autoFocus) input.current?.focus(); }, [autoFocus, input]);
+  const showDrop = open && (showRecent ? s.recent.length > 0 : true);
+  useFitViewport(drop, showDrop, { flip: false });  // never past the screen edge; the list scrolls inside
 
   function pick(o: Opt | undefined) {
     if (!o) return;
@@ -130,8 +134,8 @@ export default function SearchBox({ mode, isAdmin, autoFocus, onDone, inputRef: 
         onChange={(e) => { s.run(e.target.value); setOpen(true); setExpanded(null); }}
         onKeyDown={onKey} />
       {s.loading && <span className="gs-spin" aria-hidden />}
-      {open && (showRecent ? s.recent.length > 0 : true) && (
-        <div className="gs-drop card" id={listId} role="listbox" aria-label="Search results">
+      {showDrop && (
+        <div ref={drop} className="gs-drop card" id={listId} role="listbox" aria-label="Search results">
           {showRecent && <>
             <div className="gs-sec">Recent searches</div>
             {s.recent.map((x) => (

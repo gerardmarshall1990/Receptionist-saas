@@ -3,10 +3,11 @@
  * parcel outline in green, 2 m setback dashed, main house grey, the new flat flat coral with its size,
  * a street strip on the street side, north arrow and scale bar.
  *
- * Drawn from the real placement plan (site_plans, NZTM metres). The plan has no road data, so the street
- * side is inferred: the parcel edge far from the new flat and close to the main house (the flat sits in
- * the rear yard). The drawing is rotated so that edge is on the left, as in the design, and the north
- * arrow is rotated with it.
+ * Drawn from the real placement plan (site_plans, NZTM metres). The address street's frontage comes from plan.roads
+ * (LINZ named road sections, scripts/road_frontages.py); without road data it is inferred: the parcel edge far from
+ * the new flat and close to the main house. The drawing is rotated so that edge is on the left, as in the design,
+ * and the north arrow is rotated with it. On corner sections every other street the parcel fronts gets its own
+ * labelled strip.
  */
 import type { SitePlan, XY } from "../plan";
 import { esc } from "./common";
@@ -25,6 +26,13 @@ export interface SitePlanOptions {
 const FONT = `font-family="Plus Jakarta Sans, sans-serif"`;
 const C = { green: "#1F4D3A", coral: "#F2694B", coralEdge: "#C94E33", ink: "#14231C", ink2: "#4A5A52", parcel: "#EEF5F0", setback: "#7A8F84", house: "#CFD8D2", shed: "#E2DCD0", street: "#E9E4DA" };
 
+const STREET_ABBR: Record<string, string> = { Road: "Rd", Street: "St", Avenue: "Ave", Drive: "Dr", Place: "Pl", Crescent: "Cres", Terrace: "Tce", Close: "Cl", Highway: "Hwy", Parade: "Pde", Lane: "Ln", Court: "Ct", Grove: "Gr", Heights: "Hts", Boulevard: "Blvd", Esplanade: "Esp", Views: "Vws", Way: "Way" };
+/** "Sapphire Sea Road" -> "Sapphire Sea Rd" (the last word only) */
+export function abbreviateStreet(name: string): string {
+  const w = name.trim().split(/\s+/);
+  const last = w[w.length - 1];
+  return STREET_ABBR[last] ? [...w.slice(0, -1), STREET_ABBR[last]].join(" ") : name;
+}
 const sub = (a: XY, b: XY): XY => [a[0] - b[0], a[1] - b[1]];
 const len = (a: XY) => Math.hypot(a[0], a[1]);
 const ringPts = (r: XY[]) => (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? r.slice(0, -1) : r);
@@ -107,6 +115,12 @@ export function sitePlanSvg(plan: SitePlan | null | undefined, o: SitePlanOption
     const score = (fc ? len(sub(m, fc)) : 0) - (hc ? len(sub(m, hc)) : 0) + (fc || hc ? 0 : L) + Math.min(L, 15) * 0.15;
     if (score > bestScore) { bestScore = score; streetEdge = i; }
   }
+  // known frontages: the address street (else the longest frontage) is the main street on the left
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const roads = (plan.roads ?? []).filter((r) => r.name && r.edges?.length && r.edges.every((i) => i >= 0 && i < pts.length));
+  const mainRoad = roads.find((r) => o.street && norm(r.name) === norm(o.street)) ?? roads[0] ?? null;
+  const edgeLen = (i: number) => len(sub(pts[(i + 1) % pts.length], pts[i]));
+  if (mainRoad) streetEdge = mainRoad.edges.reduce((a, b) => (edgeLen(b) > edgeLen(a) ? b : a));
   const ea = pts[streetEdge], eb = pts[(streetEdge + 1) % pts.length];
   const dir = sub(eb, ea);
   let nrm: XY = [dir[1], -dir[0]];
@@ -141,13 +155,53 @@ export function sitePlanSvg(plan: SitePlan | null | undefined, o: SitePlanOption
   const seMid = (se[0][1] + se[1][1]) / 2, seHalf = Math.max(Math.abs(se[0][1] - se[1][1]) / 2 + 26, offer ? 90 : 70);
   const sy0 = Math.max(4, seMid - seHalf), sy1 = Math.min(H - (offer ? 50 : 30), seMid + seHalf);
   const stripW = offer ? 32 : 26, stripX = Math.max(2, sx - stripW - 10);
-  const streetName = o.street || "Street";
+  const streetName = mainRoad?.name || o.street || "Street";
   const syc = (sy0 + sy1) / 2;
   out.push(`<rect x="${f1(stripX)}" y="${f1(sy0)}" width="${stripW}" height="${f1(sy1 - sy0)}" fill="${C.street}"/>`);
   const streetFont = offer ? 12 : 14;
   const maxChars = Math.floor((sy1 - sy0 - 8) / (streetFont * 0.56));
   const streetText = streetName.length <= maxChars ? streetName : maxChars >= 6 ? "Street" : "";
   if (streetText) out.push(`<text x="${f1(stripX + stripW / 2)}" y="${f1(syc)}" dy="4" font-size="${streetFont}" fill="${C.ink2}" text-anchor="middle" transform="rotate(-90 ${f1(stripX + stripW / 2)} ${f1(syc)})" ${FONT}>${esc(streetText)}</text>`);
+
+  // other streets the section fronts (corner sections): a strip outside each frontage edge, named once on its longest edge
+  const streetBoxes: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  const scrPc = T(pc);
+  for (const r of roads) {
+    if (r === mainRoad) continue;
+    let label: { mx: number; my: number; ang: number; L: number } | null = null;
+    for (const i of r.edges) {
+      const a = T(pts[i]), b = T(pts[(i + 1) % pts.length]);
+      const L = len(sub(b, a));
+      if (L < 4) continue;
+      let n: XY = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L];
+      const m: XY = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (n[0] * (m[0] - scrPc[0]) + n[1] * (m[1] - scrPc[1]) < 0) n = [-n[0], -n[1]];
+      const g = 10, w = stripW;
+      const q = (p: XY, d: number): XY => [p[0] + n[0] * d, p[1] + n[1] * d];
+      const poly = [q(a, g), q(b, g), q(b, g + w), q(a, g + w)];
+      out.push(`<path d="M${poly.map((p) => p.map(f1).join(",")).join("L")}Z" fill="${C.street}"/>`);
+      if (!label || L > label.L) {
+        let ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+        if (ang > 90) ang -= 180; else if (ang <= -90) ang += 180;
+        const c = q(m, g + w / 2);
+        label = { mx: c[0], my: c[1], ang, L };
+      }
+    }
+    if (!label) continue;
+    // fit the name along the longest edge: full size, then smaller, then with the road type abbreviated
+    const short = abbreviateStreet(r.name);
+    const room = label.L * 1.4 - 4;
+    const fits = (t: string, f: number) => t.length * f * 0.56 <= room;
+    const [text, font] = ([[r.name, streetFont], [r.name, streetFont - 2], [short, streetFont - 2], [short, streetFont - 4], [short, 8]] as [string, number][])
+      .find(([t, f]) => fits(t, f)) ?? ["", streetFont];
+    const half = (text.length * font * 0.56) / 2;
+    const inside = label.mx - half >= 0 && label.mx + half <= W && label.my >= 8 && label.my <= H - 8;
+    if (text && inside) {
+      out.push(`<text x="${f1(label.mx)}" y="${f1(label.my)}" dy="4" font-size="${font}" fill="${C.ink2}" text-anchor="middle" transform="rotate(${label.ang.toFixed(1)} ${f1(label.mx)} ${f1(label.my)})" ${FONT}>${esc(text)}</text>`);
+      const rad = (label.ang * Math.PI) / 180, ex = Math.abs(Math.cos(rad)) * half + 8, ey = Math.abs(Math.sin(rad)) * half + 8;
+      streetBoxes.push({ x0: label.mx - ex, x1: label.mx + ex, y0: label.my - ey, y1: label.my + ey });
+    }
+  }
 
   out.push(`<path d="${path(parcel)}" fill="${C.parcel}" stroke="${C.green}" stroke-width="${offer ? 2 : 2.5}" stroke-linejoin="round"/>`);
   for (const r of plan.setback) if (r?.length) out.push(`<path d="${path(r)}" fill="none" stroke="${C.setback}" stroke-width="${offer ? 1.2 : 1.5}" stroke-dasharray="${offer ? "6 5" : "7 6"}"/>`);
@@ -175,7 +229,7 @@ export function sitePlanSvg(plan: SitePlan | null | undefined, o: SitePlanOption
     ?? cands.find((b) => inParcel(b) && inDrawing(b))
     ?? cands[0];
   const bg = (b: Box) => `<rect x="${f1(b.x0)}" y="${f1(b.y0)}" width="${f1(b.x1 - b.x0)}" height="${f1(b.y1 - b.y0)}" rx="3" fill="#FFFFFF" fill-opacity="0.88"/>`;
-  const obstacles = [fp, house].filter((r): r is XY[] => !!r).map(bbox);
+  const obstacles = [...[fp, house].filter((r): r is XY[] => !!r).map(bbox), ...streetBoxes];
 
   /** a one-line label in a box next to the point (mx, my), preferring the given sides */
   function pointLabel(t: string, mx: number, my: number, horizontalFirst: boolean, extra: Box[] = []): string {
@@ -205,8 +259,7 @@ export function sitePlanSvg(plan: SitePlan | null | undefined, o: SitePlanOption
       if (nh.d >= 2) {
         const p = T(nh.a), q = T(nh.b);
         out.push(`<path d="M${f1(p[0])} ${f1(p[1])} L${f1(q[0])} ${f1(q[1])}" stroke="${C.green}" stroke-width="1" stroke-dasharray="3 3"/>`);
-        const segLen = Math.hypot(q[0] - p[0], q[1] - p[1]);
-        if (segLen > 60) lineLabels.push(pointLabel(`${Math.floor(nh.d)} m from the house`, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1])));
+        lineLabels.push(pointLabel(`${nh.d.toFixed(1)} m from house`, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1])));
       }
     }
   }

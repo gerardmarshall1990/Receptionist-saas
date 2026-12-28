@@ -5,6 +5,7 @@ import { monthly, nzd, productLabel, signedNzd, siteNumbers, type Product, type 
 import { dealScore } from "@/lib/score";
 import { planSvg, type SitePlan } from "@/lib/plan";
 import type { Settings, SiteRow } from "@/lib/types";
+import { shortRentSource } from "@/lib/templates/common";
 
 interface Col { site: SiteRow; plan: SitePlan | null; k: Product | null; v: ProductNumbers | null; score: number; parts: Record<string, number> }
 
@@ -55,12 +56,15 @@ export default function Compare({ ids, settings, onClose, onOpen }: { ids: strin
     ["Typical running costs", (c) => (c.v?.running == null ? "—" : <>{nzd(c.v.running.total)}/wk <span className="small muted">{nzd(monthly(c.v.running.total))}/mo</span></>)],
     ["Left after running costs", (c) => (c.v?.net == null ? "—" : <>{signedNzd(Math.round(c.v.net))}/wk <span className="small muted">{signedNzd(monthly(c.v.net))}/mo</span></>), true],
     ["Priority area", (c) => (c.site.ipa ? `Yes${c.site.ipa_area ? ` (${c.site.ipa_area})` : ""}` : "No")],
-    ["Rent source", (c) => (c.k === "2bed" ? c.site.rent_2bed_source : c.site.rent_3bed_source) ?? "—"],
+    ["Rent source", (c) => {
+      const r = shortRentSource(c.k === "2bed" ? c.site.rent_2bed_source : c.site.rent_3bed_source, c.site.sa2);
+      return r ? <span title={r.full} style={{ textDecoration: "underline dotted", textUnderlineOffset: 3, cursor: "help" }}>{r.short}</span> : "—";
+    }],
   ];
   return (
     <div role="dialog" aria-modal="true" aria-label="Compare sites" onClick={onClose}
-      style={{ position: "fixed", inset: 0, background: "rgba(20,35,28,.45)", zIndex: 2000, display: "grid", placeItems: "center", padding: 24 }}>
-      <div className="card" onClick={(e) => e.stopPropagation()} style={{ width: "min(1100px, 100%)", maxHeight: "90vh", overflow: "auto", padding: 20, boxShadow: "var(--shadow)" }}>
+      className="compare-wrap" style={{ position: "fixed", inset: 0, background: "rgba(20,35,28,.45)", zIndex: 2000, display: "grid", placeItems: "center" }}>
+      <div className="card compare-card" onClick={(e) => e.stopPropagation()} style={{ width: "min(1100px, 100%)", overflow: "auto", boxShadow: "var(--shadow)" }}>
         <div className="spread" style={{ marginBottom: 12 }}>
           <h2>Compare sites</h2>
           <button className="btn ghost sm" onClick={onClose} aria-label="Close">✕</button>
@@ -68,7 +72,7 @@ export default function Compare({ ids, settings, onClose, onOpen }: { ids: strin
         {err && <p className="err">{err}</p>}
         {!cols && !err && <div className="empty">Loading…</div>}
         {cols && (
-          <table className="data" style={{ fontSize: 13, tableLayout: "fixed" }}>
+          <table className="data" style={{ fontSize: 13, tableLayout: "fixed", minWidth: 190 + cols.length * 180 }}>
             <thead>
               <tr>
                 <th style={{ width: 190, cursor: "default" }} />
