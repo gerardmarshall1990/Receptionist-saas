@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allInCost, costBreakdown, paidDownAt, remainingBalance, siteNumbers, weeklyRepayment, type FinanceSettings } from "../lib/finance";
+import { allInCost, costBreakdown, flatRent, monthly, pmExtra, paidDownAt, remainingBalance, runningCosts, siteNumbers, weeklyRepayment, type FinanceSettings } from "../lib/finance";
 
 const S: FinanceSettings = {
   rate: 8, term_years: 30, crane_cost: 4000,
@@ -60,37 +60,78 @@ describe("site numbers", () => {
   });
 });
 
-describe("council contributions and Watercare charge", () => {
+describe("council contributions, PIM and Watercare charge", () => {
   const C = {
     rate: 8, term_years: 30, crane_cost: 4000, price_3bed: 200000, site_costs_3bed: 45000, price_2bed: 160000, site_costs_2bed: 30000,
     gfa_3bed: 65, gfa_2bed: 55, small_unit_max_m2: 65, dc_per_hue_normal: 20400, dc_per_hue_ipa: 49000,
-    hue_factor_small: 0.6, hue_factor_large: 0.8, igc_small: null, igc_large: 29348,
+    hue_factor_small: 0.6, hue_factor_large: 0.8, igc_small: 19565.64, igc_large: 29348.46, igc_single_service_share: 0.5, pim_fee: 537,
   };
-  it("65 m² counts as a small unit: DC = DC/HUE x 0.6, blank IGC not counted", () => {
+  it("65 m² is a small unit: DC x 0.6, small IGC, PIM, all in the total", () => {
     const b = costBreakdown("3bed", false, C, false);
     expect(b.small).toBe(true);
     expect(b.dc).toBe(12240);
-    expect(b.igc).toBeNull();
-    expect(b.total).toBe(245000 + 12240);
+    expect(b.igc).toBe(19565.64);
+    expect(b.pim).toBe(537);
+    expect(b.total).toBeCloseTo(200000 + 45000 + 537 + 12240 + 19565.64, 2); // 277,342.64, same as the SQL cost_breakdown
+  });
+  it("small IGC is two-thirds of the larger one", () => {
+    expect(C.igc_small).toBeCloseTo((C.igc_large * 2) / 3, 2);
+  });
+  it("water-only or wastewater-only sites pay the single-service share", () => {
+    for (const sv of ["water", "wastewater"]) {
+      const b = costBreakdown("3bed", false, C, false, sv);
+      expect(b.singleService).toBe(true);
+      expect(b.igc).toBe(9782.82);
+    }
+    expect(costBreakdown("3bed", false, C, false, "both").igc).toBe(19565.64);
   });
   it("Investment Priority Areas use the higher DC per HUE", () => {
     expect(costBreakdown("3bed", false, C, true).dc).toBe(29400);
-    expect(costBreakdown("2bed", true, C, true).total).toBe(190000 + 4000 + 29400);
-  });
-  it("adds the IGC once it is filled in, and treats '' as blank", () => {
-    expect(costBreakdown("3bed", false, { ...C, igc_small: 9000 }).total).toBe(245000 + 12240 + 9000);
-    expect(costBreakdown("3bed", false, { ...C, igc_small: "" }).igc).toBeNull();
+    expect(costBreakdown("2bed", true, C, true).total).toBeCloseTo(190000 + 4000 + 537 + 29400 + 19565.64, 2);
   });
   it("over the small-unit size: HUE 0.8 and the larger IGC", () => {
     const b = costBreakdown("3bed", false, { ...C, gfa_3bed: 70 });
     expect(b.small).toBe(false);
     expect(b.dc).toBe(16320);
-    expect(b.igc).toBe(29348);
+    expect(b.igc).toBe(29348.46);
   });
   it("repayment and surplus are on the full all-in cost", () => {
     const n = siteNumbers({ fits_3bed: true, rent_3bed_median: 800, ipa: true }, C)["3bed"];
-    expect(n.allIn).toBe(274400);
-    expect(n.repayment).toBeCloseTo(weeklyRepayment(274400, 8, 30), 6);
+    expect(n.allIn).toBeCloseTo(245000 + 537 + 29400 + 19565.64, 2);
+    expect(n.repayment).toBeCloseTo(weeklyRepayment(n.allIn, 8, 30), 6);
     expect(n.surplus).toBeCloseTo(800 - n.repayment, 6);
+  });
+});
+
+describe("rent factor, running costs and monthly figures", () => {
+  const R = { ...S, run_rates_week: 20, run_insurance_week: 25, run_maintenance_week: 35, letting_fee_pct: 9.2, vacancy_weeks: 2, rent_factor_pct: 100 };
+  it("running costs: fixed weekly amounts + letting fee % of rent + vacancy weeks of rent", () => {
+    const r = runningCosts(650, R);
+    expect(r.letting).toBeCloseTo(59.8, 6);       // 9.2% of 650
+    expect(r.vacancy).toBeCloseTo(25, 6);         // 650 x 2 / 52
+    expect(r.total).toBeCloseTo(20 + 25 + 35 + 59.8 + 25, 6);
+  });
+  it("left after running costs = left after repayments - running costs", () => {
+    const n = siteNumbers({ fits_3bed: true, rent_3bed_median: 650 }, R)["3bed"];
+    expect(n.running!.total).toBeCloseTo(164.8, 6);
+    expect(n.net).toBeCloseTo(n.surplus! - 164.8, 6);
+  });
+  it("the rent factor scales the rent before everything else", () => {
+    const n = siteNumbers({ fits_3bed: true, rent_3bed_median: 700 }, { ...R, rent_factor_pct: 90 })["3bed"];
+    expect(n.rent).toBeCloseTo(630, 6);
+    expect(n.running!.letting).toBeCloseTo(630 * 0.092, 6);
+    expect(flatRent(700, { rent_factor_pct: 90 })).toBeCloseTo(630, 6);
+    expect(flatRent(null, R)).toBeNull();
+  });
+  it("property-manager extra = rent x (PM fee % - letting fee % already counted), never negative", () => {
+    expect(pmExtra(671, { letting_fee_pct: 0, pm_letting_fee_pct: 9.2 })).toBeCloseTo(61.732, 6);
+    expect(pmExtra(671, { letting_fee_pct: 9.2, pm_letting_fee_pct: 9.2 })).toBe(0);
+    expect(pmExtra(671, { letting_fee_pct: 12, pm_letting_fee_pct: 9.2 })).toBe(0);
+    expect(pmExtra(null, { pm_letting_fee_pct: 9.2 })).toBeNull();
+  });
+  it("monthly = weekly x 52 / 12, to the nearest $10", () => {
+    expect(monthly(232)).toBe(1010);   // 1005.33
+    expect(monthly(100)).toBe(430);    // 433.33
+    expect(monthly(-50)).toBe(-220);   // -216.67
   });
 });

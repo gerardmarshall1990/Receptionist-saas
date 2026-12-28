@@ -4,7 +4,7 @@ import type { OfferSite } from "./templates/common";
 import type { SitePlan } from "./plan";
 import { nearestNeighbourRoute } from "./route";
 
-export const OFFER_FIELDS = "site_id,address,suburb,site_m2,sa2,tier,lat,lon,territory_id,status,do_not_knock,fits_3bed,fits_2bed,crane_needed_3bed,crane_needed_2bed,rent_3bed_median,rent_2bed_median,rent_3bed_source,rent_2bed_source,rent_3bed_lq,rent_3bed_uq,rent_2bed_lq,rent_2bed_uq,footprint_3bed,footprint_2bed,ipa,ipa_area";
+export const OFFER_FIELDS = "site_id,address,suburb,site_m2,sa2,tier,lat,lon,territory_id,status,do_not_knock,fits_3bed,fits_2bed,crane_needed_3bed,crane_needed_2bed,rent_3bed_median,rent_2bed_median,rent_3bed_source,rent_2bed_source,rent_3bed_lq,rent_3bed_uq,rent_2bed_lq,rent_2bed_uq,footprint_3bed,footprint_2bed,ipa,ipa_area,watercare_services,assigned_closer,bonds_3bed,bonds_2bed";
 export type OfferSiteRow = OfferSite & { lat: number; lon: number; territory_id: string | null; status: string; do_not_knock: boolean };
 
 /** Sites with their plans, in the order given. RLS applies to whichever client is passed. */
@@ -20,7 +20,20 @@ export async function loadOfferSites(sb: SupabaseClient, ids: string[], withPlan
     const pm = new Map((plans.data ?? []).map((p: { site_id: string; plan: SitePlan }) => [p.site_id, p.plan]));
     for (const s of (sites ?? []) as OfferSiteRow[]) out.set(s.site_id, { ...s, plan: pm.get(s.site_id) ?? null });
   }
+  await addCloserNames(sb, [...out.values()]);
   return ids.map((id) => out.get(id)).filter(Boolean) as OfferSiteRow[];
+}
+
+/** "Your local contact": first name of the site's closer (assigned, else the territory's), where visible. */
+async function addCloserNames(sb: SupabaseClient, rows: OfferSiteRow[]) {
+  const terr = [...new Set(rows.filter((r) => !r.assigned_closer && r.territory_id).map((r) => r.territory_id as string))];
+  const tc = new Map<string, string>();
+  if (terr.length) for (const t of ((await sb.from("territories").select("id,closer_id").in("id", terr)).data ?? []) as { id: string; closer_id: string | null }[]) if (t.closer_id) tc.set(t.id, t.closer_id);
+  const who = (r: OfferSiteRow) => r.assigned_closer ?? (r.territory_id ? tc.get(r.territory_id) : undefined) ?? null;
+  const ids = [...new Set(rows.map(who).filter(Boolean) as string[])];
+  const names = new Map<string, string>();
+  if (ids.length) for (const p of ((await sb.from("profiles").select("id,name,active").in("id", ids)).data ?? []) as { id: string; name: string | null; active: boolean }[]) if (p.active && p.name) names.set(p.id, p.name.trim().split(/\s+/)[0]);
+  for (const r of rows) { const id = who(r); r.closer_name = id ? names.get(id) ?? null : null; }
 }
 
 /** Fetch sites matching a filter (all pages). */

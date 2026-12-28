@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import VisitsCalendar from "@/components/team/VisitsCalendar";
 
 interface V { id: string; scheduled_at: string; outcome: string | null; notes: string | null; leads: { name: string; phone: string | null; site_id: string | null; sites: { address: string; suburb: string } | null } | null }
 
@@ -8,6 +9,7 @@ export default function MyVisits({ meId }: { meId: string }) {
   const sb = supabaseBrowser();
   const [visits, setVisits] = useState<V[]>([]);
   const [past, setPast] = useState(false);
+  const [mode, setMode] = useState<"list" | "day" | "week">("list");
   const [err, setErr] = useState("");
   useEffect(() => {
     (async () => {
@@ -29,11 +31,16 @@ export default function MyVisits({ meId }: { meId: string }) {
     <div>
       <div className="spread" style={{ marginBottom: 10 }}>
         <h1 style={{ fontSize: 22 }}>My visits</h1>
-        <button className="btn sm" onClick={() => setPast(!past)}>{past ? "Upcoming" : "Past"}</button>
+        {mode === "list" && <button className="btn sm" onClick={() => setPast(!past)}>{past ? "Upcoming" : "Past"}</button>}
       </div>
-      {err && <p className="err">{err}</p>}
-      {shown.length === 0 && <div className="card empty">{past ? "No past visits." : "No visits booked. Book one from a lead or at the door."}</div>}
-      {shown.map((v) => {
+      <div className="row" style={{ gap: 6, marginBottom: 12 }}>
+        {(["list", "day", "week"] as const).map((m) => (
+          <button key={m} className={`pill ${mode === m ? "on" : ""}`} aria-pressed={mode === m} onClick={() => setMode(m)}>{m === "list" ? "List" : m === "day" ? "Day" : "Week"}</button>))}
+      </div>
+      {mode !== "list" && <VisitsCalendar key={mode} mode="closer" meId={meId} initialView={mode} viewToggle={false} />}
+      {mode === "list" && err && <p className="err">{err}</p>}
+      {mode === "list" && shown.length === 0 && <div className="card empty">{past ? "No past visits." : "No visits booked. Book one from a lead or at the door."}</div>}
+      {mode === "list" && shown.map((v) => {
         const d = new Date(v.scheduled_at);
         const label = d.toLocaleDateString("en-NZ", { weekday: "long", day: "numeric", month: "short" });
         const head = label !== day ? (day = label) : null;

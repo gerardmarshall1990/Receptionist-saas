@@ -3,9 +3,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { LogoMark } from "@/components/Logo";
+import SavedViewsNav from "@/components/list/SavedViewsNav";
 
 const LINKS = [
-  ["/map", "Map"], ["/dashboard", "Dashboard"], ["/territories", "Territories"], ["/leads", "Leads"],
+  ["/map", "Map"], ["/dashboard", "Dashboard"], ["/territories", "Territories"], ["/leads", "Leads"], ["/calendar", "Calendar"],
   ["/downloads", "Offers and mailers"], ["/deals", "Deals"], ["/team", "Team"], ["/settings", "Settings"],
 ] as const;
 
@@ -21,6 +22,7 @@ export default function AdminNav({ name }: { name: string }) {
         <Link key={href} href={href} className={`nav ${path.startsWith(href) ? "on" : ""}`}>{label}</Link>
       ))}
       <div className="sep" />
+      <SavedViewsNav />
       <Link href="/closer" className="nav">Closer view</Link>
       <div className="foot">
         <div style={{ fontWeight: 700, color: "#F7F4EE" }}>{name}</div>

@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { allInCost, costBreakdown, nzd, paidDownAt, productLabel, weeklyRepayment } from "@/lib/finance";
+import { allInCost, costBreakdown, flatRent, monthly, nzd, paidDownAt, productLabel, runningCosts, weeklyRepayment } from "@/lib/finance";
 import type { Settings } from "@/lib/types";
 
 const FIELDS: { k: keyof Settings; label: string; hint?: string; type?: string; step?: string; optional?: boolean; group?: string }[] = [
@@ -20,8 +20,27 @@ const FIELDS: { k: keyof Settings; label: string; hint?: string; type?: string; 
   { k: "small_unit_max_m2", label: "Small unit up to (m²)", hint: "At or under this floor area: small HUE factor and small Watercare charge" },
   { k: "hue_factor_small", label: "HUE factor · small unit", step: "0.01" },
   { k: "hue_factor_large", label: "HUE factor · larger unit", step: "0.01" },
-  { k: "igc_small", label: "Watercare IGC · small unit ($)", optional: true, group: "Watercare Infrastructure Growth Charge", hint: "Leave blank until Watercare confirms it: blank = not counted yet, and offers say so" },
-  { k: "igc_large", label: "Watercare IGC · larger unit ($)", optional: true },
+  { k: "igc_small", label: "Watercare IGC · small unit ($)", step: "0.01", group: "Watercare Infrastructure Growth Charge", hint: "2026/27 metropolitan water + wastewater: two-thirds of the larger-unit charge" },
+  { k: "igc_large", label: "Watercare IGC · larger unit ($)", step: "0.01" },
+  { k: "igc_single_service_share", label: "Share paid by water-only or wastewater-only sites", step: "0.01", hint: "0.5 = half the charge" },
+  { k: "pim_fee", label: "PIM fee ($)", group: "Council", hint: "Project information memorandum, included in the all-in cost" },
+  { k: "rent_factor_pct", label: "Granny flat rent factor (% of the local house median)", step: "1", group: "Rent and typical running costs", hint: "100% = the SA2 bond median for houses with the same bedrooms" },
+  { k: "run_rates_week", label: "Extra rates ($ a week)", step: "0.01" },
+  { k: "run_insurance_week", label: "Insurance ($ a week)", step: "0.01" },
+  { k: "run_maintenance_week", label: "Maintenance ($ a week)", step: "0.01" },
+  { k: "letting_fee_pct", label: "Letting fee counted in running costs (% of rent; 0 = self-managed)", step: "0.1" },
+  { k: "pm_letting_fee_pct", label: "Property manager fee for the \"Using a property manager?\" line (% of rent, incl. GST)", step: "0.1" },
+  { k: "vacancy_weeks", label: "Vacancy (weeks a year without rent)", step: "0.5" },
+  { k: "score_w_net", label: "Weight · left after running costs", group: "Deal score (0-100): weights and ranges", hint: "Weights are relative: each part counts weight / total of weights" },
+  { k: "score_w_crane", label: "Weight · no crane needed" },
+  { k: "score_w_ipa", label: "Weight · outside a priority area (lower council cost)" },
+  { k: "score_w_size", label: "Weight · site size" },
+  { k: "score_w_rent", label: "Weight · rent confidence (bonds behind the median)" },
+  { k: "score_net_lo", label: "Left after running costs scoring 0 ($/wk)" },
+  { k: "score_net_hi", label: "Left after running costs scoring full marks ($/wk)" },
+  { k: "score_size_lo", label: "Site size scoring 0 (m²)" },
+  { k: "score_size_hi", label: "Site size scoring full marks (m²)" },
+  { k: "score_bonds_full", label: "Bonds for full rent confidence" },
   { k: "our_fee", label: "Default fee per deal ($)" },
   { k: "contact_phone", label: "Contact phone (on offers and mailers)", type: "text" },
   { k: "website", label: "Website (on offers and mailers)", type: "text" },
@@ -66,14 +85,24 @@ export default function SettingsForm({ initial }: { initial: Settings }) {
             <thead><tr><th></th><th>All-in (normal area)</th><th>Weekly repayment</th><th>Paid down at 10 yrs</th></tr></thead>
             <tbody>{preview.map((r) => <tr key={r.p}><td><b>{productLabel(r.p, s)}</b></td><td className="num">{nzd(r.P)}</td><td className="num">{nzd(r.pmt, 2)}</td><td className="num">{nzd(r.p10)}</td></tr>)}</tbody>
           </table>
-          <p className="small muted">All-in cost = supplier price + site costs (+ crane where needed) + council development contribution
-            (DC per HUE for the site&apos;s area × HUE factor) + Watercare Infrastructure Growth Charge.</p>
+          <p className="small muted">All-in cost = supplier price + site costs (+ crane where needed) + PIM fee + council development contribution
+            (DC per HUE for the site&apos;s area × HUE factor) + Watercare Infrastructure Growth Charge (× the single-service share for water-only or wastewater-only sites).</p>
           <table className="data">
             <thead><tr><th></th><th>Council DC normal</th><th>Council DC priority area</th><th>Watercare IGC</th></tr></thead>
             <tbody>{(["3bed", "2bed"] as const).map((p) => { const a = costBreakdown(p, false, s, false), b = costBreakdown(p, false, s, true); return (
               <tr key={p}><td><b>{productLabel(p, s)}</b><div className="small muted">{a.small ? "small unit" : "larger unit"}, HUE {a.hueFactor}</div></td>
-                <td className="num">{nzd(a.dc)}</td><td className="num">{nzd(b.dc)}</td><td className="num">{a.igc == null ? <span className="muted">not counted yet</span> : nzd(a.igc)}</td></tr>); })}</tbody>
+                <td className="num">{nzd(a.dc)}</td><td className="num">{nzd(b.dc)}</td><td className="num">{nzd(a.igc)}</td></tr>); })}</tbody>
           </table>
+          <h3 style={{ margin: "14px 0 8px" }}>Typical running costs at a $600/wk rent</h3>
+          {(() => { const r = runningCosts(flatRent(600, s) ?? 0, s); return (
+            <table className="data"><tbody>
+              <tr><td>Extra rates</td><td className="num">{nzd(r.rates)}/wk</td></tr>
+              <tr><td>Insurance</td><td className="num">{nzd(r.insurance)}/wk</td></tr>
+              <tr><td>Maintenance</td><td className="num">{nzd(r.maintenance)}/wk</td></tr>
+              <tr><td>Letting fee</td><td className="num">{nzd(r.letting)}/wk</td></tr>
+              <tr><td>Vacancy</td><td className="num">{nzd(r.vacancy)}/wk</td></tr>
+              <tr><td><b>Total</b></td><td className="num"><b>{nzd(r.total)}/wk</b> · {nzd(monthly(r.total))}/month</td></tr>
+            </tbody></table>); })()}
         </div>
       </form>
     </main>

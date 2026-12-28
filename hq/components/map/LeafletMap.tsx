@@ -12,12 +12,17 @@ import "leaflet.markercluster/dist/MarkerCluster.css";
 import type { MapPoint } from "@/lib/points";
 import type { Territory } from "@/lib/types";
 
-import { SELECTED, TIER_COLOUR } from "./colours";
+import { heatColour, SELECTED, TIER_COLOUR } from "./colours";
 export { SELECTED, TIER_COLOUR };
+
+/** Surplus heatmap: colour points (and clusters, by their average) by net weekly surplus. */
+export interface HeatLayer { net: Map<string, number | null>; lo: number; hi: number }
 
 export interface MapHandle {
   flyTo(lat: number, lng: number, zoom?: number): void;
   fitTo(points: MapPoint[]): void;
+  /** call after the map container was hidden (list view) and shown again */
+  invalidate(): void;
 }
 
 interface Props {
@@ -31,6 +36,7 @@ interface Props {
   onHover(p: MapPoint | null, x: number, y: number): void;
   onClick(p: MapPoint): void;
   handleRef?: React.MutableRefObject<MapHandle | null>;
+  heat?: HeatLayer | null;
 }
 
 export default function LeafletMap(props: Props) {
@@ -41,6 +47,11 @@ export default function LeafletMap(props: Props) {
   const terrLayer = useRef<L.LayerGroup | null>(null);
   const cb = useRef(props);
   cb.current = props;
+  /** a marker's resting fill: tier colour, or its surplus band when the heatmap is on */
+  const fillOf = (id: string, tier: 1 | 2) => {
+    const h = cb.current.heat;
+    return h ? heatColour(h.net.get(id), h.lo, h.hi) : TIER_COLOUR[tier];
+  };
 
   // init once
   useEffect(() => {
@@ -57,7 +68,13 @@ export default function LeafletMap(props: Props) {
         const n = kids.length;
         const sel = kids.some((k) => (k.options as { sel?: boolean }).sel);
         const t1 = kids.filter((k) => (k.options as { tier?: number }).tier === 1).length;
-        const bg = sel ? SELECTED : t1 >= n / 2 ? TIER_COLOUR[1] : TIER_COLOUR[2];
+        const h = cb.current.heat;
+        let bg: string = sel ? SELECTED : t1 >= n / 2 ? TIER_COLOUR[1] : TIER_COLOUR[2];
+        if (h && !sel) {
+          let sum = 0, cnt = 0;
+          for (const k of kids) { const v = h.net.get((k.options as { id?: string }).id ?? ""); if (v != null) { sum += v; cnt++; } }
+          bg = heatColour(cnt ? sum / cnt : null, h.lo, h.hi);
+        }
         const size = n < 10 ? 30 : n < 100 ? 36 : n < 1000 ? 44 : 52;
         return L.divIcon({
           html: `<div style="background:${bg};width:${size}px;height:${size}px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 12px 'Plus Jakarta Sans',sans-serif;border:3px solid rgba(255,255,255,.85);box-shadow:0 2px 6px rgba(0,0,0,.25)">${n >= 1000 ? (n / 1000).toFixed(1) + "k" : n}</div>`,
@@ -70,6 +87,7 @@ export default function LeafletMap(props: Props) {
     if (cb.current.handleRef) cb.current.handleRef.current = {
       flyTo: (lat, lng, zoom = 18) => m.flyTo([lat, lng], zoom, { duration: 0.8 }),
       fitTo: (pts) => { if (pts.length) m.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lng])), { padding: [40, 40], maxZoom: 17 }); },
+      invalidate: () => m.invalidateSize(),
     };
     return () => { m.remove(); map.current = null; markers.current.clear(); };
   }, []);
@@ -80,8 +98,8 @@ export default function LeafletMap(props: Props) {
     ms.clear();
     for (const p of props.points) {
       const mk = L.circleMarker([p.lat, p.lng], {
-        radius: p.tier === 1 ? 6 : 5, weight: 1.5, color: "#fff", fillColor: TIER_COLOUR[p.tier], fillOpacity: p.tier === 1 ? 0.95 : 0.85,
-        ...( { tier: p.tier, sel: false } as object),
+        radius: p.tier === 1 ? 6 : 5, weight: 1.5, color: "#fff", fillColor: fillOf(p.id, p.tier), fillOpacity: p.tier === 1 ? 0.95 : 0.85,
+        ...( { tier: p.tier, sel: false, id: p.id } as object),
       });
       mk.on("mouseover", (e) => {
         const ev = e.originalEvent as MouseEvent;
@@ -91,7 +109,18 @@ export default function LeafletMap(props: Props) {
       mk.on("click", () => cb.current.onClick(p));
       ms.set(p.id, mk);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.points]);
+
+  // heatmap on/off or new numbers: recolour every resting marker, then the clusters
+  useEffect(() => {
+    for (const [id, mk] of markers.current) {
+      const o = mk.options as { sel?: boolean; tier?: 1 | 2 };
+      if (!o.sel) mk.setStyle({ fillColor: fillOf(id, o.tier ?? 1) });
+    }
+    cluster.current?.refreshClusters();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.heat]);
 
   // swap visible markers
   useEffect(() => {
@@ -109,13 +138,14 @@ export default function LeafletMap(props: Props) {
       if (!mk) return;
       (mk.options as { sel?: boolean }).sel = on;
       const tier = (mk.options as { tier?: 1 | 2 }).tier ?? 1;
-      mk.setStyle({ fillColor: on ? SELECTED : TIER_COLOUR[tier], radius: on ? 8 : tier === 1 ? 6 : 5, weight: on ? 3 : 1.5 });
+      mk.setStyle({ fillColor: on ? SELECTED : fillOf(id, tier), radius: on ? 8 : tier === 1 ? 6 : 5, weight: on ? 3 : 1.5 });
     };
     for (const id of prevSel.current) if (!props.selected.has(id)) restyle(id, false);
     for (const id of props.selected) if (!prevSel.current.has(id)) restyle(id, true);
     if (props.focused) restyle(props.focused, true);
     prevSel.current = new Set([...props.selected, ...(props.focused ? [props.focused] : [])]);
     cluster.current?.refreshClusters();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.selected, props.focused]);
 
   // territories

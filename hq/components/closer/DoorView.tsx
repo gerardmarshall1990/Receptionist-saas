@@ -1,13 +1,16 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { nzd, PRODUCTS, productLabel, signedNzd, siteNumbers } from "@/lib/finance";
 import { planSvg, type SitePlan } from "@/lib/plan";
 import { enqueue, uuid } from "@/lib/offline";
-import type { Settings } from "@/lib/types";
+import { ACTIVITY_LABEL, type ActivityType, type Settings } from "@/lib/types";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import TagEditor from "@/components/team/TagEditor";
+import FollowUps from "@/components/team/FollowUps";
 import type { CloserSite } from "./CloserApp";
 
 // order and wording from design/hq/CloserSite, plus the extra outcomes the app records
-const OUTCOMES: { type: string; label: string }[] = [
+export const OUTCOMES: { type: string; label: string }[] = [
   { type: "lead", label: "Interested · lead" },
   { type: "visit_booked", label: "Book a visit" },
   { type: "no_answer", label: "No answer" },
@@ -19,16 +22,29 @@ const OUTCOMES: { type: string; label: string }[] = [
   { type: "signed", label: "Signed" },
 ];
 
-function position(): Promise<GeolocationPosition | null> {
+/** Outcomes that capture the homeowner's details (need the full door screen). */
+export const LEAD_OUTCOMES = ["lead", "visit_booked", "signed"];
+
+export function position(): Promise<GeolocationPosition | null> {
   return new Promise((res) => {
     if (!("geolocation" in navigator)) return res(null);
     navigator.geolocation.getCurrentPosition(res, () => res(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 });
   });
 }
 
-export default function DoorView({ site, plan, settings, meId, stop, onSaved, onBack }: {
-  site: CloserSite; plan: SitePlan | null; settings: Settings; meId: string; stop: string | null;
-  onSaved(outcome: string): void; onBack(): void;
+/** Queue a door outcome (no lead details) with time and GPS: used by the door screen and the closer list. */
+export async function logOutcome(siteId: string, meId: string, outcome: string, note: string | null): Promise<void> {
+  const pos = await position();
+  const gps = pos ? { lat: pos.coords.latitude, lng: pos.coords.longitude, gps_accuracy: pos.coords.accuracy } : {};
+  const cid = uuid();
+  enqueue({ kind: "activity", id: cid, row: { client_id: cid, site_id: siteId, closer_id: meId, type: outcome, note: note?.trim() || null, recorded_at: new Date().toISOString(), ...gps } });
+}
+
+interface Hist { id: number; type: ActivityType; note: string | null; created_at: string; recorded_at: string | null }
+
+export default function DoorView({ site, plan, settings, meId, stop, backLabel = "Route", onSaved, onBack, onTags }: {
+  site: CloserSite; plan: SitePlan | null; settings: Settings; meId: string; stop: string | null; backLabel?: string;
+  onSaved(outcome: string): void; onBack(): void; onTags?(tags: string[]): void;
 }) {
   const n = siteNumbers(site, settings);
   const [outcome, setOutcome] = useState("");
@@ -37,7 +53,19 @@ export default function DoorView({ site, plan, settings, meId, stop, onSaved, on
   const [when, setWhen] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const needsLead = ["lead", "visit_booked", "signed"].includes(outcome);
+  const needsLead = LEAD_OUTCOMES.includes(outcome);
+  // earlier notes and outcomes on this site (online; a saved copy offline)
+  const [hist, setHist] = useState<Hist[]>([]);
+  useEffect(() => {
+    const key = `hq.hist.${site.site_id}`;
+    try { setHist(JSON.parse(localStorage.getItem(key) ?? "[]")); } catch { setHist([]); }
+    (async () => {
+      const { data, error } = await supabaseBrowser().from("activities").select("id,type,note,created_at,recorded_at")
+        .eq("site_id", site.site_id).order("created_at", { ascending: false }).limit(8);
+      if (error || !data) return;
+      setHist(data as Hist[]); try { localStorage.setItem(key, JSON.stringify(data)); } catch { /* full */ }
+    })();
+  }, [site.site_id]);
 
   async function save() {
     if (!outcome) return setErr("Pick an outcome.");
@@ -72,7 +100,7 @@ export default function DoorView({ site, plan, settings, meId, stop, onSaved, on
   return (
     <div>
       <div className="door-head bleed">
-        <button className="back" onClick={onBack}>‹ Route{stop ? ` · stop ${stop}` : ""}</button>
+        <button className="back" onClick={onBack}>‹ {backLabel}{stop ? ` · stop ${stop}` : ""}</button>
         <h1>{site.address.replace(/,? Auckland \d{4}$/, "")}</h1>
         <div style={{ fontSize: 13, color: "var(--ink-2)", marginTop: 2 }}>
           {site.suburb} · {Math.round(site.site_m2).toLocaleString()} m² · {site.tier === "tier1" ? "Tier 1" : "Tier 2"}{crane ? " · crane" : ""}
@@ -113,6 +141,22 @@ export default function DoorView({ site, plan, settings, meId, stop, onSaved, on
         <textarea id="door-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything HQ should know"
           style={{ borderRadius: 12, padding: "10px 12px", fontSize: 15, resize: "none", marginTop: -6 }} />
         {err && <p className="err" style={{ margin: 0 }}>{err}</p>}
+        <div className="card" style={{ borderRadius: 12, padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="label">Tags</div>
+          <TagEditor siteId={site.site_id} initial={site.tags ?? []} offline onChange={onTags} />
+        </div>
+        <div className="card" style={{ borderRadius: 12, padding: 14 }}>
+          <FollowUps siteId={site.site_id} meId={meId} admin={false} offline />
+        </div>
+        {hist.length > 0 && (
+          <div className="card" style={{ borderRadius: 12, padding: 14, fontSize: 13, display: "flex", flexDirection: "column", gap: 6 }}>
+            <div className="label">Earlier at this address</div>
+            {hist.map((a) => (
+              <div key={a.id}>
+                <b>{a.type === "admin_note" ? "Note" : ACTIVITY_LABEL[a.type] ?? a.type}</b> <span className="muted">· {new Date(a.recorded_at ?? a.created_at).toLocaleDateString("en-NZ", { day: "numeric", month: "short" })}</span>
+                {a.note && <div className="muted" style={{ overflowWrap: "anywhere" }}>{a.note}</div>}
+              </div>))}
+          </div>)}
         <div style={{ fontSize: 11, color: "var(--ink-2)" }}>Time and GPS saved with every tap. Works offline: it syncs when you&apos;re back in signal.</div>
       </div>
       <div className="door-bar">

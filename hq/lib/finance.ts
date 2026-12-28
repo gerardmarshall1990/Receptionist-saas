@@ -2,12 +2,19 @@
  * Finance maths shared by the map, the offer pack, the closer app and the public page.
  *
  * Weekly repayment  = P·r / (1 − (1+r)^−n),  r = rate/100/52,  n = term_years·52,  P = all-in cost.
- * Weekly surplus    = weekly rent (SA2 bond median) − weekly repayment.
+ * Weekly rent       = SA2 bond median x granny flat rent factor (Settings, default 100%).
+ * Left after repayments   = weekly rent − weekly repayment.
+ * Typical running costs   = extra rates + insurance + maintenance + letting fee (% of rent) + vacancy
+ *                           (rent x vacancy weeks / 52), all from Settings.
+ * Left after running costs = left after repayments − typical running costs.
+ * Monthly figure = weekly x 52 / 12, rounded to the nearest $10.
  * Loan paid down at year y = P − remaining balance after y·52 weekly repayments.
  *
  * All-in cost = supplier price + site costs (+ crane cost when the placement needs a crane)
  *             + council development contribution (DC per HUE, normal or Investment Priority Area, x HUE factor)
- *             + Watercare Infrastructure Growth Charge (when confirmed in Settings; blank = not counted yet).
+ *             + PIM fee
+ *             + Watercare Infrastructure Growth Charge (small or large unit; x single-service share when the
+ *               site connects to only water or only wastewater).
  * HUE factor and IGC use the small-unit values when the product's gross floor area <= small_unit_max_m2.
  * Every figure comes from Settings. Not included: building/resource consent fees (the flat is consent-exempt)
  * and GST adjustments: see hq/README.md.
@@ -40,14 +47,28 @@ export interface FinanceSettings {
   hue_factor_large?: number | null;
   igc_small?: number | string | null;
   igc_large?: number | string | null;
+  igc_single_service_share?: number | null;
+  pim_fee?: number | null;
+  // typical running costs (per week unless noted) and the granny flat rent factor
+  run_rates_week?: number | null;
+  run_insurance_week?: number | null;
+  run_maintenance_week?: number | null;
+  letting_fee_pct?: number | null;
+  pm_letting_fee_pct?: number | null;
+  vacancy_weeks?: number | null;
+  rent_factor_pct?: number | null;
 }
+
+export type WatercareServices = "both" | "water" | "wastewater";
 
 export interface CostBreakdown {
   unit: number;
   site: number;
   crane: number;
+  pim: number;           // project information memorandum fee
   dc: number;            // council development contribution
-  igc: number | null;    // Watercare Infrastructure Growth Charge; null = not confirmed, not in the total
+  igc: number;           // Watercare Infrastructure Growth Charge
+  singleService: boolean; // site connects to only water or only wastewater (IGC x single-service share)
   hueFactor: number;
   dcPerHue: number;
   small: boolean;        // product counts as a small unit (<= small_unit_max_m2)
@@ -62,7 +83,10 @@ export interface SiteFinanceInput {
   rent_3bed_median?: number | null;
   rent_2bed_median?: number | null;
   ipa?: boolean | null;  // Investment Priority Area (higher DC per HUE)
+  watercare_services?: WatercareServices | string | null;
 }
+
+export interface RunningCosts { rates: number; insurance: number; maintenance: number; letting: number; vacancy: number; total: number }
 
 export interface ProductNumbers {
   product: Product;
@@ -70,9 +94,11 @@ export interface ProductNumbers {
   crane: boolean;
   costs: CostBreakdown;
   allIn: number;
-  rent: number | null;
+  rent: number | null;          // weekly rent after the granny flat rent factor
   repayment: number;
-  surplus: number | null;
+  surplus: number | null;       // left after repayments, before running costs (weekly)
+  running: RunningCosts | null; // typical running costs (weekly)
+  net: number | null;           // left after running costs (weekly)
   paidDown: Record<5 | 10 | 20 | 30, number>;
 }
 
@@ -111,7 +137,32 @@ export function paidDownAt(principal: number, ratePct: number, termYears: number
 
 const num = (v: unknown): number | null => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
 
-export function costBreakdown(product: Product, crane: boolean, s: FinanceSettings, ipa = false): CostBreakdown {
+/** weekly -> monthly, rounded to the nearest $10 */
+export function monthly(weekly: number): number {
+  return Math.round((weekly * 52) / 12 / 10) * 10;
+}
+
+/** the rent factor applied to a bond-data rent (median or quartile) */
+export function flatRent(v: number | null | undefined, s: Partial<FinanceSettings>): number | null {
+  if (v == null || Number.isNaN(Number(v))) return null;
+  return Number(v) * ((num(s.rent_factor_pct) ?? 100) / 100);
+}
+
+/** Extra per week if the owner uses a property manager: rent x (property-manager fee % - letting fee % already counted). */
+export function pmExtra(rent: number | null | undefined, s: Partial<FinanceSettings>): number | null {
+  if (rent == null) return null;
+  const extra = (num(s.pm_letting_fee_pct) ?? 0) - (num(s.letting_fee_pct) ?? 0);
+  return extra > 0 ? (rent * extra) / 100 : 0;
+}
+
+export function runningCosts(rent: number, s: Partial<FinanceSettings>): RunningCosts {
+  const rates = num(s.run_rates_week) ?? 0, insurance = num(s.run_insurance_week) ?? 0, maintenance = num(s.run_maintenance_week) ?? 0;
+  const letting = (rent * (num(s.letting_fee_pct) ?? 0)) / 100;
+  const vacancy = (rent * (num(s.vacancy_weeks) ?? 0)) / 52;
+  return { rates, insurance, maintenance, letting, vacancy, total: rates + insurance + maintenance + letting + vacancy };
+}
+
+export function costBreakdown(product: Product, crane: boolean, s: FinanceSettings, ipa = false, services: string | null = "both"): CostBreakdown {
   const unit = Number(product === "3bed" ? s.price_3bed : s.price_2bed);
   const site = Number(product === "3bed" ? s.site_costs_3bed : s.site_costs_2bed);
   const craneCost = crane ? Number(s.crane_cost) : 0;
@@ -121,20 +172,22 @@ export function costBreakdown(product: Product, crane: boolean, s: FinanceSettin
   const hueFactor = num(small ? s.hue_factor_small : s.hue_factor_large) ?? 0;
   const dcPerHue = num(ipa ? s.dc_per_hue_ipa : s.dc_per_hue_normal) ?? 0;
   const dc = Math.round(dcPerHue * hueFactor * 100) / 100;
-  const igc = num(small ? s.igc_small : s.igc_large);
-  return { unit, site, crane: craneCost, dc, igc, hueFactor, dcPerHue, small, total: unit + site + craneCost + dc + (igc ?? 0) };
+  const singleService = services === "water" || services === "wastewater";
+  const igcFull = num(small ? s.igc_small : s.igc_large) ?? 0;
+  const igc = Math.round(igcFull * (singleService ? (num(s.igc_single_service_share) ?? 0.5) : 1) * 100) / 100;
+  const pim = num(s.pim_fee) ?? 0;
+  return { unit, site, crane: craneCost, pim, dc, igc, singleService, hueFactor, dcPerHue, small, total: unit + site + craneCost + pim + dc + igc };
 }
 
-export function allInCost(product: Product, crane: boolean, s: FinanceSettings, ipa = false): number {
-  return costBreakdown(product, crane, s, ipa).total;
+export function allInCost(product: Product, crane: boolean, s: FinanceSettings, ipa = false, services: string | null = "both"): number {
+  return costBreakdown(product, crane, s, ipa, services).total;
 }
 
 export function productNumbers(site: SiteFinanceInput, product: Product, s: FinanceSettings): ProductNumbers {
   const fits = Boolean(product === "3bed" ? site.fits_3bed : site.fits_2bed);
   const crane = Boolean(product === "3bed" ? site.crane_needed_3bed : site.crane_needed_2bed);
-  const rentRaw = product === "3bed" ? site.rent_3bed_median : site.rent_2bed_median;
-  const rent = rentRaw == null || Number.isNaN(Number(rentRaw)) ? null : Number(rentRaw);
-  const costs = costBreakdown(product, crane, s, Boolean(site.ipa));
+  const rent = flatRent(product === "3bed" ? site.rent_3bed_median : site.rent_2bed_median, s);
+  const costs = costBreakdown(product, crane, s, Boolean(site.ipa), site.watercare_services ?? "both");
   const allIn = costs.total;
   const rate = Number(s.rate);
   const term = Number(s.term_years);
@@ -145,15 +198,18 @@ export function productNumbers(site: SiteFinanceInput, product: Product, s: Fina
     20: paidDownAt(allIn, rate, term, 20),
     30: paidDownAt(allIn, rate, term, 30),
   } as ProductNumbers["paidDown"];
-  return { product, fits, crane, costs, allIn, rent, repayment, surplus: rent == null ? null : rent - repayment, paidDown };
+  const surplus = rent == null ? null : rent - repayment;
+  const running = rent == null ? null : runningCosts(rent, s);
+  return { product, fits, crane, costs, allIn, rent, repayment, surplus, running, net: surplus == null || !running ? null : surplus - running.total, paidDown };
 }
 
-/** Both products plus the best option: the higher weekly surplus among products that fit and have a rent. */
+/** Both products plus the best option: the one leaving more after running costs (ties: more after repayments),
+ *  among products that fit and have a rent. */
 export function siteNumbers(site: SiteFinanceInput, s: FinanceSettings): SiteNumbers {
   const three = productNumbers(site, "3bed", s);
   const two = productNumbers(site, "2bed", s);
   const candidates = [three, two].filter((p) => p.fits && p.surplus != null);
-  candidates.sort((a, b) => (b.surplus as number) - (a.surplus as number));
+  candidates.sort((a, b) => ((b.net as number) - (a.net as number)) || ((b.surplus as number) - (a.surplus as number)));
   return { "3bed": three, "2bed": two, best: candidates[0]?.product ?? null };
 }
 

@@ -2,8 +2,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { nzd, siteNumbers } from "@/lib/finance";
+import { dealScore } from "@/lib/score";
 import { ProductCards } from "./HoverCard";
 import { planSvg, type SitePlan } from "@/lib/plan";
+import SiteExtras from "./SiteExtras";
 import { ACTIVITY_LABEL, STATUS_LABEL, type ActivityType, type Profile, type Settings, type SiteRow, type Territory } from "@/lib/types";
 
 interface Activity { id: number; type: ActivityType; note: string | null; created_at: string; recorded_at: string | null; closer_id: string | null; lat: number | null; lng: number | null; gps_accuracy: number | null }
@@ -49,12 +51,17 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
 
   if (!site) return <aside className="panel"><div className="eyebrow">Selected site</div><div className="empty">Loading…</div></aside>;
   const n = siteNumbers(site, settings);
+  const ds = dealScore(site, settings, n);
+  const scoreTip = `Deal score ${ds.score}/100 for the ${ds.best ? (ds.best === "3bed" ? "3-bed" : "2-bed") : "best option"}: ` +
+    `net after running costs ${Math.round(ds.parts.net * 100)}% (weight ${settings.score_w_net}), no crane ${Math.round(ds.parts.crane * 100)}% (${settings.score_w_crane}), ` +
+    `outside a priority area ${Math.round(ds.parts.ipa * 100)}% (${settings.score_w_ipa}), site size ${Math.round(ds.parts.size * 100)}% (${settings.score_w_size}), ` +
+    `rent confidence ${Math.round(ds.parts.rent * 100)}% (${settings.score_w_rent}). Weights are in Settings.`;
   const terr = territories.find((t) => t.id === site.territory_id);
   const closerId = site.assigned_closer ?? terr?.closer_id ?? null;
   const fmt = (iso: string) => new Date(iso).toLocaleString("en-NZ", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const breakdown = (k: "3bed" | "2bed") => {
     const v = n[k];
-    return `unit ${nzd(v.costs.unit)} + site ${nzd(v.costs.site)}${v.crane ? ` + crane ${nzd(v.costs.crane)}` : ""} + council ${nzd(v.costs.dc)} + Watercare ${v.costs.igc == null ? "not yet counted" : nzd(v.costs.igc)}`;
+    return `unit ${nzd(v.costs.unit)} + site ${nzd(v.costs.site)}${v.crane ? ` + crane ${nzd(v.costs.crane)}` : ""} + PIM ${nzd(v.costs.pim)} + council ${nzd(v.costs.dc)} + Watercare ${nzd(v.costs.igc)}${v.costs.singleService ? " (single service)" : ""}`;
   };
   return (
     <aside className="panel">
@@ -72,6 +79,7 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
           <span className="chip">{site.suburb} · {Math.round(site.site_m2).toLocaleString()} m²</span>
           {(site.crane_needed_3bed || site.crane_needed_2bed) && <span className="chip coral">Crane needed</span>}
           {site.do_not_knock && <span className="chip dark">Do not knock</span>}
+          <span className="chip soft" title={scoreTip} aria-label={scoreTip}>Deal score {ds.score}/100</span>
         </div>
       </div>
 
@@ -92,7 +100,7 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
       <details className="small muted" style={{ marginTop: -6 }}>
         <summary style={{ cursor: "pointer" }}>How all-in is worked out</summary>
         <p style={{ margin: "6px 0 0" }}>
-          All-in = supplier price + site costs{settings.crane_cost ? " (+ crane where needed)" : ""} + council contribution ({site.ipa ? "Investment Priority Area" : "normal area"}{site.ipa_area ? `: ${site.ipa_area}` : ""}, {nzd(n["3bed"].costs.dc)}){n["3bed"].costs.igc == null ? "; Watercare connection charge not yet counted" : ` + Watercare ${nzd(n["3bed"].costs.igc)}`}. Hover a cost for the breakdown. Per week at {settings.rate}% over {settings.term_years} years.
+          All-in = supplier price + site costs{settings.crane_cost ? " (+ crane where needed)" : ""} + council contribution ({site.ipa ? "Investment Priority Area" : "normal area"}{site.ipa_area ? `: ${site.ipa_area}` : ""}, {nzd(n["3bed"].costs.dc)}){` + PIM ${nzd(n["3bed"].costs.pim)} + Watercare ${nzd(n["3bed"].costs.igc)}${n["3bed"].costs.singleService ? " (single service)" : ""}`}. Hover a cost for the breakdown. Per week at {settings.rate}% over {settings.term_years} years.
         </p>
       </details>
 
@@ -144,6 +152,7 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
           <button className="btn primary" onClick={addNote}>Add</button>
         </div>
       </div>
+      <SiteExtras siteId={site.site_id} />
     </aside>
   );
 }

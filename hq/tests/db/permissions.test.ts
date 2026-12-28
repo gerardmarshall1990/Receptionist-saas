@@ -3,74 +3,15 @@
  * Needs a local Postgres: TEST_DATABASE_URL (default postgres://postgres:postgres@localhost:5432/postgres).
  * Creates and drops a throwaway database "hq_rls_test".
  */
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { ADMIN, ALICE, BOB, GONE, useTestDb } from "./harness";
 
-const BASE = process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/postgres";
-const DB = "hq_rls_test";
-let db: pg.Client;
-
-const ADMIN = "00000000-0000-0000-0000-00000000000a";
-const ALICE = "00000000-0000-0000-0000-0000000000a1";
-const BOB = "00000000-0000-0000-0000-0000000000b0";
-const GONE = "00000000-0000-0000-0000-0000000000c0";
-
-async function as<T = any>(uid: string | null, sql: string, params: unknown[] = []): Promise<T[]> {
-  await db.query("begin");
-  try {
-    await db.query(`set local role ${uid ? "authenticated" : "anon"}`);
-    await db.query("select set_config('request.jwt.claim.sub', $1, true)", [uid ?? ""]);
-    const r = await db.query(sql, params);
-    await db.query("commit");
-    return r.rows as T[];
-  } catch (e) {
-    await db.query("rollback");
-    throw e;
-  }
-}
-
-beforeAll(async () => {
-  const admin = new pg.Client({ connectionString: BASE });
-  await admin.connect();
-  await admin.query(`drop database if exists ${DB} with (force)`);
-  await admin.query(`create database ${DB}`);
-  await admin.end();
-  const url = new URL(BASE); url.pathname = "/" + DB;
-  db = new pg.Client({ connectionString: url.toString() });
-  await db.connect();
-  await db.query(readFileSync(join(__dirname, "supabase_stub.sql"), "utf8"));
-  const dir = join(__dirname, "../../supabase/migrations");
-  for (const f of readdirSync(dir).sort()) await db.query(readFileSync(join(dir, f), "utf8"));
-  // users: the first becomes admin automatically
-  for (const [id, email] of [[ADMIN, "boss@x.nz"], [ALICE, "alice@x.nz"], [BOB, "bob@x.nz"], [GONE, "gone@x.nz"]])
-    await db.query("insert into auth.users (id, email) values ($1, $2)", [id, email]);
-  await db.query("update profiles set active = false where id = $1", [GONE]);
-  await db.query(`insert into territories (id, name, closer_id) values
-    ('10000000-0000-0000-0000-000000000001', 'Alice patch', $1),
-    ('10000000-0000-0000-0000-000000000002', 'Bob patch', $2),
-    ('10000000-0000-0000-0000-000000000003', 'Gone patch', $3)`, [ALICE, BOB, GONE]);
-  await db.query(`insert into sites (site_id, address, suburb, tier, lat, lon, territory_id, fits_2bed, rent_2bed_median) values
-    ('A1', '1 Alice St', 'Henderson', 'tier1', -36.88, 174.63, '10000000-0000-0000-0000-000000000001', true, 600),
-    ('A2', '2 Alice St', 'Henderson', 'tier1', -36.88, 174.63, '10000000-0000-0000-0000-000000000001', true, 600),
-    ('B1', '1 Bob St', 'Glendene', 'tier2', -36.88, 174.64, '10000000-0000-0000-0000-000000000002', true, 600),
-    ('G1', '1 Gone St', 'Glendene', 'tier2', -36.88, 174.64, '10000000-0000-0000-0000-000000000003', true, 600),
-    ('X1', '1 Nobody St', 'Ranui', 'tier1', -36.86, 174.60, null, true, 600)`);
-  await db.query(`insert into site_plans values ('A1', '{"parcel": []}')`);
-});
-
-afterAll(async () => {
-  await db?.end();
-  const admin = new pg.Client({ connectionString: BASE });
-  await admin.connect();
-  await admin.query(`drop database if exists ${DB} with (force)`);
-  await admin.end();
-});
+const h = useTestDb("rls");
+const as = (...a: Parameters<typeof h.as>) => h.as(...a);
 
 describe("profiles", () => {
   it("makes the first user admin and later users closers", async () => {
-    const r = await db.query("select id, role from profiles order by email");
+    const r = await h.db.query("select id, role from profiles order by email");
     expect(Object.fromEntries(r.rows.map((x) => [x.id, x.role]))).toMatchObject({ [ADMIN]: "admin", [ALICE]: "closer", [BOB]: "closer" });
   });
   it("a closer sees only their own profile and can't promote themselves", async () => {
@@ -100,7 +41,7 @@ describe("sites", () => {
     await expect(as(ALICE, "update sites set tier = 'tier2' where site_id = 'A2'")).rejects.toThrow(/only change/);
     const r = await as(ALICE, "update sites set do_not_knock = true where site_id = 'B1' returning site_id");
     expect(r).toEqual([]); // invisible -> 0 rows
-    expect((await db.query("select do_not_knock from sites where site_id = 'B1'")).rows[0].do_not_knock).toBe(false);
+    expect((await h.db.query("select do_not_knock from sites where site_id = 'B1'")).rows[0].do_not_knock).toBe(false);
   });
   it("map points and search respect RLS", async () => {
     const pts = (await as(ALICE, "select map_points() as p"))[0].p;
@@ -124,21 +65,21 @@ describe("activities", () => {
     await expect(as(ALICE, "insert into activities (site_id, closer_id, type) values ('A1', $1, 'admin_note')", [ALICE])).rejects.toThrow(/row-level security/);
   });
   it("an activity updates the site's status and last activity", async () => {
-    const s = (await db.query("select status, last_activity_at from sites where site_id = 'A1'")).rows[0];
+    const s = (await h.db.query("select status, last_activity_at from sites where site_id = 'A1'")).rows[0];
     expect(s.status).toBe("knocked");
     expect(s.last_activity_at).not.toBeNull();
   });
   it("a flyer doesn't hide a door outcome; no hawkers sets do-not-knock", async () => {
     await as(ALICE, "insert into activities (site_id, closer_id, type) values ('A1', $1, 'flyer_delivered')", [ALICE]);
-    expect((await db.query("select status from sites where site_id = 'A1'")).rows[0].status).toBe("knocked");
+    expect((await h.db.query("select status from sites where site_id = 'A1'")).rows[0].status).toBe("knocked");
     await as(BOB, "insert into activities (site_id, closer_id, type) values ('B1', $1, 'no_hawkers')", [BOB]);
-    expect((await db.query("select do_not_knock from sites where site_id = 'B1'")).rows[0].do_not_knock).toBe(true);
+    expect((await h.db.query("select do_not_knock from sites where site_id = 'B1'")).rows[0].do_not_knock).toBe(true);
   });
   it("are append-only, even for the admin and the database owner", async () => {
     await expect(as(ADMIN, "update activities set note = 'x'")).rejects.toThrow(/permission denied|append-only/);
     await expect(as(ADMIN, "delete from activities")).rejects.toThrow(/permission denied|append-only/);
-    await expect(db.query("update activities set note = 'x'")).rejects.toThrow(/append-only/);
-    await expect(db.query("delete from activities")).rejects.toThrow(/append-only/);
+    await expect(h.db.query("update activities set note = 'x'")).rejects.toThrow(/append-only/);
+    await expect(h.db.query("delete from activities")).rejects.toThrow(/append-only/);
   });
   it("admin notes are admin only; each closer reads only their sites' activity", async () => {
     await as(ADMIN, "insert into activities (site_id, closer_id, type, note) values ('B1', $1, 'admin_note', 'call first')", [ADMIN]);
@@ -153,7 +94,7 @@ describe("leads, visits, deals", () => {
     await expect(as(ALICE, "insert into leads (site_id, source, name, assigned_closer) values ('A1', 'door', 'Q', $1)", [BOB])).rejects.toThrow(/row-level security/);
     await expect(as(ALICE, "insert into leads (site_id, source, name) values ('B1', 'door', 'Q')")).rejects.toThrow(/row-level security/);
     expect(await as(BOB, "select id from leads")).toEqual([]);
-    expect((await db.query("select has_lead from sites where site_id = 'A1'")).rows[0].has_lead).toBe(true);
+    expect((await h.db.query("select has_lead from sites where site_id = 'A1'")).rows[0].has_lead).toBe(true);
   });
   it("first contact is stamped when the lead leaves 'new'", async () => {
     const [l] = await as(ALICE, "update leads set status = 'contacted' returning first_contact_at");
@@ -166,7 +107,7 @@ describe("leads, visits, deals", () => {
     expect(await as(BOB, "select id from visits")).toEqual([]);
   });
   it("deals: admin writes, closers read their own; commission defaults from the profile", async () => {
-    await db.query("update profiles set commission_per_sale = 5000 where id = $1", [ALICE]);
+    await h.db.query("update profiles set commission_per_sale = 5000 where id = $1", [ALICE]);
     await as(ADMIN, "insert into deals (site_id, closer_id, product, our_fee) values ('A1', $1, '3bed', 15000)", [ALICE]);
     await expect(as(ALICE, "insert into deals (site_id, closer_id, product) values ('A1', $1, '3bed')", [ALICE])).rejects.toThrow(/row-level security/);
     const [d] = await as(ALICE, "select closer_commission, signed_at from deals");
@@ -205,13 +146,13 @@ describe("public offer page (anon)", () => {
   it("submitting creates one lead for the territory's closer and logs it", async () => {
     const [{ r }] = await as(null, "select public_submit_lead('B1', 'Sam', '021 555 1234', 'evenings') as r");
     expect(r.ok).toBe(true);
-    const lead = (await db.query("select * from leads where id = $1", [r.lead_id])).rows[0];
+    const lead = (await h.db.query("select * from leads where id = $1", [r.lead_id])).rows[0];
     expect(lead).toMatchObject({ source: "qr", assigned_closer: BOB, status: "new", best_time: "evenings" });
-    const act = (await db.query("select type from activities where site_id = 'B1' order by id desc limit 1")).rows[0];
+    const act = (await h.db.query("select type from activities where site_id = 'B1' order by id desc limit 1")).rows[0];
     expect(act.type).toBe("lead");
     const [{ r: again }] = await as(null, "select public_submit_lead('B1', 'Sam', '0215551234') as r");
     expect(again.duplicate).toBe(true);
-    expect((await db.query("select count(*)::int n from leads where site_id = 'B1'")).rows[0].n).toBe(1);
+    expect((await h.db.query("select count(*)::int n from leads where site_id = 'B1'")).rows[0].n).toBe(1);
     await expect(as(null, "select public_submit_lead('B1', '', '021')")).rejects.toThrow(/required/);
   });
 });
@@ -226,36 +167,43 @@ describe("territory progress", () => {
 
 describe("overdue leads", () => {
   it("count from assignment, and reassigning restarts the clock without touching created_at", async () => {
-    await db.query("update settings set overdue_hours = 1");
-    const { rows: [l] } = await db.query(`insert into leads (site_id, source, name, phone, assigned_closer, created_at, assigned_at)
+    await h.db.query("update settings set overdue_hours = 1");
+    const { rows: [l] } = await h.db.query(`insert into leads (site_id, source, name, phone, assigned_closer, created_at, assigned_at)
       values ('A2', 'ad', 'Old', '0211', $1, now() - interval '3 hours', now() - interval '3 hours') returning id, created_at`, [ALICE]);
     let [{ d }] = await as(ADMIN, "select dashboard(null, null) as d");
     expect(d.overdue.map((o: any) => o.id)).toContain(l.id);
     await as(ADMIN, "update leads set assigned_closer = $1 where id = $2", [BOB, l.id]);
     [{ d }] = await as(ADMIN, "select dashboard(null, null) as d");
     expect(d.overdue.map((o: any) => o.id)).not.toContain(l.id);
-    const after = (await db.query("select created_at from leads where id = $1", [l.id])).rows[0];
+    const after = (await h.db.query("select created_at from leads where id = $1", [l.id])).rows[0];
     expect(+after.created_at).toBe(+l.created_at);
   });
 });
 
-describe("contributions in the SQL cost", () => {
-  it("matches the app: small-unit DC, IPA rate, blank IGC left out", async () => {
+describe("costs in the SQL cost function", () => {
+  it("matches the app: PIM, small-unit DC and IGC, IPA rate, single-service IGC", async () => {
     const [{ b }] = await as(ADMIN, "select cost_breakdown('3bed', false, false) as b");
     expect(Number(b.dc)).toBe(12240);
-    expect(b.igc).toBeNull();
-    expect(Number(b.total)).toBe(257240);
+    expect(Number(b.igc)).toBe(19565.64);
+    expect(Number(b.pim)).toBe(537);
+    expect(Number(b.total)).toBe(277342.64);
     const [{ t }] = await as(ADMIN, "select all_in_cost('2bed', true, true) as t");
-    expect(Number(t)).toBe(190000 + 4000 + 29400);
-    await db.query("update settings set igc_small = 9000");
-    const [{ t: t2 }] = await as(ADMIN, "select all_in_cost('3bed', false) as t");
-    expect(Number(t2)).toBe(257240 + 9000);
-    await db.query("update settings set igc_small = null");
+    expect(Number(t)).toBeCloseTo(190000 + 4000 + 537 + 29400 + 19565.64, 2);
+    const [{ w }] = await as(ADMIN, "select cost_breakdown('3bed', false, false, 'wastewater') ->> 'igc' as w");
+    expect(Number(w)).toBe(9782.82);
   });
-  it("is not callable anonymously; the public page gets the IPA tag", async () => {
+  it("Watercare charges can't be blank", async () => {
+    await expect(h.db.query("update settings set igc_small = null")).rejects.toThrow(/null/);
+  });
+  it("is not callable anonymously; the public page gets the tags, contact and running-cost settings", async () => {
     await expect(as(null, "select all_in_cost('3bed', false)")).rejects.toThrow(/permission/);
     const [{ s }] = await as(null, "select public_site('A1') as s");
     expect(s.ipa).toBe(false);
+    expect(s.watercare_services).toBe("both");
     expect(Number(s.settings.dc_per_hue_ipa)).toBe(49000);
+    expect(Number(s.settings.pim_fee)).toBe(537);
+    expect(Number(s.settings.letting_fee_pct)).toBe(0);
+    expect(Number(s.settings.pm_letting_fee_pct)).toBe(9.2);
+    expect(Number(s.settings.run_maintenance_week)).toBe(12);
   });
 });

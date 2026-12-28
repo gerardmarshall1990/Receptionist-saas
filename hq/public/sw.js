@@ -6,7 +6,7 @@ const VERSION = "hq-v1";
 const PAGES = "pages-" + VERSION, STATIC = "static-" + VERSION, TILES = "tiles-" + VERSION;
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(PAGES).then((c) => c.addAll(["/closer", "/closer/leads", "/closer/visits"]).catch(() => {})));
+  e.waitUntil(caches.open(PAGES).then((c) => c.addAll(["/closer", "/closer/leads", "/closer/visits", "/closer/today"]).catch(() => {})));
   self.skipWaiting();
 });
 self.addEventListener("activate", (e) => {

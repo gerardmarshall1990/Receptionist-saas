@@ -23,10 +23,10 @@ export function ProductCards({ n, settings }: { n: SiteNumbers; settings: Settin
   );
 }
 
-export default function HoverCard({ p, x, y, address, settings }: { p: MapPoint; x: number; y: number; address?: string; settings: Settings }) {
+export default function HoverCard({ p, x, y, address, settings, score }: { p: MapPoint; x: number; y: number; address?: string; settings: Settings; score?: number }) {
   const n = siteNumbers({
     fits_3bed: p.fits3, fits_2bed: p.fits2, crane_needed_3bed: p.crane3, crane_needed_2bed: p.crane2,
-    rent_3bed_median: p.rent3, rent_2bed_median: p.rent2, ipa: p.ipa,
+    rent_3bed_median: p.rent3, rent_2bed_median: p.rent2, ipa: p.ipa, watercare_services: p.services,
   }, settings);
   const left = Math.min(x + 16, (typeof window !== "undefined" ? window.innerWidth : 1200) - 354);
   const top = Math.min(y + 12, (typeof window !== "undefined" ? window.innerHeight : 800) - 200);
@@ -41,7 +41,10 @@ export default function HoverCard({ p, x, y, address, settings }: { p: MapPoint;
         {p.suburb} · {p.m2.toLocaleString()} m²{(p.crane3 || p.crane2) && " · crane needed"}{p.dnk && " · do not knock"}
       </div>
       <ProductCards n={n} settings={settings} />
-      <div className="small muted">Per week · {settings.rate}% over {settings.term_years} yrs</div>
+      <div className="spread small">
+        <span className="muted">Per week · {settings.rate}% over {settings.term_years} yrs</span>
+        {score != null && <span><span className="muted">Deal score </span><b className="num">{score}/100</b></span>}
+      </div>
     </div>
   );
 }

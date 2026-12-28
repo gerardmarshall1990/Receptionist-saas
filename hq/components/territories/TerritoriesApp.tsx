@@ -177,7 +177,7 @@ export default function TerritoriesApp({ initialTerritories, closers, campaigns:
       <option value="">— Unassigned —</option>{closers.map((c) => <option key={c.id} value={c.id}>{c.name || c.email}</option>)}
     </select>);
   return (
-    <div style={{ display: "flex", height: "100vh" }}>
+    <div style={{ display: "flex", height: "calc(100vh - var(--hq-topbar, 0px))" }}>
       <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
         <TerritoryMap territories={tab === "trails" ? shown : mapTerritories} editingId={editing} drawing={drawing} onPolygon={onPolygon}
           trail={tab === "trails" ? trail : []} labels={labels}

@@ -1,7 +1,10 @@
 /** A5 mailers (front + back per site, design/offer/MailerFront + MailerBack), print-ready, with an A5 cover sheet per route. Addressed to "the homeowner" only. */
 import { nzd, signedNzd, type Product } from "../finance";
 import type { Settings } from "../types";
-import { DISCLAIMER, displayAddress, esc, htmlDoc, LOGO_SVG, logo, numbersFor, productArea, qrSvg, shortAddress, siteUrl, streetAddress, type OfferSite } from "./common";
+import {
+  aboutMonth, bedroom, contactInfo, DISCLAIMER, displayAddress, esc, htmlDoc, LOGO_SVG, logo, numbersFor, nw, productArea, qrSvg, shortAddress,
+  siteUrl, streetAddress, VALUE_COPY, weekMonth, type OfferSite,
+} from "./common";
 import { sitePlanSvg } from "./sitePlan";
 
 export const MAILER_COPY = {
@@ -21,13 +24,16 @@ html,body{background:#F7F4EE}
 .front .hd{padding:36px 44px 0;display:flex;flex-direction:column;gap:14px;position:relative;z-index:1}
 .front .to{font-size:15px;color:#CFE3D8}
 .front .addr{font-size:24px;font-weight:700;line-height:1.2}
-.front h1{margin-top:8px;font-size:60px;line-height:1;font-weight:800;letter-spacing:-2px}
+.front h1{margin-top:6px;font-size:52px;line-height:1;font-weight:800;letter-spacing:-1.8px}
 .front .cards{margin:28px 44px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;position:relative;z-index:1}
 .front .cards>div{border-radius:14px;padding:18px;color:#14231C}
-.front .cards .l{font-size:13px}
+.front .cards>div{display:flex;flex-direction:column}
+.front .cards .l{font-size:13px;line-height:1.3;min-height:34px}
+.front .cards .m{font-size:13px;font-weight:600}
 .front .cards .v{font-size:40px;font-weight:800;letter-spacing:-1px;white-space:nowrap}
 .front .cards .v span{font-size:16px;letter-spacing:0}
-.front .blurb{margin:16px 44px 0;font-size:15px;line-height:1.5;color:#E4EEE8;position:relative;z-index:1}
+.front .blurb{margin:18px 44px 0;font-size:13.5px;line-height:1.45;color:#E4EEE8;position:relative;z-index:1}
+.front .blurb b{display:block;font-size:19px;line-height:1.2;font-weight:800;color:#F7F4EE;margin-bottom:6px;letter-spacing:-.2px}
 .front .art{position:absolute;left:0;bottom:64px}
 .front .bot{position:absolute;left:0;right:0;bottom:0;height:64px;background:#173D2E;display:flex;align-items:center;justify-content:space-between;padding:0 44px;font-size:12px;color:#CFE3D8}
 .back .hd{padding:34px 40px 0;display:flex;flex-direction:column;gap:12px}
@@ -38,9 +44,10 @@ html,body{background:#F7F4EE}
 .back table{width:100%;border-collapse:collapse;font-size:14px}
 .back th{font-weight:600;padding:6px 0;color:#4A5A52;text-align:right;border-bottom:2px solid #1F4D3A}
 .back th:first-child{text-align:left}
-.back td{padding:7px 0;border-bottom:1px solid #E2DCD0;text-align:right;font-weight:700;width:110px}
-.back td:first-child{text-align:left;font-weight:400;width:auto}
-.back tr:last-child td{border-bottom:0;font-weight:800}
+.back td{padding:5px 0;border-bottom:1px solid #E2DCD0;text-align:right;font-weight:700;width:110px;white-space:nowrap}
+.back td:first-child{text-align:left;font-weight:400;width:auto;white-space:normal}
+.back tr.b td{font-weight:800}
+.back tr:last-child td{border-bottom:0}
 .back .cta{margin-top:auto;background:#1F4D3A;color:#F7F4EE;padding:22px 40px;display:flex;gap:22px;align-items:center}
 .back .qr{flex:none;width:112px;height:112px;background:#F7F4EE;border-radius:10px;display:flex;align-items:center;justify-content:center}
 .back .fine{background:#173D2E;color:#CFE3D8;padding:10px 40px 14px;font-size:11.5px;line-height:1.4}
@@ -71,8 +78,8 @@ async function front(s: OfferSite, settings: Settings) {
   const addr = displayAddress(s);
   const addrSize = addr.length <= 34 ? 24 : 20;
   const right = v.surplus != null && v.surplus > 0
-    ? `<div style="background:#F2694B"><div class="l">Left after repayments</div><div class="v" style="font-size:${signedNzd(v.surplus).length > 5 ? 34 : 40}px">${signedNzd(v.surplus)}<span>/wk</span></div></div>`
-    : `<div style="background:#F2694B"><div class="l">Likely rent</div><div class="v">${v.rent == null ? "—" : `${nzd(v.rent)}<span>/wk</span>`}</div></div>`;
+    ? `<div style="background:#F2694B"><div class="l">Left after repayments, before running costs</div><div class="v" style="font-size:${signedNzd(v.surplus).length > 5 ? 34 : 40}px">${signedNzd(v.surplus)}<span>/wk</span></div><div class="m">${esc(aboutMonth(v.surplus))}</div></div>`
+    : `<div style="background:#F2694B"><div class="l">Likely rent, ${nw(`${beds(best)}-bed`)}</div><div class="v">${v.rent == null ? "—" : `${nzd(v.rent)}<span>/wk</span>`}</div>${v.rent == null ? "" : `<div class="m">${esc(aboutMonth(v.rent))}</div>`}</div>`;
   return `<section class="page front">
     <div class="top">${logo({ light: true, size: 18 })}</div>
     <div class="hd">
@@ -81,12 +88,12 @@ async function front(s: OfferSite, settings: Settings) {
       <h1>${esc(MAILER_COPY.frontHeadline)}</h1>
     </div>
     <div class="cards">
-      <div style="background:#F7F4EE"><div class="l" style="color:#4A5A52">Upfront</div><div class="v" style="color:#1F4D3A">$0</div></div>
+      <div style="background:#F7F4EE"><div class="l" style="color:#4A5A52">Upfront from you</div><div class="v" style="color:#1F4D3A">$0</div><div class="m" style="color:#4A5A52">Fits a ${nw(bedroom(best))} home</div></div>
       ${right}
     </div>
-    <div class="blurb">A ${beds(best)}-bedroom home behind yours can lift your property's value and earns rent that ${v.surplus != null && v.surplus > 0 ? "covers" : "goes towards"} the loan. Your site plan is on the back.</div>
+    <div class="blurb"><b>${esc(VALUE_COPY.headline)}</b>${esc(VALUE_COPY.line)}</div>
     ${FRONT_ART}
-    <div class="bot"><div>${esc(MAILER_COPY.frontFoot)}</div><div>Estimates only</div></div>
+    <div class="bot"><div>${esc(MAILER_COPY.frontFoot)}</div><div>Estimates only. Not a valuation.</div></div>
   </section>`;
 }
 
@@ -95,41 +102,42 @@ async function back(s: OfferSite, settings: Settings) {
   const best: Product = n.best ?? (s.fits_3bed ? "3bed" : "2bed");
   const fit = (["3bed", "2bed"] as const).filter((k) => n[k].fits);
   const opts: Product[] = fit.length ? fit : [best];
-  const plan = sitePlanSvg(s.plan, { product: best, width: 640, height: 300, mode: "mailer", street: "Street", flatTitle: `New ${beds(best)}-bed`, flatDetail: `${productArea(best, settings)} m²` });
+  const plan = sitePlanSvg(s.plan, { product: best, width: 640, height: 280, mode: "mailer", street: "Street", flatTitle: `New ${beds(best)}-bed`, flatDetail: `${productArea(best, settings)} m²` });
   const cell = (v: string, colour?: string) => `<td${colour ? ` style="color:${colour}"` : ""}>${v}</td>`;
-  const left = (k: Product) => cell(n[k].surplus == null ? "—" : signedNzd(n[k].surplus), k === n.best ? "#C94E33" : "#1F4D3A");
+  const signed = (k: Product, v: number | null) => cell(v == null ? "—" : signedNzd(v), k === n.best ? "#C94E33" : "#1F4D3A");
   const k$ = (v: number) => `$${Math.round(v / 1000)}k`;
-  const allIn = opts.map((k) => `${k$(n[k].allIn)} (${beds(k)}-bed)`).join(" or ");
-  const phone = (settings.contact_phone ?? "").trim();
-  const notIncl = ["Rates", "insurance", "upkeep",
-    ...(opts.some((k) => n[k].costs.dc === 0) ? ["council contributions"] : []),
-    ...(opts.some((k) => n[k].costs.igc == null) ? ["the Watercare connection charge"] : [])];
-  const notInclText = `${notIncl.slice(0, -1).join(", ")} and ${notIncl[notIncl.length - 1]} not included.`;
+  const allIn = opts.map((k) => `${k$(n[k].allIn)} (${nw(`${beds(k)}-bed`)})`).join(" or ");
+  const c = contactInfo(s, settings);
+  const contact = [c.phone ? `Call ${nw(c.phone)}` : "", c.web ? nw(c.web) : ""].filter(Boolean).join(" · ");
   return `<section class="page back">
     <div class="hd">
       <div class="k">${esc(MAILER_COPY.backKicker)}</div>
       <div class="t">Here's where it goes at ${esc(streetAddress(s))}.</div>
       <div class="plan">${plan}</div>
     </div>
-    <div style="padding:16px 40px 0">
+    <div style="padding:12px 40px 0">
       <table>
-        <thead><tr><th>Per week</th>${opts.map((k) => `<th>${beds(k)}-bed</th>`).join("")}</tr></thead>
+        <thead><tr><th>Per week</th>${opts.map((k) => `<th>${nw(`${beds(k)}-bed`)}</th>`).join("")}</tr></thead>
         <tbody>
           <tr><td>Local rent</td>${opts.map((k) => cell(nzd(n[k].rent))).join("")}</tr>
           <tr><td>Loan repayment</td>${opts.map((k) => cell(nzd(n[k].repayment))).join("")}</tr>
-          <tr><td style="font-weight:800;color:#1F4D3A">Left over</td>${opts.map(left).join("")}</tr>
+          <tr class="b"><td style="color:#1F4D3A">Left after repayments</td>${opts.map((k) => signed(k, n[k].surplus)).join("")}</tr>
+          <tr><td>Typical running costs</td>${opts.map((k) => cell(n[k].running ? nzd(n[k].running.total) : "—")).join("")}</tr>
+          <tr class="b"><td style="color:#1F4D3A">Left after running costs</td>${opts.map((k) => signed(k, n[k].net)).join("")}</tr>
         </tbody>
       </table>
-      <div style="font-size:12px;color:#4A5A52;margin-top:6px">All-in ${allIn}, $0 upfront, ${settings.rate}% over ${settings.term_years} years.</div>
+      <div style="font-size:12px;color:#4A5A52;margin-top:6px">All-in ${allIn} including site works and council and Watercare charges. $0 upfront, ${esc(`${settings.rate}% over ${settings.term_years} years`)}.</div>
     </div>
     <div class="cta">
       <div class="qr">${await qrSvg(siteUrl(s.site_id), 92)}</div>
-      <div style="display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;flex-direction:column;gap:5px">
         <div style="font-size:22px;font-weight:800;line-height:1.15">${esc(MAILER_COPY.backCta)}</div>
-        <div style="font-size:14px;line-height:1.45">${phone ? `Or call ${esc(phone)}. ` : ""}No obligation.</div>
+        ${contact ? `<div style="font-size:15px;font-weight:800">${contact}</div>` : ""}
+        ${c.closer ? `<div style="font-size:14px">${esc(c.closer)}</div>` : ""}
+        <div style="font-size:13px;opacity:.85">No obligation.</div>
       </div>
     </div>
-    <div class="fine">${esc(DISCLAIMER)} ${esc(notInclText)}</div>
+    <div class="fine">${esc(DISCLAIMER)} Your lender and adviser confirm the final figures.</div>
   </section>`;
 }
 

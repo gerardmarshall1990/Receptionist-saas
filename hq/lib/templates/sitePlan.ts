@@ -58,6 +58,14 @@ function nearest(r1: XY[], r2: XY[]): { a: XY; b: XY; d: number } {
   test(r2, r1, true);
   return best;
 }
+function closestOnRing(p: XY, q: XY[]): XY {
+  let best: XY = q[0], bd = Infinity;
+  for (let i = 0; i < q.length; i++) { const c = closestOnSeg(p, q[i], q[(i + 1) % q.length]); const d = len(sub(p, c)); if (d < bd) { bd = d; best = c; } }
+  return best;
+}
+function closestOnBox(p: XY, b: { x0: number; x1: number; y0: number; y1: number }): XY {
+  return [Math.max(b.x0, Math.min(b.x1, p[0])), Math.max(b.y0, Math.min(b.y1, p[1]))];
+}
 function insideRing(p: XY, r: XY[]): boolean {
   const q = ringPts(r);
   let c = false;
@@ -151,78 +159,140 @@ export function sitePlanSvg(plan: SitePlan | null | undefined, o: SitePlanOption
   out.push(`</g>`);
   if (fp) out.push(`<path d="${path(fp)}" fill="${C.coral}" stroke="${C.coralEdge}" stroke-width="2" stroke-linejoin="round"/>`);
 
-  const halo = `stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round" paint-order="stroke"`;
-  const taken: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  // Every label is drawn once (copy-and-paste reads normally): a soft background box behind the text instead of a
+  // stroked halo copy. Labels outside a shape are kept inside the section outline where there is room.
+  type Box = { x0: number; x1: number; y0: number; y1: number };
+  const scrParcel = ringPts(parcel).map(T);
+  const taken: Box[] = [];
+  const tw = (t: string, size: number, bold: boolean) => t.length * size * (bold ? 0.6 : 0.54);
+  const overlaps = (b: Box, list: Box[]) => list.some((t) => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0);
+  const inParcel = (b: Box) => ([[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1], [(b.x0 + b.x1) / 2, b.y0], [(b.x0 + b.x1) / 2, b.y1]] as XY[]).every((p) => insideRing(p, scrParcel));
+  const inDrawing = (b: Box) => b.x0 >= 2 && b.x1 <= W - 2 && b.y0 >= 2 && b.y1 <= H - (offer ? 48 : 30);
+  /** first candidate inside the section and clear of other things, then clear only, then the first one */
+  const pick = (cands: Box[], avoid: Box[]) =>
+    cands.find((b) => inParcel(b) && inDrawing(b) && !overlaps(b, avoid))
+    ?? cands.find((b) => inDrawing(b) && !overlaps(b, avoid))
+    ?? cands.find((b) => inParcel(b) && inDrawing(b))
+    ?? cands[0];
+  const bg = (b: Box) => `<rect x="${f1(b.x0)}" y="${f1(b.y0)}" width="${f1(b.x1 - b.x0)}" height="${f1(b.y1 - b.y0)}" rx="3" fill="#FFFFFF" fill-opacity="0.88"/>`;
+  const obstacles = [fp, house].filter((r): r is XY[] => !!r).map(bbox);
+
+  /** a one-line label in a box next to the point (mx, my), preferring the given sides */
+  function pointLabel(t: string, mx: number, my: number, horizontalFirst: boolean, extra: Box[] = []): string {
+    const w = tw(t, 10, false) + 8, h = 14;
+    const at = (cx: number, cy: number): Box => ({ x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 });
+    const above = [at(mx, my - h / 2 - 3), at(mx - w / 2 + 6, my - h / 2 - 3), at(mx + w / 2 - 6, my - h / 2 - 3)];
+    const below = [at(mx, my + h / 2 + 3), at(mx - w / 2 + 6, my + h / 2 + 3), at(mx + w / 2 - 6, my + h / 2 + 3)];
+    const right = [at(mx + w / 2 + 5, my), at(mx + w / 2 + 5, my - h), at(mx + w / 2 + 5, my + h)];
+    const left = [at(mx - w / 2 - 5, my), at(mx - w / 2 - 5, my - h), at(mx - w / 2 - 5, my + h)];
+    const cands = horizontalFirst ? [...above, ...below, ...right, ...left] : [...right, ...left, ...above, ...below];
+    const b = pick(cands, [...taken, ...obstacles, ...extra]);
+    taken.push(b);
+    return `${bg(b)}<text x="${f1((b.x0 + b.x1) / 2)}" y="${f1(b.y0 + 10.5)}" font-size="10" fill="${C.green}" text-anchor="middle" ${FONT}>${esc(t)}</text>`;
+  }
+
   // dimension lines (offer only): flat to nearest boundary, flat to the house
+  const lineLabels: string[] = [];
   if (offer && fp) {
     const nb = nearest(fp, parcel);
     const a = T(nb.a), b = T(nb.b);
     const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, px = -dy / L * 5, py = dx / L * 5;
     out.push(`<path d="M${f1(a[0])} ${f1(a[1])} L${f1(b[0])} ${f1(b[1])}" stroke="${C.green}" stroke-width="1.2"/>`);
     out.push(`<path d="M${f1(a[0] + px)} ${f1(a[1] + py)} L${f1(a[0] - px)} ${f1(a[1] - py)} M${f1(b[0] + px)} ${f1(b[1] + py)} L${f1(b[0] - px)} ${f1(b[1] - py)}" stroke="${C.green}" stroke-width="1.2"/>`);
-    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-    const lbl = `${nb.d.toFixed(1)} m`;
-    // put the label on the outside of the line, away from the flat
-    const fcs = T(centroid(fp));
-    const ux = mx - fcs[0], uy = my - fcs[1], ul = Math.hypot(ux, uy) || 1;
-    const lx = mx + (ux / ul) * 4 + (Math.abs(dx) > Math.abs(dy) ? 0 : (ux > 0 ? 18 : -18)), ly = my + (Math.abs(dx) > Math.abs(dy) ? -7 : 4);
-    out.push(`<text x="${f1(lx)}" y="${f1(ly)}" font-size="10" fill="${C.green}" text-anchor="middle" ${halo} ${FONT}>${lbl}</text>`);
-    taken.push({ x0: lx - 16, x1: lx + 16, y0: ly - 10, y1: ly + 2 });
+    lineLabels.push(pointLabel(`${nb.d.toFixed(1)} m to boundary`, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(dx) > Math.abs(dy)));
     if (house) {
       const nh = nearest(fp, house);
       if (nh.d >= 2) {
         const p = T(nh.a), q = T(nh.b);
         out.push(`<path d="M${f1(p[0])} ${f1(p[1])} L${f1(q[0])} ${f1(q[1])}" stroke="${C.green}" stroke-width="1" stroke-dasharray="3 3"/>`);
-        const hl = `${Math.floor(nh.d)} m from the house`;
         const segLen = Math.hypot(q[0] - p[0], q[1] - p[1]);
-        const hx = (p[0] + q[0]) / 2, hy = (p[1] + q[1]) / 2;
-        if (segLen > 60) {
-          out.push(`<text x="${f1(hx)}" y="${f1(hy - 6)}" font-size="10" fill="${C.green}" text-anchor="middle" ${halo} ${FONT}>${hl}</text>`);
-          taken.push({ x0: hx - 50, x1: hx + 50, y0: hy - 16, y1: hy - 4 });
-        }
+        if (segLen > 60) lineLabels.push(pointLabel(`${Math.floor(nh.d)} m from the house`, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1])));
       }
     }
   }
 
-  // labels: inside the shape when a text box fits within it, otherwise beside it with a halo
+  // labels: inside the shape when a text box fits within it, otherwise beside it (inside the section where possible)
   type Line = { t: string; size: number; bold: boolean; fill: string };
-  const tw = (t: string, size: number, bold: boolean) => t.length * size * (bold ? 0.6 : 0.54);
-  const dims = (lines: Line[]) => ({ w: Math.max(...lines.map((l) => tw(l.t, l.size, l.bold))) + 6, h: lines.reduce((a, l) => a + l.size * 1.3, 0) });
+  const dims = (lines: Line[]) => ({ w: Math.max(...lines.map((l) => tw(l.t, l.size, l.bold))) + 8, h: lines.reduce((a, l) => a + l.size * 1.3, 0) + 2 });
   function place(r: XY[], alts: Line[][]) {
     const bb = bbox(r);
     const scr = ringPts(r).map(T);
     const c = T(centroid(r));
-    let lines = alts[0], x = c[0], y = 0, inside = false;
     for (const alt of alts) {
       const { w, h } = dims(alt);
       const corners: XY[] = [[c[0] - w / 2, c[1] - h / 2], [c[0] + w / 2, c[1] - h / 2], [c[0] - w / 2, c[1] + h / 2], [c[0] + w / 2, c[1] + h / 2]];
-      if (corners.every((p) => insideRing(p, scr))) { lines = alt; y = c[1] - h / 2; inside = true; break; }
+      if (corners.every((p) => insideRing(p, scr))) return draw(alt, { x0: c[0] - w / 2, x1: c[0] + w / 2, y0: c[1] - h / 2, y1: c[1] + h / 2 }, true);
     }
-    const { w, h } = dims(lines);
-    if (!inside) {
-      const cands: [number, number][] = [[c[0], bb.y1 + 4], [c[0], bb.y0 - h - 4], [bb.x1 + w / 2 + 6, c[1] - h / 2], [bb.x0 - w / 2 - 6, c[1] - h / 2]];
-      const ok = (cx: number, cy: number) => cx - w / 2 >= 2 && cx + w / 2 <= W - 2 && cy >= 2 && cy + h <= H - (offer ? 48 : 30)
-        && ![...taken, ...obstacles].some((t) => cx - w / 2 < t.x1 && cx + w / 2 > t.x0 && cy < t.y1 && cy + h > t.y0);
-      [x, y] = cands.find(([cx, cy]) => ok(cx, cy)) ?? cands[0];
+    // outside the shape: try every size, nearest side first, inside the section outline
+    const cands: { lines: Line[]; b: Box }[] = [];
+    for (const alt of alts) {
+      const { w, h } = dims(alt);
+      const mk = (cx: number, y0: number) => ({ lines: alt, b: { x0: cx - w / 2, x1: cx + w / 2, y0, y1: y0 + h } });
+      for (const dxs of [0, -0.25, 0.25]) {
+        const cx = c[0] + dxs * (bb.x1 - bb.x0);
+        cands.push(mk(cx, bb.y1 + 4), mk(cx, bb.y0 - h - 4));
+      }
+      for (const dys of [0, -0.3, 0.3]) {
+        const cy = c[1] + dys * (bb.y1 - bb.y0) - h / 2;
+        cands.push(mk(bb.x1 + w / 2 + 6, cy), mk(bb.x0 - w / 2 - 6, cy));
+      }
     }
-    taken.push({ x0: x - w / 2, x1: x + w / 2, y0: y, y1: y + h });
-    let yy = y;
-    return lines.map((l) => { yy += l.size * 1.15; const el = `<text x="${f1(x)}" y="${f1(yy)}" font-size="${l.size}" font-weight="${l.bold ? 800 : 400}" fill="${inside ? l.fill : (l.bold ? C.ink : C.ink2)}" text-anchor="middle" ${inside ? "" : halo} ${FONT}>${esc(l.t)}</text>`; yy += l.size * 0.15; return el; }).join("");
+    const avoid = [...taken, ...obstacles];
+    const beside = cands.find((k) => inParcel(k.b) && inDrawing(k.b) && !overlaps(k.b, avoid));
+    if (beside) return draw(beside.lines, beside.b, false);
+    // no room beside it: anywhere in the section clear of buildings and labels, nearest first, with a leader line
+    const solid = [fp, house].filter((q): q is XY[] => !!q).map((q) => ringPts(q).map(T));
+    const clear = (b: Box) => {
+      for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) {
+        const pt: XY = [b.x0 + ((b.x1 - b.x0) * i) / 4, b.y0 + ((b.y1 - b.y0) * j) / 2];
+        if (solid.some((q) => insideRing(pt, q))) return false;
+      }
+      return !solid.some((q) => q.some((v) => v[0] > b.x0 && v[0] < b.x1 && v[1] > b.y0 && v[1] < b.y1)) && !overlaps(b, taken);
+    };
+    for (const alt of alts) {
+      const { w, h } = dims(alt);
+      let found: Box | null = null, bestD = Infinity;
+      for (let y = 2; y + h <= H - 2; y += 4) for (let x = 2; x + w <= W - 2; x += 4) {
+        const bx = { x0: x, x1: x + w, y0: y, y1: y + h };
+        const d = Math.hypot(x + w / 2 - c[0], y + h / 2 - c[1]);
+        if (d < bestD && inParcel(bx) && clear(bx)) { bestD = d; found = bx; }
+      }
+      if (found) {
+        const q = closestOnRing([(found.x0 + found.x1) / 2, (found.y0 + found.y1) / 2], scr);
+        const e = closestOnBox(q, found);
+        return `<path d="M${f1(e[0])} ${f1(e[1])} L${f1(q[0])} ${f1(q[1])}" stroke="${C.ink2}" stroke-width="1"/>` + draw(alt, found, false);
+      }
+    }
+    const last = cands.find((k) => inDrawing(k.b) && !overlaps(k.b, avoid)) ?? cands[0];
+    return draw(last.lines, last.b, false);
   }
-  const obstacles = [fp, house].filter((r): r is XY[] => !!r).map(bbox);
+  function draw(lines: Line[], b: Box, inside: boolean) {
+    taken.push(b);
+    const x = (b.x0 + b.x1) / 2;
+    let yy = b.y0 + 1;
+    const texts = lines.map((l) => { yy += l.size * 1.15; const el = `<text x="${f1(x)}" y="${f1(yy)}" font-size="${f1(l.size)}" font-weight="${l.bold ? 800 : 400}" fill="${inside ? l.fill : (l.bold ? C.ink : C.ink2)}" text-anchor="middle" ${FONT}>${esc(l.t)}</text>`; yy += l.size * 0.15; return el; }).join("");
+    return (inside ? "" : bg(b)) + texts;
+  }
   const big = offer ? 1 : 1.45;
   if (fp) {
     const title: Line = { t: o.flatTitle, size: 13 * big, bold: true, fill: C.ink };
     const det = o.flatDetail.split(" · ").map((t) => ({ t, size: 11 * big * (offer ? 1 : 0.9), bold: false, fill: C.ink }));
-    const small = (l: Line): Line => ({ ...l, size: l.size * 0.85 });
-    out.push(place(fp, [[title, { ...det[0], t: o.flatDetail }], [title, ...det], [small(title), ...det.map(small)]]));
+    // "New" / "3-bed" on two lines fits a narrow footprint
+    const words = o.flatTitle.split(" ").map((t) => ({ ...title, t }));
+    const alts: Line[][] = [];
+    for (const k of [1, 0.85, 0.72]) {
+      const sc = (l: Line): Line => ({ ...l, size: l.size * k });
+      alts.push([sc(title), sc({ ...det[0], t: o.flatDetail })], [sc(title), ...det.map(sc)], [...words.map(sc), ...det.map(sc)]);
+    }
+    out.push(place(fp, alts));
   }
   if (house) {
     const lines: Line[] = offer
       ? [{ t: "Main house", size: 14, bold: true, fill: C.ink }, { t: "stays as is", size: 11, bold: false, fill: C.ink2 }]
       : [{ t: "Your house", size: 20, bold: true, fill: C.ink }];
-    out.push(place(house, [lines, lines.map((l) => ({ ...l, size: l.size * 0.8 }))]));
+    out.push(place(house, [lines, lines.map((l) => ({ ...l, size: l.size * 0.8 })), lines.map((l) => ({ ...l, size: l.size * 0.65 }))]));
   }
+  out.push(...lineLabels);
 
   if (offer) {
     // north arrow, rotated with the drawing

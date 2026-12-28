@@ -1,11 +1,12 @@
 import QRCode from "qrcode";
-import { productLabel, siteNumbers, type SiteNumbers } from "../finance";
+import { flatRent, monthly, nzd, productLabel, signedNzd, siteNumbers, type CostBreakdown, type SiteNumbers } from "../finance";
 import type { SitePlan } from "../plan";
 import type { Settings } from "../types";
 
 export interface OfferSite {
   site_id: string; address: string; suburb: string; site_m2: number; sa2: string | null; tier?: string;
   ipa?: boolean | null; ipa_area?: string | null;
+  watercare_services?: string | null; assigned_closer?: string | null; closer_name?: string | null; bonds_3bed?: number | null; bonds_2bed?: number | null;
   fits_3bed: boolean; fits_2bed: boolean; crane_needed_3bed: boolean | null; crane_needed_2bed: boolean | null;
   rent_3bed_median: number | null; rent_2bed_median: number | null; rent_3bed_source: string | null; rent_2bed_source: string | null;
   rent_3bed_lq?: number | null; rent_3bed_uq?: number | null; rent_2bed_lq?: number | null; rent_2bed_uq?: number | null;
@@ -102,6 +103,63 @@ export function listJoin(items: string[]): string {
   return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
 }
 
+/** keeps "3-bedroom", "2-bed" and similar on one line (escaped) */
+export const nw = (t: string) => `<span class="nw">${esc(t)}</span>`;
+/** "3-bedroom" / "2-bedroom" */
+export const bedroom = (p: "3bed" | "2bed") => `${p === "3bed" ? "3" : "2"}-bedroom`;
+
+/** "+$202/wk" and "+$880/mo": a weekly figure and its monthly equivalent (weekly x 52 / 12, nearest $10). */
+export const weekMonth = (weekly: number | null | undefined, signed = false): { wk: string; mo: string } => {
+  if (weekly == null || Number.isNaN(weekly)) return { wk: "—", mo: "—" };
+  const f = signed ? signedNzd : nzd;
+  return { wk: `${f(weekly)}/wk`, mo: `${f(monthly(weekly))}/mo` };
+};
+/** "about $880 a month" */
+export const aboutMonth = (weekly: number | null | undefined) => (weekly == null ? "" : `about ${nzd(monthly(weekly))} a month`);
+
+/** Watercare line label, naming the single service when the site connects to only one. */
+export function watercareLabel(s: Pick<OfferSite, "watercare_services">, c: Pick<CostBreakdown, "singleService">): string {
+  if (!c.singleService) return "Watercare connection charge";
+  return `Watercare connection charge (${s.watercare_services === "wastewater" ? "wastewater" : "water"} only)`;
+}
+
+/** "rates $20, insurance $25, upkeep $12 a week, self-managed, 2 empty weeks a year" from Settings. */
+export function runningNote(settings: Settings): string {
+  const parts = [
+    `rates ${nzd(Number(settings.run_rates_week ?? 0))}`,
+    `insurance ${nzd(Number(settings.run_insurance_week ?? 0))}`,
+    `upkeep ${nzd(Number(settings.run_maintenance_week ?? 0))} a week`,
+    Number(settings.letting_fee_pct ?? 0) > 0 ? `letting fee ${Number(settings.letting_fee_pct)}% of rent` : "self-managed",
+    `${Number(settings.vacancy_weeks ?? 0)} empty weeks a year`,
+  ];
+  return parts.join(", ");
+}
+/** "" at 100%, else "Rent shown at 90% of the local median for a house of the same size." */
+export function rentFactorNote(settings: Settings): string {
+  const f = Number(settings.rent_factor_pct ?? 100);
+  return f === 100 ? "" : `Rent shown at ${f}% of the local median for a house with the same bedrooms.`;
+}
+
+/** Value message (offer page 4, mailer front, public page). No dollar figures, nothing tied to build cost. */
+export const VALUE_COPY = {
+  headline: "Two homes + an income. Worth more than a house on its own.",
+  line: "A section with a second home and a rental income appeals to families wanting room for parents or adult kids, and to investors wanting income.",
+};
+
+/** "$636–710": the local lower-upper quartile rent, after the granny flat rent factor; null when unknown. */
+export function flatRentRange(s: OfferSite, p: "3bed" | "2bed", settings: Settings): string | null {
+  const lq = flatRent(p === "3bed" ? s.rent_3bed_lq : s.rent_2bed_lq, settings), uq = flatRent(p === "3bed" ? s.rent_3bed_uq : s.rent_2bed_uq, settings);
+  return lq == null || uq == null ? null : `${nzd(lq)}–${Math.round(uq).toLocaleString("en-NZ")}`;
+}
+
+/** "plusonehomes.co.nz" from "https://plusonehomes.co.nz/" */
+export const shortWeb = (url: string | null | undefined) => (url ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+/** Contact details from Settings and the site's closer; each empty when not set. */
+export function contactInfo(s: Pick<OfferSite, "closer_name" | "assigned_closer">, settings: Pick<Settings, "contact_phone" | "website">) {
+  const closer = (s.closer_name ?? "").trim();
+  return { phone: (settings.contact_phone ?? "").trim(), web: shortWeb(settings.website), closer: closer ? `Your local contact: ${closer}` : "" };
+}
+
 export function numbersFor(s: OfferSite, settings: Settings): SiteNumbers {
   return siteNumbers(s, settings);
 }
@@ -117,6 +175,7 @@ html,body{font-family:"Plus Jakarta Sans",Arial,sans-serif;color:var(--ink);-web
 .num{font-variant-numeric:tabular-nums}
 .best-tag{display:inline-block;background:var(--coral);color:#fff;font-size:9pt;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:99px}
 .disclaimer{font-size:7.5pt;color:var(--ink3)}
+.nw{white-space:nowrap}
 .logo{white-space:nowrap;flex:none}
 .logo .mark{flex:none}
 `;

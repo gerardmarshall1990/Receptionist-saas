@@ -8,7 +8,10 @@ export interface Profile {
 export interface Settings extends FinanceSettings {
   id: 1; our_fee: number;
   gfa_3bed: number; gfa_2bed: number; small_unit_max_m2: number; dc_per_hue_normal: number; dc_per_hue_ipa: number;
-  hue_factor_small: number; hue_factor_large: number; igc_small: number | null; igc_large: number | null; contact_phone: string; website: string; overdue_hours: number; closer_route_size: number;
+  hue_factor_small: number; hue_factor_large: number; igc_small: number; igc_large: number; igc_single_service_share: number; pim_fee: number;
+  run_rates_week: number; run_insurance_week: number; run_maintenance_week: number; letting_fee_pct: number; pm_letting_fee_pct: number; vacancy_weeks: number; rent_factor_pct: number;
+  score_w_net: number; score_w_crane: number; score_w_ipa: number; score_w_size: number; score_w_rent: number;
+  score_net_lo: number; score_net_hi: number; score_size_lo: number; score_size_hi: number; score_bonds_full: number; contact_phone: string; website: string; overdue_hours: number; closer_route_size: number;
   updated_at: string;
 }
 export interface Campaign { id: string; name: string; tier: string; area: string | null; start_date: string | null; end_date: string | null; target_sales: number }
@@ -20,10 +23,10 @@ export const ACTIVITY_TYPES = [
   "lead", "visit_booked", "signed", "admin_note",
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
-export const ACTIVITY_LABEL: Record<ActivityType, string> = {
+export const ACTIVITY_LABEL: Record<ActivityType | "override", string> = {
   flyer_delivered: "Flyer delivered", knocked: "Knocked · spoke", no_answer: "No answer", not_interested: "Not interested",
   renting_landlord_pack: "Renting · landlord pack", no_hawkers: "No hawkers", lead: "Lead", visit_booked: "Visit booked",
-  signed: "Signed", admin_note: "Admin note",
+  signed: "Signed", admin_note: "Admin note", override: "Override",
 };
 export const SITE_STATUSES = ["new", ...ACTIVITY_TYPES.filter((t) => t !== "admin_note")] as const;
 export const STATUS_LABEL: Record<string, string> = { new: "Not yet visited", ...ACTIVITY_LABEL };
@@ -45,7 +48,7 @@ export interface SiteRow {
   footprint_3bed: string | null; footprint_2bed: string | null; access_m_3bed: number | null; access_m_2bed: number | null;
   rent_3bed_median: number | null; rent_2bed_median: number | null; rent_3bed_source: string | null; rent_2bed_source: string | null;
   bonds_3bed: number | null; bonds_2bed: number | null; outline_classes: string | null;
-  ipa: boolean | null; ipa_area: string | null; ipa_source: string | null;
+  ipa: boolean | null; ipa_area: string | null; ipa_source: string | null; watercare_services: "both" | "water" | "wastewater"; tags: string[];
   territory_id: string | null; status: string; assigned_closer: string | null; last_activity_at: string | null;
   do_not_knock: boolean; has_lead: boolean; geomaps: string | null; satellite: string | null;
 }

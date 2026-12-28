@@ -63,3 +63,15 @@ Only the 3-bed was re-placed; every 2-bed result is unchanged. Combined, dedupli
 - 286 sites joined the list and 256 left; the 256 had no campaign history and were removed from HQ.
 - Investment Priority Area (PROVISIONAL, FDS joint priority areas): 3,665 sites. Mt Roskill 556/1,070, Tāmaki 511/427,
   Māngere 455/339, Westgate 93/197, Drury 4/7, Red Hills 1/5 (Tier 1/Tier 2).
+
+### 28 Dec 2026: 65 m² re-run confirmed
+
+- All six areas finished the 3-bed re-placement on 24 Dec (Henderson, West Auckland, North Shore, Central, East,
+  South), and the combined list above is final: **Tier 1 13,405, Tier 2 30,414** (43,819 sites).
+- The live HQ database matches it exactly: same per-area counts, 43,819 plans, and every 3-bed footprint is
+  6.0 × 10.8 m (none left at the old 70 m² sizes).
+- Caveat: `output/south_auckland_leads.csv.gz` (South's full output, every site including fails) is still the
+  21 Dec, pre-65 m² version. The 65 m² South file was too large to commit uncompressed and was lost when the
+  session's container was replaced. South's 65 m² Tier 1 and Tier 2 sites are in
+  `output/auckland_tier1_tier2_deduped.csv`, which is what HQ uses. Re-running South
+  (`rules`, `place --products 3bed`, `export`) regenerates the full file.

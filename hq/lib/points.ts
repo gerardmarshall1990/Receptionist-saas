@@ -1,8 +1,18 @@
+/**
+ * Map/list data: the compact map_points() payload, per-site numbers (finance + deal score), the extra
+ * per-site facts from site_lead_stats() / site_addresses(), and the filters that drive both the map and the list.
+ * Every filter lives in the URL (see FILTER_KEYS); the same applyFilters() feeds the map, the list, the summary
+ * bar and CSV export.
+ */
+import { monthly, siteNumbers, type FinanceSettings, type Product } from "./finance";
+import { dealScore, type DealScore, type ScoreSettings } from "./score";
+import { streetOf } from "./address";
+
 /** Compact map points from the map_points() RPC. */
 export interface MapPoint {
   id: string; lat: number; lng: number; tier: 1 | 2; status: string; territory: string | null; closer: string | null;
   area: string; suburb: string; fits3: boolean; crane3: boolean; crane2: boolean; hasLead: boolean; dnk: boolean;
-  last: number | null; m2: number; rent3: number | null; rent2: number | null; fits2: boolean; ipa: boolean;
+  last: number | null; m2: number; rent3: number | null; rent2: number | null; fits2: boolean; ipa: boolean; services: string; bonds3: number | null; bonds2: number | null; tags: string[];
 }
 
 export function parsePoints(raw: unknown[][]): MapPoint[] {
@@ -11,30 +21,186 @@ export function parsePoints(raw: unknown[][]): MapPoint[] {
     territory: (p[5] as string) ?? null, closer: (p[6] as string) ?? null, area: p[7] as string, suburb: p[8] as string,
     fits3: Boolean(p[9]), crane3: Boolean(p[10]), crane2: Boolean(p[11]), hasLead: Boolean(p[12]), dnk: Boolean(p[13]),
     last: p[14] == null ? null : Number(p[14]), m2: Number(p[15]), rent3: p[16] == null ? null : Number(p[16]),
-    rent2: p[17] == null ? null : Number(p[17]), fits2: p[18] == null ? true : Boolean(p[18]), ipa: Boolean(p[19]),
+    rent2: p[17] == null ? null : Number(p[17]), fits2: p[18] == null ? true : Boolean(p[18]), ipa: Boolean(p[19]), services: (p[20] as string) ?? "both", bonds3: p[21] == null ? null : Number(p[21]), bonds2: p[22] == null ? null : Number(p[22]), tags: (p[23] as string[]) ?? [],
   }));
 }
 
-export interface MapFilters {
-  q?: string; tier?: string; area?: string; suburb?: string; territory?: string; closer?: string; status?: string;
-  fits3?: string; crane?: string; from?: string; to?: string; lead?: string;
-}
-export const FILTER_KEYS: (keyof MapFilters)[] = ["tier", "area", "suburb", "territory", "closer", "status", "fits3", "crane", "from", "to", "lead"];
+// ---- per-site numbers -----------------------------------------------------------------------------------
 
-export function applyFilters(points: MapPoint[], f: MapFilters): MapPoint[] {
+/** The numbers the list, filters and summary use: the best option's figures (weekly unless noted). */
+export interface SiteMetrics {
+  best: Product | null;
+  net: number | null;      // left after running costs
+  surplus: number | null;  // left after repayments, before running costs
+  monthly: number | null;  // net x 52 / 12, rounded to $10
+  rent: number | null;
+  cost: number | null;     // all-in cost
+  crane: boolean;          // the best option needs a crane (no best option: either does)
+  score: number;
+  parts: DealScore["parts"];
+}
+
+/** Finance + deal score for every point, from the live Settings. Call once per (points, settings) and memoise. */
+export function computeMetrics(points: MapPoint[], settings: FinanceSettings & ScoreSettings): Map<string, SiteMetrics> {
+  const out = new Map<string, SiteMetrics>();
+  for (const p of points) {
+    const site = {
+      fits_3bed: p.fits3, fits_2bed: p.fits2, crane_needed_3bed: p.crane3, crane_needed_2bed: p.crane2,
+      rent_3bed_median: p.rent3, rent_2bed_median: p.rent2, ipa: p.ipa, watercare_services: p.services,
+      site_m2: p.m2, bonds_3bed: p.bonds3, bonds_2bed: p.bonds2,
+    };
+    const n = siteNumbers(site, settings);
+    const d = dealScore(site, settings, n);
+    const k: Product | null = n.best ?? (p.fits3 ? "3bed" : p.fits2 ? "2bed" : null);
+    const v = k ? n[k] : null;
+    out.set(p.id, {
+      best: n.best,
+      net: n.best ? v!.net : null,
+      surplus: n.best ? v!.surplus : null,
+      monthly: n.best && v!.net != null ? monthly(v!.net) : null,
+      rent: v?.rent ?? null,
+      cost: v ? v.allIn : null,
+      crane: v ? v.crane : p.crane3 || p.crane2,
+      score: d.score,
+      parts: d.parts,
+    });
+  }
+  return out;
+}
+
+// ---- extra per-site facts -------------------------------------------------------------------------------
+
+export interface SiteExtra { sources: string[]; leads: number; visits: number; signed: boolean; knocked: boolean }
+
+/** site_lead_stats(): [site_id, sources[], leads, visits, signed, knocked] for sites that have any. */
+export function parseExtras(raw: unknown[][]): Map<string, SiteExtra> {
+  return new Map(raw.map((r) => [r[0] as string, {
+    sources: (r[1] as string[]) ?? [], leads: Number(r[2]) || 0, visits: Number(r[3]) || 0, signed: Boolean(r[4]), knocked: Boolean(r[5]),
+  }]));
+}
+/** site_addresses(): [site_id, short address]. */
+export function parseAddresses(raw: unknown[][]): Map<string, string> {
+  return new Map(raw.map((r) => [r[0] as string, String(r[1] ?? "")]));
+}
+
+// ---- filters --------------------------------------------------------------------------------------------
+
+export interface MapFilters {
+  area?: string; suburb?: string; street?: string; tier?: string; best?: string; fits3?: string; fits2?: string;
+  crane?: string; ipa?: string; net_min?: string; net_max?: string; m2_min?: string; m2_max?: string;
+  rent_min?: string; rent_max?: string; cost_min?: string; cost_max?: string; status?: string; closer?: string;
+  territory?: string; source?: string; from?: string; to?: string; never?: string; dnk?: string; tags?: string;
+  /** older links: has a lead yes|no */
+  lead?: string;
+}
+/** URL keys, in display order. Multi-value keys are comma-separated. */
+export const FILTER_KEYS: (keyof MapFilters)[] = [
+  "area", "suburb", "street", "tier", "best", "fits3", "fits2", "crane", "ipa", "net_min", "net_max", "m2_min", "m2_max",
+  "rent_min", "rent_max", "cost_min", "cost_max", "status", "closer", "territory", "source", "from", "to", "never", "dnk", "tags", "lead",
+];
+export const MULTI_KEYS = new Set<keyof MapFilters>(["suburb", "status", "closer", "territory", "source", "tags"]);
+
+/** Filters from the query string (unknown keys ignored, empty values dropped, old "tier1" tier values normalised). */
+export function parseFilters(sp: URLSearchParams | Record<string, string | undefined>): MapFilters {
+  const get = (k: string) => (sp instanceof URLSearchParams ? sp.get(k) : sp[k]) ?? undefined;
+  const f: MapFilters = {};
+  for (const k of FILTER_KEYS) {
+    let v = get(k)?.trim();
+    if (!v) continue;
+    if (k === "tier") v = v.replace(/^tier/i, "");
+    if (MULTI_KEYS.has(k)) v = splitMulti(v).join(",");
+    if (v) f[k] = v;
+  }
+  return f;
+}
+/** Filters back to query params, in FILTER_KEYS order. */
+export function filtersToParams(f: MapFilters, into = new URLSearchParams()): URLSearchParams {
+  for (const k of FILTER_KEYS) if (f[k]) into.set(k, f[k] as string);
+  return into;
+}
+export function splitMulti(v: string | undefined): string[] {
+  return v ? v.split(",").map((s) => s.trim()).filter(Boolean) : [];
+}
+/** Number of active filters (a min/max pair counts once). */
+export function activeFilterCount(f: MapFilters): number {
+  const seen = new Set<string>();
+  for (const k of FILTER_KEYS) if (f[k]) seen.add(k.replace(/_(min|max)$/, ""));
+  if (f.from || f.to) { seen.delete("from"); seen.delete("to"); seen.add("dates"); }
+  return seen.size;
+}
+
+const yes = (v: string) => /^(yes|1|true|y)$/i.test(v);
+const numOr = (v: string | undefined) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
+
+export interface FilterContext {
+  metrics?: Map<string, SiteMetrics>;
+  extras?: Map<string, SiteExtra>;
+  addresses?: Map<string, string>;
+  /** territory id -> its closer, so the closer filter matches the effective closer (direct or via territory) */
+  territoryCloser?: Map<string, string | null>;
+}
+/** The site's closer: assigned directly, else its territory's closer. */
+export function effectiveCloser(p: MapPoint, ctx: FilterContext = {}): string | null {
+  return p.closer ?? (p.territory ? ctx.territoryCloser?.get(p.territory) ?? null : null);
+}
+
+/** Does the filter need the site addresses (street)? The caller loads them first. */
+export const needsAddresses = (f: MapFilters) => Boolean(f.street);
+
+export function applyFilters(points: MapPoint[], f: MapFilters, ctx: FilterContext = {}): MapPoint[] {
   const from = f.from ? Date.parse(f.from) / 1000 : null;
   const to = f.to ? Date.parse(f.to) / 1000 + 86400 : null;
-  const sub = f.suburb?.toLowerCase();
-  return points.filter((p) =>
-    (!f.tier || String(p.tier) === f.tier.replace("tier", "")) &&
-    (!f.area || p.area === f.area) &&
-    (!sub || p.suburb?.toLowerCase() === sub) &&
-    (!f.territory || (f.territory === "none" ? !p.territory : p.territory === f.territory)) &&
-    (!f.closer || (f.closer === "none" ? !p.closer : p.closer === f.closer)) &&
-    (!f.status || p.status === f.status) &&
-    (!f.fits3 || p.fits3 === (f.fits3 === "yes")) &&
-    (!f.crane || (p.crane3 || p.crane2) === (f.crane === "yes")) &&
-    (!f.lead || p.hasLead === (f.lead === "yes")) &&
-    (from == null || (p.last != null && p.last >= from)) &&
-    (to == null || (p.last != null && p.last < to)));
+  const lc = (a: string[]) => new Set(a.map((s) => s.toLowerCase()));
+  const suburbs = f.suburb ? lc(splitMulti(f.suburb)) : null;
+  const statuses = f.status ? new Set(splitMulti(f.status)) : null;
+  const closers = f.closer ? new Set(splitMulti(f.closer)) : null;
+  const terrs = f.territory ? new Set(splitMulti(f.territory)) : null;
+  const sources = f.source ? new Set(splitMulti(f.source)) : null;
+  const tags = f.tags ? lc(splitMulti(f.tags)) : null;
+  const street = f.street?.trim().toLowerCase() || null;
+  const tier = f.tier?.replace(/^tier/i, "");
+  const ranges = ([["net", "net"], ["rent", "rent"], ["cost", "cost"]] as const)
+    .map(([k, m]) => ({ m, lo: numOr(f[`${k}_min`]), hi: numOr(f[`${k}_max`]) }))
+    .filter((r) => r.lo != null || r.hi != null);
+  const m2lo = numOr(f.m2_min), m2hi = numOr(f.m2_max);
+  const needMetrics = ranges.length > 0 || f.best || f.crane;
+  return points.filter((p) => {
+    if (tier && String(p.tier) !== tier) return false;
+    if (f.area && p.area !== f.area) return false;
+    if (suburbs && !suburbs.has(p.suburb?.toLowerCase())) return false;
+    if (street) {
+      const a = ctx.addresses?.get(p.id);
+      if (!a || streetOf(a, p.suburb).toLowerCase() !== street) return false;
+    }
+    if (terrs && !terrs.has(p.territory ?? "none")) return false;
+    if (closers && !closers.has(effectiveCloser(p, ctx) ?? "none")) return false;
+    if (statuses && !statuses.has(p.status)) return false;
+    if (f.fits3 && p.fits3 !== yes(f.fits3)) return false;
+    if (f.fits2 && p.fits2 !== yes(f.fits2)) return false;
+    if (f.ipa && p.ipa !== yes(f.ipa)) return false;
+    if (f.dnk && p.dnk !== yes(f.dnk)) return false;
+    if (f.lead && p.hasLead !== yes(f.lead)) return false;
+    if (m2lo != null && p.m2 < m2lo) return false;
+    if (m2hi != null && p.m2 > m2hi) return false;
+    if (from != null && (p.last == null || p.last < from)) return false;
+    if (to != null && (p.last == null || p.last >= to)) return false;
+    if (tags && !p.tags.some((t) => tags.has(t.toLowerCase()))) return false;
+    if (sources || f.never) {
+      const x = ctx.extras?.get(p.id);
+      if (sources && !x?.sources.some((s) => sources.has(s))) return false;
+      if (f.never && yes(f.never) && x?.knocked) return false;
+    }
+    if (needMetrics) {
+      const m = ctx.metrics?.get(p.id);
+      if (f.crane && (m ? m.crane : p.crane3 || p.crane2) !== yes(f.crane)) return false;
+      if (f.best && m?.best !== f.best) return false;
+      for (const r of ranges) {
+        const v = m?.[r.m];
+        if (v == null) return false;
+        if (r.lo != null && v < r.lo) return false;
+        if (r.hi != null && v > r.hi) return false;
+      }
+    }
+    return true;
+  });
 }

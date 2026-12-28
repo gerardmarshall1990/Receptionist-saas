@@ -3,7 +3,8 @@ import { mergePdfs } from "./pdfMerge";
 import { nzMidnight } from "./time";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chunkRoutes, loadOfferSites, selectSiteIds, walkingOrder, type OfferSiteRow } from "./offerData";
-import { nearestNeighbourRoute } from "./route";
+import { dealRoute } from "./route";
+import { dealScore } from "./score";
 import { mailersHtml } from "./templates/mailer";
 import { offerHtml } from "./templates/offer";
 import { routeSheetHtml } from "./templates/routeSheet";
@@ -52,7 +53,7 @@ export async function planJob(sb: SupabaseClient, spec: CreateSpec, settings: Se
       : ((await sb.from("profiles").select("id,name").eq("id", spec.closer_id)).data ?? []);
     const units: Unit[] = [];
     for (const c of closers as { id: string; name: string }[]) {
-      const ids = await closerDay(sb, c.id, day, size);
+      const ids = await closerDay(sb, c.id, day, size, settings);
       if (ids.length) units.push({ name: c.name, subtitle: day, ids });
     }
     return { params: { label: `Route sheets · ${day}${closers.length === 1 ? " · " + (closers[0] as { name: string }).name : ""}`, units }, total: units.reduce((a, u) => a + u.ids.length, 0) };
@@ -67,7 +68,7 @@ export async function planJob(sb: SupabaseClient, spec: CreateSpec, settings: Se
   } else if (spec.source === "closer" && spec.closer_id) {
     const { data: c } = await sb.from("profiles").select("name").eq("id", spec.closer_id).single();
     const day = spec.day || new Date().toLocaleDateString("en-CA", { timeZone: "Pacific/Auckland" });
-    const ids = await closerDay(sb, spec.closer_id, day, size);
+    const ids = await closerDay(sb, spec.closer_id, day, size, settings);
     sites = await loadOfferSites(sb, ids, false);
     return { params: { label: `${spec.kind === "mailers" ? "Mailers" : "Offers"} · ${c?.name ?? "closer"} route ${day}`, units: spec.kind === "mailers" ? [{ name: `${c?.name ?? ""} · ${day}`, ids }] : ids.map((id) => ({ name: id, ids: [id] })) }, total: ids.length };
   } else if (spec.source === "batch" && spec.batch_id) {
@@ -88,7 +89,7 @@ export async function planJob(sb: SupabaseClient, spec: CreateSpec, settings: Se
 }
 
 /** A closer's stops for a day: what they actually did (in time order) for past days, else the next planned route. */
-async function closerDay(sb: SupabaseClient, closerId: string, day: string, size: number): Promise<string[]> {
+async function closerDay(sb: SupabaseClient, closerId: string, day: string, size: number, settings: Settings): Promise<string[]> {
   const start = nzMidnight(day), end = nzMidnight(new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10));
   const { data: acts } = await sb.from("activities").select("site_id,created_at").eq("closer_id", closerId).gte("created_at", start.toISOString()).lt("created_at", end.toISOString()).order("created_at");
   const done = Array.from(new Set((acts ?? []).map((a: { site_id: string }) => a.site_id)));
@@ -96,7 +97,7 @@ async function closerDay(sb: SupabaseClient, closerId: string, day: string, size
   if (done.length && day < today) return done;
   const left = (await selectSiteIds(sb, { closer_id: closerId, unknocked: true })).filter((s) => !done.includes(s.site_id));
   const startAt = left.length ? left.reduce((a, b) => (b.lon < a.lon ? b : a)) : null;
-  return [...done, ...nearestNeighbourRoute(left, startAt, Math.max(0, size - done.length)).map((s) => s.site_id)];
+  return [...done, ...dealRoute(left, startAt, Math.max(0, size - done.length), (s) => dealScore(s, settings).score).map((s) => s.site_id)];
 }
 
 /** Process the next slice of a claimed job. Returns true when the job is finished. */

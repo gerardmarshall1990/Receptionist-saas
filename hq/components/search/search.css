@@ -1,0 +1,47 @@
+/* Global search (components/search). Brand colours and sizes from app/globals.css and design/hq/Main.dc.html
+   (search input: 44px, #CFC8BA border, 10px radius, ivory fill, 15px text). */
+:root { --hq-topbar: 64px; }
+.hq-content { min-width: 0; display: flex; flex-direction: column; }
+.hq-topbar { position: sticky; top: 0; z-index: 1300; height: var(--hq-topbar); display: flex; align-items: center; gap: 12px;
+  padding: 10px 24px; background: var(--white); border-bottom: 1px solid var(--line); }
+/* pages laid out at a full 100vh (map, territories) sit under the bar */
+.hq-content > .main.flush > div[style*="height:100vh"], .hq-content > .main.flush > div[style*="height: 100vh"] { height: calc(100vh - var(--hq-topbar)) !important; }
+
+.gs { position: relative; flex: 1 1 auto; max-width: 640px; }
+.gs-sr { position: absolute; left: -9999px; }
+.gs-input { height: 44px; border-radius: 10px; padding: 0 40px 0 14px; font-size: 15px; background: var(--ivory); border: 1px solid var(--line-2); }
+.gs-input:focus { outline: 2px solid var(--green-pale); outline-offset: 0; background: var(--white); }
+.gs-spin { position: absolute; right: 14px; top: 15px; width: 14px; height: 14px; border-radius: 99px; border: 2px solid var(--line-2);
+  border-top-color: var(--green); animation: gs-spin .7s linear infinite; }
+@keyframes gs-spin { to { transform: rotate(360deg); } }
+.gs-drop { position: absolute; top: 50px; left: 0; width: min(720px, calc(100vw - 32px)); max-height: min(72vh, 640px); overflow-y: auto;
+  z-index: 2000; box-shadow: var(--shadow); padding: 6px 0; }
+.gs-sec { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); padding: 10px 16px 4px; }
+.gs-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px; cursor: pointer; min-height: 40px; }
+.gs-opt.on { background: var(--green-soft); }
+.gs-main { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-sub { font-weight: 400; color: var(--ink-2); }
+.gs-meta { display: flex; align-items: center; gap: 6px; flex: none; font-size: 12px; }
+.gs-closer { color: var(--ink-2); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-net { font-weight: 800; color: var(--green); min-width: 72px; text-align: right; }
+.gs-indent { padding-left: 14px; font-weight: 600; }
+.gs-group { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 4px; }
+.gs-ghead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px 4px; flex-wrap: wrap; }
+.gs-gtitle { font-weight: 800; color: var(--green); }
+.gs-gbtns { display: flex; gap: 6px; }
+.gs-gbtns .gs-opt { min-height: 32px; padding: 5px 10px; }
+.gs-empty { padding: 14px 16px; color: var(--ink-2); }
+.gs-scan { border-top: 1px solid var(--line); }
+.gs-scan:first-of-type { border-top: 0; }
+.gs-why { padding: 0 16px 10px; font-size: 13px; color: var(--ink); }
+.gs-override { margin: 0 16px 12px; padding: 12px; border-radius: 12px; background: var(--ivory); display: grid; gap: 10px; }
+.gs-override .pill { height: 32px; padding: 0 12px; }
+
+/* closer app: a full-width row in the green header */
+.cs-row { padding: 2px 0 10px; }
+.cs-row .gs { max-width: none; }
+.cs-row .gs-input { height: 40px; font-size: 15px; background: var(--ivory); border-color: transparent; }
+.cs-row .gs-spin { top: 13px; }
+.cs-row .gs-drop { top: 46px; width: 100%; max-height: calc(100vh - 190px); color: var(--ink); }
+.cs-row .gs-opt { min-height: 46px; }
+@media (max-width: 860px) { .hq-topbar { position: static; padding: 10px 12px; } }
