@@ -12,6 +12,7 @@ WorkingDirectory=/home/gerardmarshall1990/Receptionist-saas/leads
 ExecStart=/usr/bin/docker compose -f deploy/gcp/docker-compose.yml --env-file deploy/.env up -d --wait db
 ExecStop=/usr/bin/docker compose -f deploy/gcp/docker-compose.yml --env-file deploy/.env stop db
 TimeoutStartSec=300
+TimeoutStopSec=180
 
 [Install]
 WantedBy=multi-user.target

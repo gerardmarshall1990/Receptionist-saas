@@ -1,10 +1,11 @@
-# Google Cloud VM (e2-standard-4, Spot): Postgres only. The pipeline and explorer run on the host
+# Google Cloud VM (e2-standard-4, Spot, pd-balanced disk since 2026-12-28): Postgres only. The pipeline and explorer run on the host
 # through uv, under systemd (deploy/gcp/README.md). Port bound to localhost only.
 services:
   db:
     image: postgres:16
     container_name: leads-db
     restart: unless-stopped
+    stop_grace_period: 120s   # a clean shutdown checkpoints first (Docker's default is 10 s)
     shm_size: 1g
     environment:
       POSTGRES_USER: leads
@@ -13,6 +14,7 @@ services:
     command: >
       postgres -c shared_buffers=2GB -c effective_cache_size=8GB -c maintenance_work_mem=1GB
       -c work_mem=64MB -c max_wal_size=8GB -c checkpoint_timeout=15min
+      -c random_page_cost=1.1 -c effective_io_concurrency=200
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
