@@ -92,7 +92,9 @@ trap 'kill "${pids[@]}" 2>/dev/null || true' EXIT
 
 running() { for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && return 0; done; return 1; }
 rm -f "$DATA_DIR/.refresh-step"
-refresh incremental                      # catch up straight away, then every MINUTES
+# Catch up straight away, then every MINUTES. Nothing left to crawl (a restart after the wave's
+# crawl ended): go straight to the full pass, which does the same work and more.
+if (( $(pending) > 0 )); then refresh incremental; else wait "${pids[@]}" || true; fi
 while running; do
   sleep $((MINUTES * 60))
   refresh incremental
