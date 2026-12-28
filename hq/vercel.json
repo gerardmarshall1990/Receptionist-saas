@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/api/offer/[id]/route.ts": { "memory": 2048, "maxDuration": 60 },
+    "app/api/jobs/run/route.ts": { "memory": 2048, "maxDuration": 300 }
+  }
+}
