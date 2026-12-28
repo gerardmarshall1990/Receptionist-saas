@@ -1,7 +1,9 @@
 # Customer agreement: payment and advice clauses (draft)
 
-These clauses belong in the customer agreement, not in the offer pack, mailer or QR page. They are a starting
-point for your lawyer to review: words in [square brackets] are choices to confirm before use.
+These clauses belong in the customer agreement, not in the offer pack, mailer or QR page. HQ generates the agreement as a
+PDF (Settings → "Customer agreement (PDF)", or from a site's panel with its address filled in) using the company details in
+Settings; any blank detail is left out. The generated wording is in `lib/templates/agreement.ts`. It is a starting point for
+your lawyer to review: the bracketed choices below are the options to settle with them.
 
 ---
 

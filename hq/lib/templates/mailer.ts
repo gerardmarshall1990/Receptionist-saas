@@ -2,7 +2,7 @@
 import { nzd, signedNzd, type Product } from "../finance";
 import type { Settings } from "../types";
 import {
-  aboutMonth, bedroom, contactInfo, DISCLAIMER, displayAddress, esc, htmlDoc, LOGO_SVG, logo, numbersFor, nw, productArea, qrSvg, shortAddress,
+  aboutMonth, bedroom, companyLine, contactInfo, DISCLAIMER, displayAddress, esc, htmlDoc, LOGO_SVG, logo, numbersFor, nw, productArea, qrSvg, shortAddress,
   siteUrl, streetAddress, VALUE_COPY, weekMonth, type OfferSite,
 } from "./common";
 import { sitePlanSvg } from "./sitePlan";
@@ -35,6 +35,9 @@ html,body{background:#F7F4EE}
 .front .blurb{margin:18px 44px 0;font-size:13.5px;line-height:1.45;color:#E4EEE8;position:relative;z-index:1}
 .front .blurb b{display:block;font-size:19px;line-height:1.2;font-weight:800;color:#F7F4EE;margin-bottom:6px;letter-spacing:-.2px}
 .front .art{position:absolute;left:0;bottom:64px}
+.co{font-size:10px;opacity:.85;margin-top:2px}
+.front .bot>div:first-child{flex:1;min-width:0}
+.front .bot>div:last-child{white-space:nowrap;margin-left:16px}
 .front .bot{position:absolute;left:0;right:0;bottom:0;height:64px;background:#173D2E;display:flex;align-items:center;justify-content:space-between;padding:0 44px;font-size:12px;color:#CFE3D8}
 .back .hd{padding:34px 40px 0;display:flex;flex-direction:column;gap:12px}
 .back .k{font-size:14px;font-weight:600;color:#B8432A}
@@ -93,7 +96,7 @@ async function front(s: OfferSite, settings: Settings) {
     </div>
     <div class="blurb"><b>${esc(VALUE_COPY.headline)}</b>${esc(VALUE_COPY.line)}</div>
     ${FRONT_ART}
-    <div class="bot"><div>${esc(MAILER_COPY.frontFoot)}</div><div>Estimates only. Not a valuation.</div></div>
+    <div class="bot"><div>${esc(MAILER_COPY.frontFoot)}${companyLine(settings) ? `<div class="co">${esc(companyLine(settings))}</div>` : ""}</div><div>Estimates only. Not a valuation.</div></div>
   </section>`;
 }
 
@@ -137,7 +140,7 @@ async function back(s: OfferSite, settings: Settings) {
         <div style="font-size:13px;opacity:.85">No obligation.</div>
       </div>
     </div>
-    <div class="fine">${esc(DISCLAIMER)} Your lender and adviser confirm the final figures.</div>
+    <div class="fine">${esc(DISCLAIMER)} Your lender and adviser confirm the final figures.${companyLine(settings) ? `<div class="co">${esc(companyLine(settings))}</div>` : ""}</div>
   </section>`;
 }
 

@@ -11,7 +11,8 @@ export interface Settings extends FinanceSettings {
   hue_factor_small: number; hue_factor_large: number; igc_small: number; igc_large: number; igc_single_service_share: number; pim_fee: number;
   run_rates_week: number; run_insurance_week: number; run_maintenance_week: number; letting_fee_pct: number; pm_letting_fee_pct: number; vacancy_weeks: number; rent_factor_pct: number;
   score_w_net: number; score_w_crane: number; score_w_ipa: number; score_w_size: number; score_w_rent: number;
-  score_net_lo: number; score_net_hi: number; score_size_lo: number; score_size_hi: number; score_bonds_full: number; contact_phone: string; website: string; overdue_hours: number; closer_route_size: number;
+  score_net_lo: number; score_net_hi: number; score_size_lo: number; score_size_hi: number; score_bonds_full: number; contact_phone: string; website: string;
+  company_legal_name: string; company_number: string; nzbn: string; gst_number: string; contact_email: string; postal_address: string; overdue_hours: number; closer_route_size: number;
   updated_at: string;
 }
 export interface Campaign { id: string; name: string; tier: string; area: string | null; start_date: string | null; end_date: string | null; target_sales: number }

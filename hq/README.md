@@ -34,7 +34,8 @@ Leaflet + marker clustering · headless Chromium for PDFs · deployed on Vercel.
 - The **best option** is the one leaving more after running costs (ties: more after repayments).
 - **Deal score** (0-100) = weighted mix of left after running costs, no crane, outside a priority area, site size and rent confidence (bonds behind the median). Weights and ranges are in Settings.
 - Every figure is in Settings. Change one and every map card, offer, mailer, QR page and closer screen recalculates.
-- The "how we're paid / not financial advice" wording belongs in the customer agreement, not the offer: see `docs/customer-agreement.md`.
+- The "how we're paid / not financial advice" wording belongs in the customer agreement, not the offer: HQ generates it as a PDF (`/api/agreement`, Settings and the site panel); see `docs/customer-agreement.md`.
+- Company details (legal name, company number, NZBN, GST number, email, phone, website, postal address) are in Settings. The footer line "Name · Company no. … · website · phone" is on every offer page, both mailer sides, the QR page and route sheets; the agreement lists every filled-in detail. Blank fields are left out everywhere. CSV exports stay data-only.
 - **Investment Priority Area** (`sites.ipa`, `ipa_area`, `ipa_source`) is tagged by `python -m gsf.grannyflat.combine` in `granny-site-finder`. Until the Contributions Policy 2025 funding-area boundaries are supplied (`contributions.ipa_file` in its config), the tag is **provisional**: it uses the council's Future Development Strategy joint priority areas for Mt Roskill, Tāmaki, Māngere, Drury, Red Hills and Westgate.
 - **Rent:** the median weekly bond rent for 3- or 2-bedroom houses in the site's SA2, over the data period shown on each offer (e.g. Q4 2025 to Q3 2026). Thin areas are pooled with neighbouring SA2s, and the source line says so.
 

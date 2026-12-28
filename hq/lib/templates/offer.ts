@@ -7,7 +7,7 @@
 import { nzd, paidDownAt, pmExtra, signedNzd, type Product } from "../finance";
 import type { Settings } from "../types";
 import {
-  aboutMonth, bedroom, contactInfo, DISCLAIMER, displayAddress, esc, flatRentRange, footprintDims, htmlDoc, logo, monthYear, numbersFor, nw,
+  aboutMonth, bedroom, companyLine, contactInfo, DISCLAIMER, displayAddress, esc, flatRentRange, footprintDims, htmlDoc, logo, monthYear, numbersFor, nw,
   productArea, qrSvg, rentArea, rentFactorNote, rentPeriodShort, runningNote, streetName, siteUrl, VALUE_COPY, watercareLabel, weekMonth,
   type OfferSite,
 } from "./common";
@@ -168,6 +168,7 @@ h2{font-size:38px;line-height:1.08;font-weight:800;letter-spacing:-1px;color:#1F
 .cta .p{font-size:15px;line-height:1.5}
 .cta .s{font-size:13px;line-height:1.5;opacity:.85}
 .cta .ct5{font-size:17px;font-weight:800}
+.co{font-size:10.5px;opacity:.85;margin-top:3px}
 .foot5{background:#173D2E;color:#CFE3D8;padding:14px 64px 22px;display:flex;justify-content:space-between;font-size:12px}
 `;
 
@@ -180,8 +181,8 @@ const wm = (v: number | null, signed = false) => { const x = weekMonth(v, signed
 function header(s: OfferSite) {
   return `<div class="hdr"><div class="brand">Plus One Homes</div><div class="ad">${esc(displayAddress(s))}</div></div>`;
 }
-function footer(n: number, extra = "") {
-  return `<div class="foot"><div>${esc(DISCLAIMER)}${extra}</div><div style="white-space:nowrap">${n} / 5</div></div>`;
+function footer(n: number, extra = "", co = "") {
+  return `<div class="foot"><div>${esc(DISCLAIMER)}${extra}${co ? `<div class="co">${esc(co)}</div>` : ""}</div><div style="white-space:nowrap">${n} / 5</div></div>`;
 }
 function title(kicker: string, h: string, lede?: string) {
   return `<div class="ttl"><div class="kick">${esc(kicker)}</div><h2>${esc(h)}</h2>${lede ? `<p class="lede">${esc(lede)}</p>` : ""}</div>`;
@@ -204,6 +205,7 @@ export async function offerHtml(s: OfferSite, settings: Settings): Promise<strin
   const n = numbersFor(s, settings);
   const best: Product = n.best ?? (s.fits_3bed ? "3bed" : "2bed");
   const b = n[best];
+  const co = companyLine(settings);
   const options = (["3bed", "2bed"] as const).filter((k) => n[k].fits);
   const shown = options.length ? options : [best];
   const addr = displayAddress(s);
@@ -225,7 +227,7 @@ export async function offerHtml(s: OfferSite, settings: Settings): Promise<strin
       <div class="white"><div class="l" style="color:#4A5A52">Likely rent</div><div class="v" style="color:#1F4D3A;font-size:${heroSize(nzd(b.rent))}px">${b.rent == null ? "—" : `${nzd(b.rent)}<span>/wk</span>`}</div><div class="s" style="color:#4A5A52">${nw(`${beds(best)}-bed`)} median, your area</div></div>
       <div style="background:#F2694B;color:#14231C"><div class="l">Left after repayments, before running costs</div><div class="v" style="font-size:${heroSize(coverSurplus)}px">${b.surplus == null ? "—" : `${coverSurplus}<span>/wk</span>`}</div><div class="s">${b.surplus == null ? "Rent figure to confirm" : esc(aboutMonth(b.surplus))}</div></div>
     </div>
-    <div class="band">${COVER_ART}<div class="f"><div>${esc(DISCLAIMER)}</div><div>1 / 5</div></div></div>
+    <div class="band">${COVER_ART}<div class="f"><div>${esc(DISCLAIMER)}${co ? `<div class="co">${esc(co)}</div>` : ""}</div><div>1 / 5</div></div></div>
   </section>`;
 
   // ---------- 2 your site ----------
@@ -251,7 +253,7 @@ export async function offerHtml(s: OfferSite, settings: Settings): Promise<strin
       ${fact("Building consent", "Not needed")}
     </div>
     <div class="rules"><div class="t">${esc(COPY.rulesTitle)}</div>${rules.map((r) => `<div>${TICK}${esc(r)}</div>`).join("")}</div>
-    ${footer(2)}
+    ${footer(2, "", co)}
   </section>`;
 
   // ---------- 3 your numbers ----------
@@ -311,7 +313,7 @@ export async function offerHtml(s: OfferSite, settings: Settings): Promise<strin
     <div class="cards2 ${shown.length === 1 ? "one" : ""}">${shown.map(card).join("")}</div>
     ${table}
     <div class="note">Your lender and adviser confirm the final figures. ${esc(rentNote)}${factor ? ` ${esc(factor)}` : ""}</div>
-    ${footer(3)}
+    ${footer(3, "", co)}
   </section>`;
 
   // ---------- 4 your property value (no dollar figures, nothing tied to build cost) ----------
@@ -353,7 +355,7 @@ export async function offerHtml(s: OfferSite, settings: Settings): Promise<strin
     </div>
     ${equity}
     <div class="cards3">${COPY.valuePoints.map(([h, t]) => `<div><b>${esc(h)}</b>${esc(t)}</div>`).join("")}</div>
-    ${footer(4, " Not a valuation.")}
+    ${footer(4, " Not a valuation.", co)}
   </section>`;
 
   // ---------- 5 how it works ----------
@@ -384,7 +386,7 @@ export async function offerHtml(s: OfferSite, settings: Settings): Promise<strin
         <div class="s">${esc(COPY.ctaSmall)}</div>
       </div>
     </div>
-    <div class="foot5"><div>${esc(DISCLAIMER)}</div><div>5 / 5</div></div>
+    <div class="foot5"><div>${esc(DISCLAIMER)}${co ? `<div class="co">${esc(co)}</div>` : ""}</div><div>5 / 5</div></div>
   </section>`;
 
   return htmlDoc(`Offer · ${addr}`, PAGE_CSS, cover + site + numbers + value + stepsPage);

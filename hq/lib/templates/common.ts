@@ -154,6 +154,22 @@ export function flatRentRange(s: OfferSite, p: "3bed" | "2bed", settings: Settin
 
 /** "plusonehomes.co.nz" from "https://plusonehomes.co.nz/" */
 export const shortWeb = (url: string | null | undefined) => (url ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+type CompanySettings = Partial<Pick<Settings, "company_legal_name" | "company_number" | "nzbn" | "gst_number" | "contact_email" | "contact_phone" | "website" | "postal_address">>;
+const t = (v: string | null | undefined) => (v ?? "").trim();
+/** Footer line: "Plus One Homes Limited · Company no. 1234567 · plusonehomes.co.nz · 09 555 0123"; blanks left out ("" if all blank). */
+export function companyLine(settings: CompanySettings): string {
+  return [t(settings.company_legal_name), t(settings.company_number) && `Company no. ${t(settings.company_number)}`,
+    shortWeb(settings.website), t(settings.contact_phone)].filter(Boolean).join(" · ");
+}
+/** Every company detail that is filled in, as [label, value] pairs, for the agreement and documents. */
+export function companyDetails(settings: CompanySettings): [string, string][] {
+  const rows: [string, string][] = [
+    ["Company", t(settings.company_legal_name)], ["Company number", t(settings.company_number)], ["NZBN", t(settings.nzbn)],
+    ["GST number", t(settings.gst_number)], ["Postal address", t(settings.postal_address)], ["Email", t(settings.contact_email)],
+    ["Phone", t(settings.contact_phone)], ["Website", shortWeb(settings.website)],
+  ];
+  return rows.filter(([, v]) => v);
+}
 /** Contact details from Settings and the site's closer; each empty when not set. */
 export function contactInfo(s: Pick<OfferSite, "closer_name" | "assigned_closer">, settings: Pick<Settings, "contact_phone" | "website">) {
   const closer = (s.closer_name ?? "").trim();

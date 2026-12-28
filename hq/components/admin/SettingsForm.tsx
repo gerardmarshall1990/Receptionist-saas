@@ -42,8 +42,14 @@ const FIELDS: { k: keyof Settings; label: string; hint?: string; type?: string; 
   { k: "score_size_hi", label: "Site size scoring full marks (m²)" },
   { k: "score_bonds_full", label: "Bonds for full rent confidence" },
   { k: "our_fee", label: "Default fee per deal ($)" },
-  { k: "contact_phone", label: "Contact phone (on offers and mailers)", type: "text" },
-  { k: "website", label: "Website (on offers and mailers)", type: "text" },
+  { k: "company_legal_name", label: "Company legal name", type: "text", group: "Company details", hint: "Shown in offer, mailer, QR page and route sheet footers and in the customer agreement. Leave a field blank to hide it everywhere." },
+  { k: "company_number", label: "Company number (Companies Office)", type: "text" },
+  { k: "nzbn", label: "NZBN", type: "text" },
+  { k: "gst_number", label: "GST number", type: "text" },
+  { k: "contact_email", label: "Contact email", type: "text" },
+  { k: "contact_phone", label: "Contact phone", type: "text" },
+  { k: "website", label: "Website", type: "text" },
+  { k: "postal_address", label: "Postal address", type: "text" },
   { k: "overdue_hours", label: "Lead overdue after (hours)" },
   { k: "closer_route_size", label: "Closer route size (sites a day)" },
 ];
@@ -76,7 +82,8 @@ export default function SettingsForm({ initial }: { initial: Settings }) {
               <input type={type ?? "number"} step={step ?? "any"} value={String(s[k] ?? "")} onChange={(e) => setS({ ...s, [k]: e.target.value })} />
               {hint && <span className="muted" style={{ fontWeight: 400 }}>{hint}</span>}
             </label>))}
-          <button className="btn primary">Save settings</button>
+          <button className="btn primary">Save settings</button>{" "}
+          <a className="btn" href="/api/agreement" target="_blank" rel="noreferrer">Customer agreement (PDF)</a>
           {msg && <p className={msg.startsWith("Saved") ? "muted" : "err"}>{msg}</p>}
         </div>
         <div className="card pad">

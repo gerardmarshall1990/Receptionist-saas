@@ -105,6 +105,7 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
       </details>
 
       <a className="btn coral lg block" href={`/api/offer/${site.site_id}`} target="_blank" rel="noreferrer">Generate offer (PDF)</a>
+      <a className="btn block" href={`/api/agreement?site=${encodeURIComponent(site.site_id)}`} target="_blank" rel="noreferrer">Customer agreement (PDF)</a>
       <button className="btn block" style={{ minHeight: 44, borderRadius: 12, marginTop: -6 }} onClick={() => setAssigning(!assigning)} aria-expanded={assigning}>Assign or reassign closer</button>
       {assigning && (
         <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: -6 }}>

@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { supabaseAnon } from "@/lib/supabase/server";
 import { siteNumbers, pmExtra, monthly, nzd, signedNzd, productLabel, type Product } from "@/lib/finance";
 import { planSvg } from "@/lib/plan";
-import { aboutMonth, contactInfo, DISCLAIMER, rentFactorNote, rentSourceLine, runningNote, streetAddress, VALUE_COPY, watercareLabel, type OfferSite } from "@/lib/templates/common";
+import { aboutMonth, companyLine, contactInfo, DISCLAIMER, rentFactorNote, rentSourceLine, runningNote, streetAddress, VALUE_COPY, watercareLabel, type OfferSite } from "@/lib/templates/common";
 import type { Settings } from "@/lib/types";
 import LeadForm from "./LeadForm";
 
@@ -81,6 +81,7 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
           </div>
         )}
         <p className="o-muted" style={{ fontSize: 12, textAlign: "center" }}>{DISCLAIMER} Finance at {s.rate}% over {s.term_years} years. All-in cost includes site works, the PIM fee, council contributions and the Watercare connection charge. Your lender and adviser confirm the final figures.</p>
+        {companyLine(s) && <p className="o-muted" style={{ fontSize: 11.5, textAlign: "center", marginTop: -6 }}>{companyLine(s)}</p>}
       </main>
     </div>
   );

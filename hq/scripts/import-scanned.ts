@@ -33,6 +33,8 @@ const REF = arg("--ref");
 const DB = arg("--db");
 const LIMIT = arg("--limit") ? Number(arg("--limit")) : Infinity;
 const BATCH = 2000;
+/** --skip N: resume an interrupted upload after the first N scanned_sites rows (the order is stable). */
+const SKIP = arg("--skip") ? Number(arg("--skip")) : 0;
 
 export const FILES: [string, string][] = [
   ["henderson_leads.csv", "Henderson"], ["west_auckland_leads.csv", "West Auckland"], ["north_shore_leads.csv", "North Shore"],
@@ -193,7 +195,7 @@ async function main() {
   const cols = COLUMNS.map((c) => `"${c}"`).join(",");
   const upd = COLUMNS.filter((c) => c !== "site_id").map((c) => `"${c}" = excluded."${c}"`).join(",");
   const all = [...rows.values()].map((r) => withTextIds(r, have));
-  for (let i = 0; i < all.length; i += BATCH) {
+  for (let i = Math.floor(SKIP / BATCH) * BATCH; i < all.length; i += BATCH) {
     await exec(`insert into public.scanned_sites (${cols}) select ${cols} from json_populate_recordset(null::public.scanned_sites, ${lit(JSON.stringify(all.slice(i, i + BATCH)))}::json)
                 on conflict (site_id) do update set ${upd}`);
     process.stdout.write(`\r  scanned_sites ${Math.min(i + BATCH, all.length).toLocaleString()} / ${all.length.toLocaleString()}`);
