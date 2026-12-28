@@ -48,6 +48,20 @@ describe("sites", () => {
     expect(pts.map((p: any[]) => p[0]).sort()).toEqual(["A1", "A2"]);
     expect((await as(BOB, "select site_id from search_sites('Alice')"))).toEqual([]);
   });
+  it("map points follow every change to sites (narrow copy kept in step)", async () => {
+    const saved = (await h.db.query("select site_id, status, tags, assigned_closer, territory_id from sites where site_id in ('A1', 'A2')")).rows;
+    await h.db.query("update sites set status = 'knocked', tags = '{hot}' where site_id = 'A1'");
+    const pts = (await as(ALICE, "select map_points() as p"))[0].p;
+    const a1 = pts.find((p: any[]) => p[0] === "A1");
+    expect(a1[4]).toBe("knocked");
+    expect(a1[23]).toEqual(["hot"]);
+    // reassigning a site away from Alice hides it from her map at once
+    await h.db.query("update sites set assigned_closer = null, territory_id = null where site_id = 'A2'");
+    expect((await as(ALICE, "select map_points() as p"))[0].p.map((p: any[]) => p[0])).toEqual(["A1"]);
+    // nobody signed in sees nothing, and the copy can't be read directly
+    await expect(as(ALICE, "select * from site_points")).rejects.toThrow(/permission denied/);
+    for (const r of saved) await h.db.query("update sites set status = $2, tags = $3, assigned_closer = $4, territory_id = $5 where site_id = $1", [r.site_id, r.status, r.tags, r.assigned_closer, r.territory_id]);
+  });
   it("plans follow site access", async () => {
     expect(await as(ALICE, "select site_id from site_plans")).toHaveLength(1);
     expect(await as(BOB, "select site_id from site_plans")).toHaveLength(0);
