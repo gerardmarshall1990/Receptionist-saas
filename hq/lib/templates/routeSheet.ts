@@ -24,7 +24,7 @@ export function routeSheetHtml(sheets: { closer: string; day: string; sites: Off
     ${LOGO_SVG}
     <h1>${esc(sh.closer)} · ${esc(sh.day)}</h1>
     <div style="font-size:9pt;color:#4A5A52">${sh.sites.length} stops in walking order. Outcome: K spoke · NA no answer · NI not interested · R renting · NH no hawkers · L lead · V visit</div>
-    <table><thead><tr><th style="width:6mm">#</th><th>Address</th><th style="width:25mm">Best option</th><th style="width:17mm">Surplus/wk</th><th style="width:64mm">Outcome</th><th style="width:30mm">Notes</th></tr></thead><tbody>
+    <table><thead><tr><th style="width:6mm">#</th><th>Address</th><th style="width:25mm">Best option</th><th style="width:21mm">Surplus/wk</th><th style="width:62mm">Outcome</th><th style="width:28mm">Notes</th></tr></thead><tbody>
     ${sh.sites.map((s, i) => { const n = numbersFor(s, settings); const b = n.best; return `<tr><td><b>${i + 1}</b></td><td><b>${esc(street(s))}</b><br><span style="color:#7D8A83">${esc(s.suburb)}</span></td><td class="nw">${b ? esc(productLabel(b, settings)) : "—"}${b && (b === "3bed" ? s.crane_needed_3bed : s.crane_needed_2bed) ? "<br>crane" : ""}</td><td class="nw"><b>${b ? signedNzd(n[b].surplus) : "—"}</b></td><td class="nw">${["K", "NA", "NI", "R", "NH", "L", "V"].map((c) => `<span class="box"></span>${c} `).join("")}</td><td></td></tr>`; }).join("")}
     </tbody></table>
   </section>`).join("");
