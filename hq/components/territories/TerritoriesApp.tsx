@@ -13,8 +13,8 @@ interface Progress { territory_id: string; sites: number; flyered: number; knock
 type Preview = Territory & { preview: true; site_ids: string[] };
 
 const OUTCOME_COLOUR: Partial<Record<ActivityType, string>> = {
-  flyer_delivered: "#7D8A83", knocked: "#2D6CDF", no_answer: "#A0A8A3", not_interested: "#4A5568", renting_landlord_pack: "#8A5CD1",
-  no_hawkers: "#14231C", lead: "#F2694B", visit_booked: "#B8432A", signed: "#1F4D3A", admin_note: "#D69E2E",
+  flyer_delivered: "#7D8A83", knocked: "#2D6CDF", no_answer: "#A0A8A3", not_interested: "#4A5568", not_now: "#D69E2E", renting_landlord_pack: "#8A5CD1",
+  no_hawkers: "#14231C", lead: "#F2694B", visit_booked: "#B8432A", signed: "#1F4D3A", admin_note: "#B5B0A5",
 };
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "—");
 

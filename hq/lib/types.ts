@@ -20,12 +20,12 @@ export interface Territory { id: string; name: string; polygon: GeoJSONPolygon |
 export interface GeoJSONPolygon { type: "Polygon"; coordinates: [number, number][][] }
 
 export const ACTIVITY_TYPES = [
-  "flyer_delivered", "knocked", "no_answer", "not_interested", "renting_landlord_pack", "no_hawkers",
+  "flyer_delivered", "knocked", "no_answer", "not_interested", "not_now", "renting_landlord_pack", "no_hawkers",
   "lead", "visit_booked", "signed", "admin_note",
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 export const ACTIVITY_LABEL: Record<ActivityType | "override", string> = {
-  flyer_delivered: "Flyer delivered", knocked: "Knocked · spoke", no_answer: "No answer", not_interested: "Not interested",
+  flyer_delivered: "Flyer delivered", knocked: "Knocked · spoke", no_answer: "No answer", not_interested: "Not interested", not_now: "Not now",
   renting_landlord_pack: "Renting · landlord pack", no_hawkers: "No hawkers", lead: "Lead", visit_booked: "Visit booked",
   signed: "Signed", admin_note: "Admin note", override: "Override",
 };

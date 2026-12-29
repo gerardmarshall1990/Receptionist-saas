@@ -15,6 +15,7 @@ export const OUTCOMES: { type: string; label: string }[] = [
   { type: "visit_booked", label: "Book a visit" },
   { type: "no_answer", label: "No answer" },
   { type: "not_interested", label: "Not interested" },
+  { type: "not_now", label: "Not now · maybe later" },
   { type: "renting_landlord_pack", label: "Renting · landlord pack" },
   { type: "no_hawkers", label: "No hawkers sign" },
   { type: "knocked", label: "Spoke · no lead" },
