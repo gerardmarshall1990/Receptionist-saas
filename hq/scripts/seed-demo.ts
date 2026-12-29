@@ -105,7 +105,7 @@ async function main() {
         visitsN++;
       }
       if (r.type === "signed") {
-        await sb.from("deals").insert({ site_id: r.site_id, lead_id: lead.id, closer_id: p.closer, product: dealsN % 2 ? "2bed" : "3bed", stage: (["signed", "in_finance", "approved"] as const)[dealsN % 3], supplier: "Demo supplier", lender: "Demo lender", notes: "[demo]" });
+        await sb.from("deals").insert({ site_id: r.site_id, lead_id: lead.id, closer_id: p.closer, product: dealsN % 2 ? "2bed" : "3bed", stage: (["signed", "finance_submitted", "approved"] as const)[dealsN % 3], supplier: "Demo supplier", lender: "Demo lender", notes: "[demo]" });
         dealsN++;
       }
     }

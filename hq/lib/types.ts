@@ -52,8 +52,8 @@ export const LEAD_SOURCES = ["qr", "door", "ad", "referral", "property_manager"]
 export const SOURCE_LABEL: Record<string, string> = { qr: "QR code", door: "Door", ad: "Ad", referral: "Referral", property_manager: "Property manager" };
 export const LEAD_STATUSES = ["new", "contacted", "visit_booked", "won", "lost"] as const;
 export const LEAD_STATUS_LABEL: Record<string, string> = { new: "New", contacted: "Contacted", visit_booked: "Visit booked", won: "Won", lost: "Lost" };
-export const DEAL_STAGES = ["signed", "in_finance", "approved", "funded", "cancelled"] as const;
-export const DEAL_STAGE_LABEL: Record<string, string> = { signed: "Signed", in_finance: "In finance", approved: "Approved", funded: "Funded", cancelled: "Cancelled" };
+export const DEAL_STAGES = ["signed", "site_check", "finance_submitted", "approved", "funded", "delivered", "cancelled"] as const;
+export const DEAL_STAGE_LABEL: Record<string, string> = { signed: "Signed", site_check: "Site check", finance_submitted: "Finance submitted", approved: "Approved", funded: "Funded", delivered: "Delivered", cancelled: "Cancelled" };
 
 export const AREAS = ["Henderson", "West Auckland", "North Shore", "Central", "East", "South"] as const;
 

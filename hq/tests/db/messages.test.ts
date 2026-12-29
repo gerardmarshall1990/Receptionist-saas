@@ -173,19 +173,25 @@ describe("public holidays and cooling-off", () => {
   it("a signed deal can't move on before cooling-off ends; it can be cancelled", async () => {
     const [d] = await h.as(ADMIN, "insert into deals (site_id, closer_id, product) values ('A1', $1, '3bed') returning id, to_char(cooling_off_until, 'YYYY-MM-DD') u", [ALICE]);
     expect(d.u).toBe(addWorkingDays(nzToday(), 5));
-    await expect(h.as(ADMIN, "update deals set stage = 'in_finance' where id = $1", [d.id])).rejects.toThrow(/Cooling-off until .*can't move to in finance/);
+    await expect(h.as(ADMIN, "update deals set stage = 'finance_submitted' where id = $1", [d.id])).rejects.toThrow(/Cooling-off until .*can't move to finance submitted/);
     await expect(h.as(ADMIN, "update deals set cooling_off_until = current_date where id = $1", [d.id])).rejects.toThrow(/can't be changed/);
     await expect(h.as(ADMIN, "insert into deals (site_id, product, stage) values ('A2', '2bed', 'approved')")).rejects.toThrow(/Cooling-off/);
     const [c] = await h.as(ADMIN, "update deals set stage = 'cancelled' where id = $1 returning stage", [d.id]);
     expect(c.stage).toBe("cancelled");
   });
+  it("allows a site check during cooling-off but not finance from there", async () => {
+    const [d] = await h.as(ADMIN, "insert into deals (site_id, product, stage) values ('A1', '3bed', 'signed') returning id");
+    expect((await h.as(ADMIN, "update deals set stage = 'site_check' where id = $1 returning stage", [d.id]))[0].stage).toBe("site_check");
+    await expect(h.as(ADMIN, "update deals set stage = 'finance_submitted' where id = $1", [d.id])).rejects.toThrow(/Cooling-off until/);
+    expect((await h.as(ADMIN, "update deals set stage = 'cancelled' where id = $1 returning stage", [d.id]))[0].stage).toBe("cancelled");
+  });
   it("after the cooling-off period the deal moves on; Settings sets the number of days", async () => {
     const [old] = await h.as(ADMIN, "insert into deals (site_id, product, signed_at) values ('A2', '2bed', now() - interval '20 days') returning id");
-    const [r] = await h.as(ADMIN, "update deals set stage = 'in_finance' where id = $1 returning stage", [old.id]);
-    expect(r.stage).toBe("in_finance");
+    const [r] = await h.as(ADMIN, "update deals set stage = 'finance_submitted' where id = $1 returning stage", [old.id]);
+    expect(r.stage).toBe("finance_submitted");
     await q("update settings set cooling_off_working_days = 0 where id = 1");
     const [z] = await h.as(ADMIN, "insert into deals (site_id, product, signed_at) values ('B1', '2bed', now() - interval '1 day') returning id, cooling_off_until");
-    expect((await h.as(ADMIN, "update deals set stage = 'in_finance' where id = $1 returning stage", [z.id]))[0].stage).toBe("in_finance");
+    expect((await h.as(ADMIN, "update deals set stage = 'finance_submitted' where id = $1 returning stage", [z.id]))[0].stage).toBe("finance_submitted");
     await q("update settings set cooling_off_working_days = 5 where id = 1");
   });
 });
