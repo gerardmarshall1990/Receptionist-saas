@@ -141,3 +141,22 @@ export function normalisePhone(p: string): string {
   else if (d.startsWith("64") && d.length >= 9) d = "0" + d.slice(2);
   return d;
 }
+
+/**
+ * Suburb names for the filter list: one entry per suburb whatever its capitals ("PUKEKOHE" and "Pukekohe" are the same
+ * place). Keeps the spelling with lower-case letters when there is one, else title case; sorted.
+ */
+export function uniqueSuburbs(names: (string | null | undefined)[]): string[] {
+  const byKey = new Map<string, string>();
+  for (const n of names) {
+    if (!n) continue;
+    const k = n.toLowerCase(), cur = byKey.get(k);
+    if (!cur || (cur === cur.toUpperCase() && n !== n.toUpperCase())) byKey.set(k, n);
+  }
+  return [...byKey.values()].map((n) => (n === n.toUpperCase() ? titleCase(n) : n)).sort((a, b) => a.localeCompare(b, "en-NZ"));
+}
+
+/** "AUCKLAND AIRPORT" -> "Auckland Airport" (each word, and after a hyphen or apostrophe, as Postgres initcap) */
+export function titleCase(s: string): string {
+  return s.toLowerCase().replace(/(^|[^\p{L}\p{N}])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+}

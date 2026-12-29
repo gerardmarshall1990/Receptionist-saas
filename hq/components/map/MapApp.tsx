@@ -7,6 +7,7 @@ import {
   applyFilters, computeMetrics, FILTER_KEYS, filtersToParams, needsAddresses, parseAddresses, parseExtras, parseFilters, parsePoints,
   type MapFilters, type MapPoint, type SiteExtra,
 } from "@/lib/points";
+import { uniqueSuburbs } from "@/lib/address";
 import { buildRows, colsToString, DEFAULT_SORT, parseCols, parseSort, rowsToCsv, sortRows, sortToString, type ColKey, type SortKey } from "@/lib/listColumns";
 import { summarise } from "@/lib/summary";
 import { stateFromParams } from "@/lib/views";
@@ -156,7 +157,7 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
   const ctx = useMemo(() => ({ metrics, extras: extras ?? undefined, addresses: addresses ?? undefined, territoryCloser }), [metrics, extras, addresses, territoryCloser]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const visible = useMemo(() => applyFilters(points, filters, ctx), [points, filters, ctx, version]);
-  const suburbs = useMemo(() => Array.from(new Set(points.map((p) => p.suburb))).sort(), [points]);
+  const suburbs = useMemo(() => uniqueSuburbs(points.map((p) => p.suburb)), [points]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const tags = useMemo(() => Array.from(new Set(points.flatMap((p) => p.tags))).sort(), [points, version]);
   // live chip counts: sites per tier under every other filter
