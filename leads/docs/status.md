@@ -1,24 +1,24 @@
 # Leads engine status (GCP VM `alphacall-leads`)
 
-Updated 2026-12-29 16:01 UTC, hourly by `deploy/gcp/status.sh`. Counts only: no contact data.
+Updated 2026-12-29 17:01 UTC, hourly by `deploy/gcp/status.sh`. Counts only: no contact data.
 
-- **Phase now:** `max-us-w2-crawl`
-- **Phases done:** phase-1-us-load, phase-2-us-crawl, phase-3-ca-fix, phase-4-tier2-load, phase-5-tier2-crawl, phase-6-au-load, phase-7-au-crawl, max-us-w1-load, max-us-w1-crawl, max-us-w2-load
+- **Phase now:** `max-us-w3-load`
+- **Phases done:** phase-1-us-load, phase-2-us-crawl, phase-3-ca-fix, phase-4-tier2-load, phase-5-tier2-crawl, phase-6-au-load, phase-7-au-crawl, max-us-w1-load, max-us-w1-crawl, max-us-w2-load, max-us-w2-crawl
 - **Sites left to crawl (pending):** 0
 - **Crawl queue:** blocked 184,473, done 1,397,673, error 623,603, offsite 125,683, parked 3,596, robots_disallowed 167,769
-- **Businesses loaded:** US 3,951,377, AU 77,490, CA 19,902
-- **Disk free:** 78 GB
-- **Refresh running:** yes (full), step `export` since 2026-12-29 15:30 UTC (32 min); refresh started 2026-12-29 13:27 UTC (2 h 35 min ago)
-- **Last refresh:** incremental, took 3 h 53 min, finished 2026-12-29 13:27 UTC (extract 2 h 22 min, prune-pages 1 min, score 6 min, export 1 h 22 min, prune 0 min)
-- **Last export:** 2026-12-29 12:31 UTC (incremental)
+- **Businesses loaded:** US 4,125,984, AU 77,490, CA 19,902
+- **Disk free:** 74 GB
+- **Refresh running:** no (crawling; next refresh within 20 min)
+- **Last refresh:** full, took 2 h 57 min, finished 2026-12-29 16:25 UTC (extract 1 h 28 min, prune-pages 1 min, score 14 min, compliance 19 min, export 53 min, prune 1 min)
+- **Last export:** 2026-12-29 15:52 UTC (full)
 - **Last boot check:** PASS (boot 2026-12-28 10:55:18 UTC)
 - **Last error:** none
 
-## Totals by country and band (export `20261229-123041-7e321a4e`)
+## Totals by country and band (export `20261229-155218-a1e1eb08`)
 
 | Country | Band 1 | Band 2 | Band 3 |
 |---|---:|---:|---:|
-| AU | 6,831 | 31,335 | 31,644 |
+| AU | 6,831 | 31,345 | 31,634 |
 | CA | 1,240 | 7,841 | 5,934 |
-| US | 157,380 | 1,198,655 | 1,857,731 |
-| **All** | **165,451** | **1,237,831** | **1,895,309** |
+| US | 158,116 | 1,233,257 | 1,825,312 |
+| **All** | **166,187** | **1,272,443** | **1,862,880** |
