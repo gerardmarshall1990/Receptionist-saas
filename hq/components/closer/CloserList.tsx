@@ -36,7 +36,8 @@ export default function CloserList({ sites, me, settings, scoreOf, meId, done, o
   const rows = useMemo(() => sortForCloser(pool, me, scoreOf, sort), [pool, me, scoreOf, sort]);
 
   async function quick(s: CloserSite, outcome: string) {
-    if (LEAD_OUTCOMES.includes(outcome)) { onOpen(s.site_id); return; }
+    // outcomes that need more (homeowner details, or why they're not interested) open the door screen
+    if (LEAD_OUTCOMES.includes(outcome) || outcome === "not_interested") { onOpen(s.site_id); return; }
     setLogging(null);
     await logOutcome(s.site_id, meId, outcome, null);
     onLogged(s.site_id, outcome);

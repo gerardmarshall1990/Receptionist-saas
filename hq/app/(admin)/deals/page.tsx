@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/session";
 import { nzd } from "@/lib/finance";
 import { DEAL_STAGE_LABEL } from "@/lib/types";
+import CoolingOff from "@/components/admin/CoolingOff";
 
 export const metadata = { title: "Deals" };
 
@@ -11,7 +12,7 @@ export default async function DealsPage() {
     supabase.from("deals").select("*, sites(address, suburb), profiles:closer_id(name, email)").order("created_at", { ascending: false }),
     supabase.rpc("commissions"),
   ]);
-  type D = { id: string; product: string; stage: string; our_fee: number | null; closer_commission: number | null; fee_paid: boolean; commission_paid: boolean; supplier: string | null; lender: string | null; signed_at: string | null; sites: { address: string; suburb: string } | null; profiles: { name: string; email: string } | null };
+  type D = { id: string; product: string; stage: string; our_fee: number | null; closer_commission: number | null; fee_paid: boolean; commission_paid: boolean; supplier: string | null; lender: string | null; signed_at: string | null; cooling_off_until: string | null; sites: { address: string; suburb: string } | null; profiles: { name: string; email: string } | null };
   const rows = (deals ?? []) as D[];
   return (
     <main className="main">
@@ -27,7 +28,7 @@ export default async function DealsPage() {
                 <td><Link href={`/deals/${d.id}`}><b>{d.sites?.address ?? "—"}</b></Link><div className="small muted">{d.sites?.suburb}</div></td>
                 <td>{d.product === "3bed" ? "3-bed" : "2-bed"}</td>
                 <td>{d.profiles?.name || d.profiles?.email || "—"}</td>
-                <td><span className={`chip ${d.stage === "funded" ? "t1" : d.stage === "cancelled" ? "dark" : "coral"}`}>{DEAL_STAGE_LABEL[d.stage]}</span></td>
+                <td><span className={`chip ${d.stage === "funded" ? "t1" : d.stage === "cancelled" ? "dark" : "coral"}`}>{DEAL_STAGE_LABEL[d.stage]}</span> <CoolingOff deal={d} /></td>
                 <td className="small">{d.supplier ?? "—"}</td><td className="small">{d.lender ?? "—"}</td>
                 <td className="num">{nzd(d.our_fee)} {d.fee_paid && <span className="chip t1">paid</span>}</td>
                 <td className="num">{nzd(d.closer_commission)} {d.commission_paid && <span className="chip t1">paid</span>}</td>

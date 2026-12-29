@@ -5,6 +5,8 @@
  * (inserts use ON CONFLICT DO NOTHING). A save the server rejects (e.g. no longer your territory) is kept
  * with its error so nothing silently disappears. Follow-ups use a client-made id too; ticking one off and
  * setting a site's tags (the whole list, via set_site_tags) are safe to repeat.
+ * Activity rows go up as saved, so every column the door screen sets travels with them (GPS, note, and the
+ * not-interested `reason`: tests/offline.test.ts).
  */
 import { supabaseBrowser } from "./supabase/client";
 

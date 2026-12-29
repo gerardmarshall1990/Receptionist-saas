@@ -6,16 +6,15 @@ import { parsePoints, type MapPoint } from "@/lib/points";
 import { pointInRing, splitTerritories, TERRITORY_COLOURS } from "@/lib/territory";
 import { ACTIVITY_LABEL, AREAS, type ActivityType, type Campaign, type GeoJSONPolygon, type Profile, type Territory } from "@/lib/types";
 import type { TrailStop } from "./TerritoryMap";
+import { statusColour } from "@/components/map/colours";
+import KnockBadge from "@/components/map/KnockBadge";
+import { distanceText, flagReason, knockFlag, knockSettings, KNOCK_DEFAULTS, type KnockSettings } from "@/lib/knock";
 
 const TerritoryMap = dynamic(() => import("./TerritoryMap"), { ssr: false });
 
 interface Progress { territory_id: string; sites: number; flyered: number; knocked: number; leads: number; visits: number; signed: number }
 type Preview = Territory & { preview: true; site_ids: string[] };
 
-const OUTCOME_COLOUR: Partial<Record<ActivityType, string>> = {
-  flyer_delivered: "#7D8A83", knocked: "#2D6CDF", no_answer: "#A0A8A3", not_interested: "#4A5568", not_now: "#D69E2E", renting_landlord_pack: "#8A5CD1",
-  no_hawkers: "#14231C", lead: "#F2694B", visit_booked: "#B8432A", signed: "#1F4D3A", admin_note: "#B5B0A5",
-};
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "—");
 
 export default function TerritoriesApp({ initialTerritories, closers, campaigns: initialCampaigns, trailCloser: trailInit }: { initialTerritories: Territory[]; closers: Profile[]; campaigns: Campaign[]; trailCloser?: string }) {
@@ -37,7 +36,8 @@ export default function TerritoriesApp({ initialTerritories, closers, campaigns:
   const [msg, setMsg] = useState("");
   const [trailCloser, setTrailCloser] = useState(trailInit ?? closers.find((c) => c.role === "closer")?.id ?? "");
   const [trailDay, setTrailDay] = useState(new Date().toLocaleDateString("en-CA"));
-  const [trail, setTrail] = useState<(TrailStop & { address: string })[]>([]);
+  const [trail, setTrail] = useState<(TrailStop & { address: string; m: number | null; acc: number | null; refTo: string | null })[]>([]);
+  const [knock, setKnock] = useState<KnockSettings>(KNOCK_DEFAULTS);
   const [splitOpen, setSplitOpen] = useState(false);
   const [assigning, setAssigning] = useState<string | null>(null);
 
@@ -140,20 +140,27 @@ export default function TerritoriesApp({ initialTerritories, closers, campaigns:
 
   async function loadTrail() {
     const start = new Date(trailDay + "T00:00:00"), end = new Date(start.getTime() + 86400000);
-    const { data, error } = await sb.from("activities").select("type, note, lat, lng, created_at, recorded_at, sites(address)")
+    const ks = await sb.from("settings").select("knock_amber_m,knock_red_m,knock_max_accuracy_m").eq("id", 1).maybeSingle();
+    const k = knockSettings(ks.data);
+    setKnock(k);
+    const { data, error } = await sb.from("activities").select("type, note, lat, lng, gps_accuracy, distance_m, distance_ref, created_at, recorded_at, sites(address)")
       .eq("closer_id", trailCloser).gte("created_at", start.toISOString()).lt("created_at", new Date(end.getTime() + 86400000).toISOString())
       .order("created_at");
     if (error) return setMsg(error.message);
-    type Row = { type: ActivityType; note: string | null; lat: number | null; lng: number | null; created_at: string; recorded_at: string | null; sites: { address: string } | null };
+    type Row = { type: ActivityType; note: string | null; lat: number | null; lng: number | null; gps_accuracy: number | null; distance_m: number | null; distance_ref: string | null;
+      created_at: string; recorded_at: string | null; sites: { address: string } | null };
     const rows = ((data as unknown as Row[]) ?? [])
       .map((r) => ({ ...r, at: new Date(r.recorded_at ?? r.created_at) }))
       .filter((r) => r.at >= start && r.at < end)
       .sort((a, b) => +a.at - +b.at);
     setTrail(rows.filter((r) => r.lat != null).map((r) => ({
       lat: r.lat!, lng: r.lng!, time: r.at.toLocaleTimeString("en-NZ", { hour: "numeric", minute: "2-digit" }),
-      label: `${ACTIVITY_LABEL[r.type]} · ${r.sites?.address ?? ""}`, note: r.note, colour: OUTCOME_COLOUR[r.type] ?? "#14231C", address: r.sites?.address ?? "",
+      label: `${ACTIVITY_LABEL[r.type]} · ${r.sites?.address ?? ""}`, note: r.note, colour: statusColour(r.type), address: r.sites?.address ?? "",
+      m: r.distance_m, acc: r.gps_accuracy, refTo: r.distance_ref,
+      ...(r.type === "admin_note" ? {} : { flag: knockFlag(r.distance_m, r.gps_accuracy, k), check: `${distanceText(r.distance_m, r.gps_accuracy, r.distance_ref, k).text} · ${flagReason(r.distance_m, r.gps_accuracy, r.distance_ref, k)}` }),
     })));
-    setMsg(rows.length ? `${rows.length} stops${rows.some((r) => r.lat == null) ? ` (${rows.filter((r) => r.lat == null).length} without GPS)` : ""}.` : "No activity that day.");
+    const flagged = rows.filter((r) => r.type !== "admin_note" && ["amber", "red"].includes(knockFlag(r.distance_m, r.gps_accuracy, k))).length;
+    setMsg(rows.length ? `${rows.length} stops${rows.some((r) => r.lat == null) ? ` (${rows.filter((r) => r.lat == null).length} without GPS)` : ""}${flagged ? ` · ${flagged} flagged far from the house` : ""}.` : "No activity that day.");
   }
 
   async function routeSheets() {
@@ -271,7 +278,9 @@ export default function TerritoriesApp({ initialTerritories, closers, campaigns:
             {trail.map((s, i) => (
               <div key={i} className="row" style={{ alignItems: "flex-start", gap: 10 }}>
                 <span style={{ flex: "none", width: 24, height: 24, borderRadius: 99, background: s.colour, color: "#fff", fontWeight: 800, fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
-                <div style={{ minWidth: 0 }}><b>{s.time} · {s.label.split(" · ")[0]}</b><div className="muted">{s.address}</div>{s.note && <div className="muted"><i>{s.note}</i></div>}</div>
+                <div style={{ minWidth: 0 }}><b>{s.time} · {s.label.split(" · ")[0]}</b><div className="muted">{s.address}</div>
+                  {s.flag && <div style={{ marginTop: 3 }}><KnockBadge m={s.m} acc={s.acc} refTo={s.refTo} s={knock} explain /></div>}
+                  {s.note && <div className="muted"><i>{s.note}</i></div>}</div>
               </div>))}
           </div>
           <p className="small muted" style={{ margin: 0 }}>{names[trailCloser]}: GPS points joined in time order. Saves made offline use the phone&apos;s time.</p>

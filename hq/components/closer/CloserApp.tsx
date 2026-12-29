@@ -13,6 +13,7 @@ import { ACTIVITY_LABEL, STATUS_LABEL, type ActivityType, type Settings } from "
 import { productLabel, signedNzd, siteNumbers } from "@/lib/finance";
 import DoorView from "./DoorView";
 import CloserList from "./CloserList";
+import Navigate from "./Navigate";
 
 const RouteMap = dynamic(() => import("./RouteMap"), { ssr: false, loading: () => <div style={{ height: 190 }} /> });
 
@@ -290,7 +291,8 @@ export default function CloserApp({ settings: serverSettings, meId, name = "" }:
       {stops.length === 0 && <div className="card empty">{sites.length ? "Nothing left to knock in your patch. Nice work." : "No sites in your territory yet. Ask your admin."}</div>}
       <div className="stops">
         {todo.map((s, i) => (
-          <button key={s.site_id} className={`stop ${i === 0 ? "next" : ""}`} onClick={() => goto(s.site_id)}>
+          <div key={s.site_id} className="row" style={{ gap: 8, alignItems: "stretch" }}>
+          <button className={`stop ${i === 0 ? "next" : ""}`} style={{ flex: 1, minWidth: 0 }} onClick={() => goto(s.site_id)}>
             <span className="n">{route.indexOf(s.site_id) + 1}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span className="a">{short(s.address)}</span>
@@ -298,7 +300,9 @@ export default function CloserApp({ settings: serverSettings, meId, name = "" }:
               <span className="d">{detail(s)}</span>
             </span>
             {i === 0 && <span aria-hidden="true" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1 }}>›</span>}
-          </button>))}
+          </button>
+          <Navigate lat={s.lat} lon={s.lon} address={s.address} className="btn outline-green" />
+          </div>))}
       </div>
       {finished.length > 0 && <>
         <div className="label" style={{ margin: "14px 0 10px" }}>Done today</div>

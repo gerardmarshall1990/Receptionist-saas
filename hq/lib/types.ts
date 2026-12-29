@@ -19,6 +19,14 @@ export interface Settings extends FinanceSettings {
   reknock_no_answer_days?: number; reknock_no_answer_max?: number; reknock_not_now_months?: number; reknock_renting_days?: number;
   route_auto_days?: number; route_auto_uplift_pct?: number; route_auto_min?: number; route_auto_max?: number;
   perf_flag_pct?: number; perf_flag_days?: number; briefing_enabled?: boolean; briefing_time?: string; briefing_days?: number[];
+  /** messages and cooling-off (migration 22): templates tpl_* (lib/messages.ts), reminder lead time, offer link expiry, AlphaCall webhook */
+  visit_reminder_hours?: number; offer_link_days?: number; alphacall_webhook_url?: string; cooling_off_working_days?: number;
+  tpl_lead_alert_sms?: string; tpl_lead_alert_email_subject?: string; tpl_lead_alert_email?: string;
+  tpl_visit_confirm_sms?: string; tpl_visit_confirm_email_subject?: string; tpl_visit_confirm_email?: string;
+  tpl_visit_reminder_sms?: string; tpl_visit_reminder_email_subject?: string; tpl_visit_reminder_email?: string;
+  tpl_offer_sms?: string; tpl_offer_email_subject?: string; tpl_offer_email?: string;
+  /** knock checks (migration 21): amber / red distance lines and the worst acceptable GPS accuracy, metres (lib/knock.ts) */
+  knock_amber_m?: number; knock_red_m?: number; knock_max_accuracy_m?: number;
   updated_at: string;
 }
 export interface Campaign { id: string; name: string; tier: string; area: string | null; start_date: string | null; end_date: string | null; target_sales: number }

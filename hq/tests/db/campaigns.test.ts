@@ -40,7 +40,7 @@ describe("last door contact (sites.last_door_at)", () => {
     const pts = (await as(ADMIN, "select map_points() as p"))[0].p as unknown[][];
     const a2 = pts.find((p) => p[0] === "A2")!;
     const a1 = pts.find((p) => p[0] === "A1")!;
-    expect(a2).toHaveLength(27);
+    expect(a2.length).toBeGreaterThanOrEqual(27);   // later migrations append indexes (27 = latest visit, migration 21)
     expect(a2[26]).toBe(Math.floor(+(await door("A2"))! / 1000));
     expect(a1[26]).toBeNull();
     expect(a2[4]).toBe("knocked");

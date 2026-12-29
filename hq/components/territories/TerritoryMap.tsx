@@ -6,7 +6,12 @@ import { addBasemaps } from "@/lib/basemaps";
 import "leaflet/dist/leaflet.css";
 import type { GeoJSONPolygon, Territory } from "@/lib/types";
 
-export interface TrailStop { lat: number; lng: number; time: string; label: string; note: string | null; colour: string }
+export interface TrailStop {
+  lat: number; lng: number; time: string; label: string; note: string | null; colour: string;
+  /** knock check (lib/knock.ts): flag for the marker ring, and "12 m from house ✓ · reason" for the popup */
+  flag?: "ok" | "amber" | "red" | "no_gps"; check?: string;
+}
+const RING: Record<string, string> = { amber: "#E3A21A", red: "#B8432A" };
 
 interface Props {
   territories: (Territory & { preview?: boolean })[];
@@ -122,8 +127,8 @@ export default function TerritoryMap(props: Props) {
     L.polyline(t.map((s) => [s.lat, s.lng]), { color: "#14231C", weight: 2, opacity: 0.6, dashArray: "3 5" }).addTo(g);
     t.forEach((s, i) => {
       L.marker([s.lat, s.lng], {
-        icon: L.divIcon({ className: "", iconSize: [24, 24], html: `<div style="width:24px;height:24px;border-radius:12px;background:${s.colour};color:#fff;font:800 11px 'Plus Jakarta Sans',sans-serif;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)">${i + 1}</div>` }),
-      }).bindPopup(`<b>${i + 1}. ${s.time}</b><br>${s.label}${s.note ? `<br><i>${s.note.replace(/</g, "&lt;")}</i>` : ""}`).addTo(g);
+        icon: L.divIcon({ className: "", iconSize: [24, 24], html: `<div style="width:24px;height:24px;border-radius:12px;background:${s.colour};color:#fff;font:800 11px 'Plus Jakarta Sans',sans-serif;display:grid;place-items:center;border:${RING[s.flag ?? ""] ? `3px solid ${RING[s.flag!]}` : "2px solid #fff"};box-shadow:0 1px 4px rgba(0,0,0,.3)">${i + 1}</div>` }),
+      }).bindPopup(`<b>${i + 1}. ${s.time}</b><br>${esc(s.label)}${s.check ? `<br><span style="color:${RING[s.flag ?? ""] ?? "#1F4D3A"};font-weight:700">${esc(s.check)}</span>` : ""}${s.note ? `<br><i>${esc(s.note)}</i>` : ""}`).addTo(g);
     });
     m.fitBounds(L.latLngBounds(t.map((s) => [s.lat, s.lng])), { padding: [40, 40], maxZoom: 18 });
   }, [props.trail]);

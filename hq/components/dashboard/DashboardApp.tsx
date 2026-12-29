@@ -4,6 +4,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { nzd } from "@/lib/finance";
 import OverdueFollowUps from "./OverdueFollowUps";
 import RoutePerformance from "./RoutePerformance";
+import SuspiciousKnocks from "./SuspiciousKnocks";
+import NotInterestedReasons from "./NotInterestedReasons";
 import { ACTIVITY_LABEL, SOURCE_LABEL, type ActivityType, type Campaign, type Profile, type Territory } from "@/lib/types";
 
 interface Dash {
@@ -191,6 +193,8 @@ export default function DashboardApp({ campaigns, closers, territories = [], ove
         </div>
 
         {routeSettings && <RoutePerformance closers={closers} settings={routeSettings} />}
+        <SuspiciousKnocks closers={closers} />
+        <NotInterestedReasons closers={closers} />
 
         <div className="card pad">
           <div className="spread"><h2>Live feed</h2><span className="chip soft">● live</span></div>

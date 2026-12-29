@@ -3,6 +3,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { nzd, PRODUCTS, productLabel, signedNzd, siteNumbers, type SiteNumbers } from "@/lib/finance";
 import type { MapPoint } from "@/lib/points";
 import type { Settings } from "@/lib/types";
+import { FLAG_COLOUR, knockSettings, statusLine } from "@/lib/knock";
+import { statusColour } from "./colours";
 
 /** The two product mini cards (rent, loan repayment, surplus a week); the best one tinted coral. */
 export function ProductCards({ n, settings }: { n: SiteNumbers; settings: Settings }) {
@@ -26,7 +28,18 @@ export function ProductCards({ n, settings }: { n: SiteNumbers; settings: Settin
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
 
-export default function HoverCard({ p, x, y, address, settings, score }: { p: MapPoint; x: number; y: number; address?: string; settings: Settings; score?: number }) {
+/** "Knocked · Aroha · 14 Jan 4:12pm · Not now · 12 m from house ✓" / "Not visited yet", the distance in its flag colour */
+export function VisitLine({ p, name, settings }: { p: MapPoint; name(id: string | null): string; settings: Settings }) {
+  const l = statusLine(p.visit, name, knockSettings(settings));
+  return (
+    <div style={{ display: "flex", gap: 7, alignItems: "baseline", fontSize: 12, lineHeight: 1.35, fontWeight: 600, color: l.flag ? "var(--ink)" : "var(--ink-2)" }}>
+      <span className="dot" style={{ background: statusColour(p.status), transform: "translateY(1px)" }} />
+      <span>{l.lead}{l.dist && <> · <span style={{ color: FLAG_COLOUR[l.flag!].fg, fontWeight: 800, whiteSpace: "nowrap" }}>{l.dist}</span></>}</span>
+    </div>
+  );
+}
+
+export default function HoverCard({ p, x, y, address, settings, score, name }: { p: MapPoint; x: number; y: number; address?: string; settings: Settings; score?: number; name?(id: string | null): string }) {
   const n = siteNumbers({
     fits_3bed: p.fits3, fits_2bed: p.fits2, crane_needed_3bed: p.crane3, crane_needed_2bed: p.crane2,
     rent_3bed_median: p.rent3, rent_2bed_median: p.rent2, ipa: p.ipa, watercare_services: p.services,
@@ -53,6 +66,7 @@ export default function HoverCard({ p, x, y, address, settings, score }: { p: Ma
       <div style={{ fontSize: 12, color: "var(--ink-2)", marginTop: -4 }}>
         {p.suburb} · {p.m2.toLocaleString()} m²{(p.crane3 || p.crane2) && " · crane needed"}{p.dnk && " · do not knock"}
       </div>
+      <VisitLine p={p} name={name ?? (() => "Closer")} settings={settings} />
       <ProductCards n={n} settings={settings} />
       <div className="spread small">
         <span className="muted">Per week · {settings.rate}% over {settings.term_years} yrs</span>

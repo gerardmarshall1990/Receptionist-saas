@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toCsv } from "./csv";
+import { knockFlag, knockSettings } from "./knock";
 
 export const EXPORT_KINDS = ["sites", "activities", "leads", "visits", "deals", "commissions"] as const;
 export type ExportKind = (typeof EXPORT_KINDS)[number];
@@ -56,13 +57,16 @@ export async function buildCsv(sb: SupabaseClient, kind: ExportKind, p: URLSearc
     const terr = p.get("territory");
     if (terr) siteIds = (await pages<{ site_id: string }>((a, b) => sb.from("sites").select("site_id").eq("territory_id", terr).range(a, b))).map((s) => s.site_id);
     rows = (await pages((a, b) => {
-      let q = sb.from("activities").select("id, created_at, recorded_at, type, note, lat, lng, gps_accuracy, site_id, sites(address, suburb), profiles(name)").order("created_at").range(a, b);
+      let q = sb.from("activities").select("id, created_at, recorded_at, type, note, lat, lng, gps_accuracy, distance_m, distance_ref, site_id, sites(address, suburb), profiles(name)").order("created_at").range(a, b);
       const from = p.get("from"); if (from) q = q.gte("created_at", from);
       const to = p.get("to"); if (to) q = q.lt("created_at", endOfDay(to));
       const closer = p.get("closer"); if (closer) q = q.eq("closer_id", closer);
       if (siteIds) q = q.in("site_id", siteIds.length ? siteIds.slice(0, 5000) : ["-"]);
       return q;
     })).map(flat);
+    // knock check flag from the current Settings (lib/knock.ts), next to the stored distance and accuracy
+    const ks = knockSettings((await sb.from("settings").select("knock_amber_m,knock_red_m,knock_max_accuracy_m").eq("id", 1).maybeSingle()).data);
+    rows = rows.map((r) => ({ ...r, knock_check: r.type === "admin_note" || !r.profiles_name ? null : knockFlag(r.distance_m as number | null, r.gps_accuracy as number | null, ks) }));
   } else if (kind === "leads") {
     rows = (await pages((a, b) => {
       let q = sb.from("leads").select("*, sites(address, suburb, territory_id), profiles(name)").order("created_at").range(a, b);

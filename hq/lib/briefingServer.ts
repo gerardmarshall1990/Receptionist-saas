@@ -3,7 +3,7 @@ import "server-only";
  * The morning job: build today's routes for active closers, then email each closer their briefing and each admin
  * yesterday's summary (lib/briefing.ts). Every email is logged in `briefings`; claim_briefing() makes it at most one
  * per recipient per NZ day. Preview mode (lib/briefing.ts briefingMode) stores the emails and sends nothing.
- * Email goes through the Resend REST API (no SDK): POST https://api.resend.com/emails.
+ * Email goes through the Resend REST API (no SDK, lib/providers.ts sendEmail): POST https://api.resend.com/emails.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseService } from "./supabase/server";
@@ -12,6 +12,7 @@ import { ensureRoute, loadRoute } from "./routeServer";
 import { adminEmail, briefingDue, briefingMode, closerEmail, summaryPeriod } from "./briefing";
 import { dayRange } from "./calendar";
 import { SOURCE_LABEL, type Settings } from "./types";
+import { sendEmail } from "./providers";
 
 interface Person { id: string; name: string; email: string | null; role: string; active: boolean; briefing_enabled: boolean | null }
 export interface RunResult {
@@ -83,17 +84,9 @@ async function sendOne(svc: SupabaseClient, out: RunResult,
     const row = { email, subject: c.subject, html: c.html, body_text: c.text };
     if (!m.live) { await done({ ...row, status: "preview" }); out.emails.preview++; return; }
     if (!email) { await done({ ...row, status: "failed", error: "No email address on file" }); out.emails.failed++; return; }
-    const r = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json", "idempotency-key": `hq-briefing-${id}` },
-      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [email], subject: c.subject, html: c.html, text: c.text }),
-    });
-    const j = (await r.json().catch(() => ({}))) as { id?: string; message?: string; name?: string };
-    if (!r.ok || !j.id) {
-      await done({ ...row, status: "failed", error: `Resend ${r.status}: ${j.message ?? j.name ?? "no id returned"}`.slice(0, 500) });
-      out.emails.failed++; return;
-    }
-    await done({ ...row, status: "sent", provider_id: j.id, sent_at: new Date().toISOString() });
+    const r = await sendEmail({ to: email, subject: c.subject, html: c.html, text: c.text, idempotencyKey: `hq-briefing-${id}` });
+    if (!r.ok) { await done({ ...row, status: "failed", error: r.error }); out.emails.failed++; return; }
+    await done({ ...row, status: "sent", provider_id: r.id, sent_at: new Date().toISOString() });
     out.emails.sent++;
   } catch (e) {
     await done({ status: "failed", error: (e as Error).message.slice(0, 500) });

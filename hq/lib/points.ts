@@ -7,6 +7,8 @@
 import { monthly, siteNumbers, type FinanceSettings, type Product } from "./finance";
 import { dealScore, type DealScore, type ScoreSettings } from "./score";
 import { streetOf } from "./address";
+import { nzMidnight } from "./time";
+import { knockFlag, KNOCK_DEFAULTS, parseVisit, type KnockSettings, type Visit } from "./knock";
 
 /** Compact map points from the map_points() RPC. */
 export interface MapPoint {
@@ -17,6 +19,8 @@ export interface MapPoint {
   t2: string | null; t2fails: number | null;
   /** last door contact by a closer (epoch s): any outcome but a flyer drop, admin note or override; null = never knocked */
   lastDoor: number | null;
+  /** latest visit by a closer (outcome, when, who, metres to the house or site point, GPS accuracy); null = never visited */
+  visit: Visit | null;
 }
 
 export function parsePoints(raw: unknown[][]): MapPoint[] {
@@ -27,6 +31,7 @@ export function parsePoints(raw: unknown[][]): MapPoint[] {
     last: p[14] == null ? null : Number(p[14]), m2: Number(p[15]), rent3: p[16] == null ? null : Number(p[16]),
     rent2: p[17] == null ? null : Number(p[17]), fits2: p[18] == null ? true : Boolean(p[18]), ipa: Boolean(p[19]), services: (p[20] as string) ?? "both", bonds3: p[21] == null ? null : Number(p[21]), bonds2: p[22] == null ? null : Number(p[22]), tags: (p[23] as string[]) ?? [],
     t2: (p[24] as string) ?? null, t2fails: p[25] == null ? null : Number(p[25]), lastDoor: p[26] == null ? null : Number(p[26]),
+    visit: parseVisit(p[27]),
   }));
 }
 
@@ -105,14 +110,18 @@ export interface MapFilters {
   door_over?: string;
   /** "1": with door_over, also never-knocked sites; alone, only never-knocked sites (by last door contact) */
   door_never?: string;
+  /** latest visit: who (closer ids, "none" = never visited), outcome (activity types, "none"), knock check flag
+   *  (ok | amber | red | no_gps), metres from the house / site point, and when (YYYY-MM-DD) */
+  visitor?: string; outcome?: string; knock?: string; dist_min?: string; dist_max?: string; visit_from?: string; visit_to?: string;
 }
 /** URL keys, in display order. Multi-value keys are comma-separated. */
 export const FILTER_KEYS: (keyof MapFilters)[] = [
   "area", "suburb", "street", "tier", "best", "fits3", "fits2", "crane", "ipa", "net_min", "net_max", "m2_min", "m2_max",
   "rent_min", "rent_max", "cost_min", "cost_max", "status", "closer", "territory", "source", "from", "to", "never", "dnk", "tags", "lead",
   "t2", "t2_max", "door_over", "door_never",
+  "visitor", "outcome", "knock", "dist_min", "dist_max", "visit_from", "visit_to",
 ];
-export const MULTI_KEYS = new Set<keyof MapFilters>(["suburb", "status", "closer", "territory", "source", "tags", "t2"]);
+export const MULTI_KEYS = new Set<keyof MapFilters>(["suburb", "status", "closer", "territory", "source", "tags", "t2", "visitor", "outcome", "knock"]);
 
 /** Filters from the query string (unknown keys ignored, empty values dropped, old "tier1" tier values normalised). */
 export function parseFilters(sp: URLSearchParams | Record<string, string | undefined>): MapFilters {
@@ -141,6 +150,7 @@ export function activeFilterCount(f: MapFilters): number {
   const seen = new Set<string>();
   for (const k of FILTER_KEYS) if (f[k]) seen.add(k.startsWith("door_") ? "door" : k.replace(/_(min|max)$/, ""));
   if (f.from || f.to) { seen.delete("from"); seen.delete("to"); seen.add("dates"); }
+  if (f.visit_from || f.visit_to) { seen.delete("visit_from"); seen.delete("visit_to"); seen.add("visit_dates"); }
   return seen.size;
 }
 
@@ -169,6 +179,8 @@ export interface FilterContext {
   territoryCloser?: Map<string, string | null>;
   /** "now" in ms for the last-knocked filter (tests); default Date.now() */
   now?: number;
+  /** knock check thresholds (Settings) for the knock filter; default 75 / 300 / 100 */
+  knock?: KnockSettings;
 }
 /** The site's closer: assigned directly, else its territory's closer. */
 export function effectiveCloser(p: MapPoint, ctx: FilterContext = {}): string | null {
@@ -198,6 +210,14 @@ export function applyFilters(points: MapPoint[], f: MapFilters, ctx: FilterConte
   const t2max = numOr(f.t2_max);
   const doorCut = ageCutoff(f.door_over, ctx.now ?? Date.now());
   const doorNever = Boolean(f.door_never && yes(f.door_never));
+  const visitors = f.visitor ? new Set(splitMulti(f.visitor)) : null;
+  const outcomes = f.outcome ? new Set(splitMulti(f.outcome)) : null;
+  const flags = f.knock ? new Set(splitMulti(f.knock)) : null;
+  const dlo = numOr(f.dist_min), dhi = numOr(f.dist_max);
+  // NZ calendar days (the status line shows NZ time)
+  const vfrom = f.visit_from ? nzMidnight(f.visit_from).getTime() / 1000 : null;
+  const vto = f.visit_to ? nzMidnight(f.visit_to).getTime() / 1000 + 86400 : null;
+  const ks = ctx.knock ?? KNOCK_DEFAULTS;
   const needMetrics = ranges.length > 0 || f.best || f.crane;
   return points.filter((p) => {
     if (tier && String(p.tier) !== tier) return false;
@@ -225,6 +245,16 @@ export function applyFilters(points: MapPoint[], f: MapFilters, ctx: FilterConte
     if (doorCut != null) {
       if (p.lastDoor == null ? !doorNever : p.lastDoor >= doorCut) return false;
     } else if (doorNever && p.lastDoor != null) return false;
+    if (visitors || outcomes || flags || dlo != null || dhi != null || vfrom != null || vto != null) {
+      const v = p.visit;
+      if (visitors && !visitors.has(v?.closer ?? "none")) return false;
+      if (outcomes && !outcomes.has(v?.type ?? "none")) return false;
+      if (flags && (!v || !flags.has(knockFlag(v.m, v.acc, ks)))) return false;
+      if (dlo != null && (v?.m == null || v.m < dlo)) return false;
+      if (dhi != null && (v?.m == null || v.m > dhi)) return false;
+      if (vfrom != null && (!v || v.at < vfrom)) return false;
+      if (vto != null && (!v || v.at >= vto)) return false;
+    }
     if (sources || f.never) {
       const x = ctx.extras?.get(p.id);
       if (sources && !x?.sources.some((s) => sources.has(s))) return false;

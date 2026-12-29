@@ -3,13 +3,15 @@
  * (tests/listColumns.test.ts) and shared by the list view and its CSV export.
  */
 import { toCsv } from "./csv";
+import { nzParts } from "./time";
 import { effectiveCloser, type FilterContext, type MapPoint } from "./points";
 import { STATUS_LABEL } from "./types";
 import { t2Label } from "./tier2";
+import { knockFlag, KNOCK_DEFAULTS, OUTCOME_SHORT, type KnockFlag } from "./knock";
 
 export const COL_KEYS = [
   "address", "suburb", "area", "tier", "best", "net", "surplus", "monthly", "rent", "cost", "m2", "crane", "ipa",
-  "score", "status", "closer", "territory", "last", "door", "t2",
+  "score", "status", "closer", "territory", "last", "door", "t2", "visit", "visitor", "outcome", "dist",
 ] as const;
 export type ColKey = (typeof COL_KEYS)[number];
 
@@ -20,6 +22,10 @@ export interface ListRow {
   territory: string | null; last: number | null;
   /** last door contact (epoch s); Why Tier 2 code and number of Tier 1 rules failed */
   door: number | null; t2: string | null; t2fails: number | null;
+  /** latest visit by a closer (epoch s), their name, its outcome (activity type), metres from the house or site point
+   *  (distRef), GPS accuracy and the knock check flag from the current Settings; null when never visited */
+  visit: number | null; visitor: string | null; outcome: string | null; dist: number | null; distRef: string | null;
+  acc: number | null; flag: KnockFlag | null;
 }
 
 type Val = string | number | boolean | null;
@@ -32,6 +38,8 @@ export interface Column {
 }
 const round = (v: number | null) => (v == null ? null : Math.round(v));
 const yn = (v: boolean) => (v ? "Yes" : "No");
+/** NZ "YYYY-MM-DD HH:MM" */
+const nzDateTime = (s: number | null) => { if (s == null) return null; const p = nzParts(s * 1000); return `${p.day} ${p.hhmm}`; };
 const date = (s: number | null) => (s == null ? null : new Date(s * 1000).toISOString().slice(0, 10));
 /** "Coverage over 45% · fails 3" (the count only when more than one rule fails); null when not known */
 export function whyTier2Text(r: { t2: string | null; t2fails: number | null }): string | null {
@@ -39,6 +47,9 @@ export function whyTier2Text(r: { t2: string | null; t2fails: number | null }): 
   if (!l) return null;
   return r.t2fails != null && r.t2fails > 1 ? `${l} · fails ${r.t2fails}` : l;
 }
+
+/** "Not now"; a plain knock reads "Spoke"; null when never visited */
+export const outcomeText = (t: string | null) => (t ? OUTCOME_SHORT[t] ?? t : null);
 
 export const COLUMNS: Column[] = [
   { key: "address", label: "Address", get: (r) => r.address, csv: (r) => r.address },
@@ -61,6 +72,10 @@ export const COLUMNS: Column[] = [
   { key: "last", label: "Last activity", num: true, get: (r) => r.last, csv: (r) => date(r.last) },
   { key: "door", label: "Last knocked", num: true, get: (r) => r.door, csv: (r) => date(r.door) },
   { key: "t2", label: "Why Tier 2", get: (r) => whyTier2Text(r), csv: (r) => whyTier2Text(r) },
+  { key: "visit", label: "Last visited", num: true, get: (r) => r.visit, csv: (r) => nzDateTime(r.visit) },
+  { key: "visitor", label: "Visited by", get: (r) => r.visitor, csv: (r) => r.visitor },
+  { key: "outcome", label: "Last outcome", get: (r) => outcomeText(r.outcome), csv: (r) => outcomeText(r.outcome) },
+  { key: "dist", label: "Distance from house", num: true, get: (r) => r.dist, csv: (r) => round(r.dist) },
 ];
 export const COLUMN = Object.fromEntries(COLUMNS.map((c) => [c.key, c])) as Record<ColKey, Column>;
 export const DEFAULT_COLS: ColKey[] = ["address", "suburb", "tier", "best", "net", "monthly", "rent", "cost", "m2", "score", "status", "closer", "last"];
@@ -136,6 +151,7 @@ export function buildRows(points: MapPoint[], ctx: RowContext): ListRow[] {
   return points.map((p) => {
     const m = ctx.metrics?.get(p.id);
     const c = effectiveCloser(p, ctx);
+    const v = p.visit;
     return {
       id: p.id, address: ctx.addresses?.get(p.id) ?? null, suburb: p.suburb, area: p.area, tier: p.tier,
       best: m?.best ?? null, net: m?.net ?? null, surplus: m?.surplus ?? null, monthly: m?.monthly ?? null,
@@ -143,6 +159,9 @@ export function buildRows(points: MapPoint[], ctx: RowContext): ListRow[] {
       score: m ? m.score : null, status: p.status, closer: c ? ctx.closerName?.get(c) ?? c : null,
       territory: p.territory ? ctx.territoryName?.get(p.territory) ?? null : null, last: p.last,
       door: p.lastDoor, t2: p.t2, t2fails: p.t2fails,
+      visit: v?.at ?? null, visitor: v ? (v.closer ? ctx.closerName?.get(v.closer) ?? "Unknown closer" : null) : null,
+      outcome: v?.type ?? null, dist: v?.m ?? null, distRef: v?.ref ?? null, acc: v?.acc ?? null,
+      flag: v ? knockFlag(v.m, v.acc, ctx.knock ?? KNOCK_DEFAULTS) : null,
     };
   });
 }

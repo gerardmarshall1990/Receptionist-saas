@@ -5,7 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { allInCost, costBreakdown, flatRent, monthly, nzd, paidDownAt, productLabel, runningCosts, weeklyRepayment } from "@/lib/finance";
 import type { Settings } from "@/lib/types";
 
-const FIELDS: { k: keyof Settings; label: string; hint?: string; type?: string; step?: string; optional?: boolean; group?: string }[] = [
+const FIELDS: { k: keyof Settings; label: string; hint?: string; type?: string; step?: string; optional?: boolean; group?: string; rows?: number }[] = [
   { k: "rate", label: "Interest rate (% a year)", step: "0.01" },
   { k: "term_years", label: "Loan term (years)" },
   { k: "gfa_3bed", label: "3-bed gross floor area (m², outside the walls)" },
@@ -62,6 +62,26 @@ const FIELDS: { k: keyof Settings; label: string; hint?: string; type?: string; 
   { k: "route_auto_max", label: "Auto size: maximum (stops)" },
   { k: "perf_flag_pct", label: "Flag a closer under this route completion (%)", group: "Performance (dashboard)", step: "1" },
   { k: "perf_flag_days", label: "...for this many route days running" },
+  { k: "knock_amber_m", label: "Amber when the closer is over this far from the house (m)", group: "Knock checks", step: "1", hint: "Distance from the closer's phone to the house outline (or the site point when a site has none) when they save an outcome. Shown on the map, the list, site activity, trails and the dashboard." },
+  { k: "knock_red_m", label: "Red when over this far (m)", step: "1", hint: "Must be more than the amber distance." },
+  { k: "knock_max_accuracy_m", label: "Amber when GPS accuracy is worse than (m)", step: "1", hint: "Changing these re-checks every knock, past ones included: the distance and accuracy are stored, the flag is worked out from these lines." },
+  // messages (migration 22, lib/messages.ts): blank template = that message is off
+  { k: "tpl_lead_alert_sms", label: "New lead · text to the closer", type: "text", rows: 3, group: "Messages", hint: "Placeholders: {name} {address} {phone} {email} {best_time} {source} {link}. Sent within a minute of a lead being created (QR page, door, admin) to its closer, or to every admin when it has no closer. Leave a template blank to switch that message off. Nothing is sent until MESSAGES_LIVE=1 and the provider keys are set in Vercel: until then every message is saved as a preview in the Messages log below." },
+  { k: "tpl_lead_alert_email_subject", label: "New lead · email subject", type: "text" },
+  { k: "tpl_lead_alert_email", label: "New lead · email to the closer", type: "text", rows: 6 },
+  { k: "alphacall_webhook_url", label: "AlphaCall webhook URL (QR leads)", type: "text", hint: "https://… Blank = off. Each QR lead is POSTed straight away as JSON {lead_id, name, phone, address, best_time, source, created_at, link}. An optional header secret goes in the Vercel variable ALPHACALL_WEBHOOK_SECRET (sent as x-webhook-secret)." },
+  { k: "tpl_visit_confirm_sms", label: "Visit booked · text to the homeowner", type: "text", rows: 3, hint: "Placeholders: {name} {address} {date} {time} {closer_first} {closer_mobile} {company} {sender}. Homeowners only get a text if they gave a mobile number, and an email if they gave an email address. {sender} (company name and contact from Company details) is added at the end if a template leaves it out." },
+  { k: "tpl_visit_confirm_email_subject", label: "Visit booked · email subject", type: "text" },
+  { k: "tpl_visit_confirm_email", label: "Visit booked · email to the homeowner", type: "text", rows: 7 },
+  { k: "visit_reminder_hours", label: "Visit reminder: hours before the visit" },
+  { k: "tpl_visit_reminder_sms", label: "Visit reminder · text", type: "text", rows: 3 },
+  { k: "tpl_visit_reminder_email_subject", label: "Visit reminder · email subject", type: "text" },
+  { k: "tpl_visit_reminder_email", label: "Visit reminder · email", type: "text", rows: 6 },
+  { k: "tpl_offer_sms", label: "Send my offer · text", type: "text", rows: 3, hint: "Placeholders: {name} {address} {qr_link} {offer_link} {link_days} {closer_first} {closer_mobile} {company} {sender}. Only sent when the closer ticks \"Homeowner agreed to receive this\"." },
+  { k: "tpl_offer_email_subject", label: "Send my offer · email subject", type: "text" },
+  { k: "tpl_offer_email", label: "Send my offer · email", type: "text", rows: 7 },
+  { k: "offer_link_days", label: "Offer PDF link works for (days)" },
+  { k: "cooling_off_working_days", label: "Cooling-off after signing (NZ working days)", group: "Cooling-off", hint: "Counted from the day after signing; weekends and Auckland public holidays don't count. Until it ends a signed deal can only be cancelled, not moved on to finance." },
 ];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -91,9 +111,10 @@ export default function SettingsForm({ initial }: { initial: Settings }) {
       <div className="pagehead"><div><div className="eyebrow">Every price, rate and size the app uses</div><h1>Settings</h1></div></div>
       <form onSubmit={save} className="grid" style={{ gridTemplateColumns: "1fr 1fr", alignItems: "start" }}>
         <div className="card pad grid">
-          {FIELDS.map(({ k, label, hint, type, step, group }) => (
+          {FIELDS.map(({ k, label, hint, type, step, group, rows }) => (
             <label key={k} className="field">{group && <b style={{ display: "block", marginTop: 8, color: "var(--green)" }}>{group}</b>}{label}
-              <input type={type ?? "number"} step={step ?? "any"} value={String(s[k] ?? "")} onChange={(e) => setS({ ...s, [k]: e.target.value })} />
+              {rows ? <textarea rows={rows} value={String(s[k] ?? "")} onChange={(e) => setS({ ...s, [k]: e.target.value })} style={{ resize: "vertical", fontFamily: "inherit" }} />
+                : <input type={type ?? "number"} step={step ?? "any"} value={String(s[k] ?? "")} onChange={(e) => setS({ ...s, [k]: e.target.value })} />}
               {hint && <span className="muted" style={{ fontWeight: 400 }}>{hint}</span>}
             </label>))}
           <div className="field">

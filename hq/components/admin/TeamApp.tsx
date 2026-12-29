@@ -44,7 +44,7 @@ export default function TeamApp({ people: initial, stats, meId, routeStats = {},
               return (
                 <tr key={p.id} style={{ opacity: p.active ? 1 : 0.5 }}>
                   <td><Link href={`/team/${p.id}`}><b>{p.name || "—"}</b></Link></td>
-                  <td className="small">{p.email}<div className="muted">{p.phone}</div></td>
+                  <td className="small">{p.email}<div><input type="tel" defaultValue={p.phone ?? ""} placeholder="Mobile" aria-label={`Mobile for ${p.name}`} title="Lead alerts are texted here; homeowners see it in visit confirmations" style={{ width: 130, marginTop: 4 }} onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== (p.phone ?? null)) patch(p.id, { phone: v }); }} /></div></td>
                   <td><select value={p.role} style={{ minWidth: 92 }} disabled={p.id === meId} onChange={(e) => patch(p.id, { role: e.target.value as Profile["role"] })}><option value="closer">Closer</option><option value="admin">Admin</option></select></td>
                   <td><input type="number" defaultValue={p.commission_per_sale} style={{ width: 100 }} onBlur={(e) => Number(e.target.value) !== Number(p.commission_per_sale) && patch(p.id, { commission_per_sale: Number(e.target.value) })} /></td>
                   <td className="num">{s?.knocked ?? 0}</td><td className="num">{s?.leads ?? 0}</td><td className="num">{s?.visits ?? 0}</td>

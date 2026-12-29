@@ -1,12 +1,13 @@
 "use client";
 import { useDeferredValue, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AREAS, LEAD_SOURCES, SITE_STATUSES, SOURCE_LABEL, STATUS_LABEL, type Profile, type Territory } from "@/lib/types";
+import { ACTIVITY_TYPES, AREAS, LEAD_SOURCES, SITE_STATUSES, SOURCE_LABEL, STATUS_LABEL, type Profile, type Territory } from "@/lib/types";
 import { activeFilterCount, parseAge, splitMulti, type MapFilters } from "@/lib/points";
 import { T2_LABEL, T2_REASONS } from "@/lib/tier2";
 import { ageText } from "@/lib/campaign";
 import MultiSelect from "@/components/list/MultiSelect";
 import { TIER_COLOUR } from "./colours";
+import { OUTCOME_SHORT } from "@/lib/knock";
 
 interface Props {
   f: MapFilters; set(f: MapFilters): void; suburbs: string[]; territories: Territory[]; closers: Profile[]; tags: string[];
@@ -44,6 +45,9 @@ const YES_NO = (yes: string, no: string): Opts => [["yes", yes], ["no", no]];
 const STATUS_OPTS: Opts = SITE_STATUSES.map((s) => [s, STATUS_LABEL[s]]);
 const SOURCE_OPTS: Opts = LEAD_SOURCES.map((s) => [s, SOURCE_LABEL[s]]);
 const T2_OPTS: Opts = [...T2_REASONS.map((r) => [r, T2_LABEL[r]] as [string, string]), ["unknown", "Not worked out yet"]];
+const OUTCOME_OPTS: Opts = [["none", "Not visited"], ...ACTIVITY_TYPES.filter((t) => t !== "admin_note").map((t) => [t, OUTCOME_SHORT[t]] as [string, string])];
+const KNOCK_OPTS: Opts = [["ok", "OK ✓"], ["amber", "Amber ⚠"], ["red", "Red ✕"], ["no_gps", "No GPS"]];
+const KNOCK_SHORT = (f: MapFilters) => `Knock check: ${splitMulti(f.knock).map((k) => KNOCK_OPTS.find(([v]) => v === k)?.[1].replace(/ [✓⚠✕]$/, "") ?? k).join(", ")}`;
 const T2_SHORT = (f: MapFilters) => {
   const rs = splitMulti(f.t2);
   const what = rs.length === 1 ? (T2_OPTS.find(([v]) => v === rs[0])?.[1] ?? rs[0]) : rs.length ? `${rs.length} reasons` : "";
@@ -72,7 +76,7 @@ export default function Filters({ f, set, suburbs, territories, closers, tags, c
   };
   const total = activeFilterCount(f);
   const inChips = (["tier", "area", "suburb", "fits3", "crane", "status", "street"] as const).filter((k) => f[k]).length
-    + (f.t2 || f.t2_max ? 1 : 0) + (f.door_over || f.door_never ? 1 : 0);
+    + (f.t2 || f.t2_max ? 1 : 0) + (f.door_over || f.door_never ? 1 : 0) + (f.knock ? 1 : 0);
   const extra = total - inChips;
   const close = () => { setMore(false); moreBtn.current?.focus(); };
   return (
@@ -88,6 +92,7 @@ export default function Filters({ f, set, suburbs, territories, closers, tags, c
       {f.lead && <ChipTag label={`Has lead: ${f.lead}`} onClear={() => put("lead", undefined)} />}
       {(f.door_over || f.door_never) && <ChipTag label={DOOR_SHORT(f)} onClear={() => set({ ...f, door_over: undefined, door_never: undefined })} />}
       {(f.t2 || f.t2_max) && <ChipTag label={T2_SHORT(f)} onClear={() => set({ ...f, t2: undefined, t2_max: undefined })} />}
+      {f.knock && <ChipTag label={KNOCK_SHORT(f)} onClear={() => put("knock", undefined)} />}
       <button ref={moreBtn} type="button" className={`pill ${extra > 0 ? "on" : ""}`} onClick={() => setMore(true)} aria-expanded={more} aria-haspopup="dialog">
         <span className="wide-only">More filters{extra > 0 ? ` · ${extra}` : ""}</span>
         <span className="narrow-only">Filters{total > 0 ? ` · ${total}` : ""}</span>
@@ -163,7 +168,7 @@ function FilterDrawer({ initial, onApply, onClose, countFor, suburbs, territorie
   const titleId = useId();
   const put = (k: keyof MapFilters, v: string | undefined) => setD((x) => ({ ...x, [k]: v || undefined }));
   const upd = (k: keyof MapFilters) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => put(k, e.target.value);
-  const range = (k: "net" | "m2" | "rent" | "cost") => (lo?: string, hi?: string) => setD((x) => ({ ...x, [`${k}_min`]: lo, [`${k}_max`]: hi }));
+  const range = (k: "net" | "m2" | "rent" | "cost" | "dist") => (lo?: string, hi?: string) => setD((x) => ({ ...x, [`${k}_min`]: lo, [`${k}_max`]: hi }));
   const deferred = useDeferredValue(d);
   const n = countFor ? countFor(deferred) : null;
 
@@ -254,6 +259,16 @@ function FilterDrawer({ initial, onApply, onClose, countFor, suburbs, territorie
             <label className="row small" style={{ gap: 6, fontWeight: 700 }}>
               <input type="checkbox" checked={d.never === "1"} onChange={(e) => put("never", e.target.checked ? "1" : undefined)} /> Never knocked
             </label>
+            <h3 style={{ marginTop: 6 }}>Last visit</h3>
+            <MultiSelect inline label="Visited by" value={d.visitor} options={[["none", "— Never visited —"], ...closerOpts.slice(1)]} onChange={(v) => put("visitor", v)} />
+            <MultiSelect inline label="Last outcome" value={d.outcome} options={OUTCOME_OPTS} onChange={(v) => put("outcome", v)} />
+            <MultiSelect inline label="Knock check" value={d.knock} options={KNOCK_OPTS} onChange={(v) => put("knock", v)} />
+            <Range label="Distance from house (m)" lo={d.dist_min} hi={d.dist_max} onChange={range("dist")} />
+            <div className="pair">
+              <label className="field">Last visited from<input type="date" value={d.visit_from ?? ""} onChange={upd("visit_from")} /></label>
+              <label className="field">to<input type="date" value={d.visit_to ?? ""} onChange={upd("visit_to")} /></label>
+            </div>
+            <div className="small muted" style={{ marginTop: -4 }}>The latest visit by a closer (a flyer drop never replaces a door outcome). Knock check flags use the distances in Settings → Knock checks.</div>
             <DoorAge value={d.door_over} never={d.door_never === "1"} onChange={(over, never) => setD((x) => ({ ...x, door_over: over, door_never: never ? "1" : undefined }))} />
           </section>
           <p className="small muted" style={{ margin: "4px 0 0" }}>Filters are in the address bar: copy it, or save the view, to share it.</p>

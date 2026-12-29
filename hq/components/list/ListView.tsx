@@ -1,16 +1,19 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { nzd, signedNzd } from "@/lib/finance";
-import { clickSort, COLUMN, COLUMNS, DEFAULT_COLS, type ColKey, type ListRow, type SortKey } from "@/lib/listColumns";
+import { clickSort, COLUMN, COLUMNS, DEFAULT_COLS, outcomeText, type ColKey, type ListRow, type SortKey } from "@/lib/listColumns";
 import { t2Label } from "@/lib/tier2";
 import { STATUS_LABEL } from "@/lib/types";
 import { shortAddress } from "@/lib/address";
 import { useFitViewport } from "./useFitViewport";
+import { KNOCK_DEFAULTS, nzShort, type KnockSettings } from "@/lib/knock";
+import KnockBadge from "@/components/map/KnockBadge";
+import { statusColour } from "@/components/map/colours";
 
 const PAGE_SIZES = [50, 100, 250];
 
 
-function cell(k: ColKey, r: ListRow): React.ReactNode {
+function cell(k: ColKey, r: ListRow, knock: KnockSettings): React.ReactNode {
   switch (k) {
     case "address": return r.address ? <b>{shortAddress(r.address, r.suburb)}</b> : <span className="muted">…</span>;
     case "tier": return <span className={`chip ${r.tier === 1 ? "t1" : "t2"}`}>Tier {r.tier}</span>;
@@ -35,15 +38,21 @@ function cell(k: ColKey, r: ListRow): React.ReactNode {
       if (!l) return <span className="muted" title={r.tier === 2 ? "Not worked out yet" : undefined}>—</span>;
       return <>{l}{r.t2fails != null && r.t2fails > 1 && <span className="muted"> · fails {r.t2fails}</span>}</>;
     }
+    case "visit": return r.visit == null ? <span className="muted">Not visited</span> : nzShort(r.visit);
+    case "visitor": return r.visitor ?? <span className="muted">—</span>;
+    case "outcome": return r.outcome ? <span className="row" style={{ gap: 6 }}><span className="dot" style={{ background: statusColour(r.outcome) }} />{outcomeText(r.outcome)}</span> : <span className="muted">—</span>;
+    case "dist": return r.visit == null ? <span className="muted">—</span> : <KnockBadge m={r.dist} acc={r.acc} refTo={r.distRef} s={knock} short />;
     default: return String(r[k as keyof ListRow] ?? "");
   }
 }
 
 /** The sortable, paginated site table. Rows arrive filtered and sorted; selection is shared with the map. */
-export default function ListView({ rows, cols, sort, onSort, onCols, selected, setSelected, focused, onOpen, onExport, exporting }: {
+export default function ListView({ rows, cols, sort, onSort, onCols, selected, setSelected, focused, onOpen, onExport, exporting, knock = KNOCK_DEFAULTS }: {
   rows: ListRow[]; cols: ColKey[]; sort: SortKey[]; onSort(s: SortKey[]): void; onCols(c: ColKey[]): void;
   selected: Set<string>; setSelected(s: Set<string>): void; focused: string | null; onOpen(id: string): void;
   onExport(): void; exporting: boolean;
+  /** knock check thresholds (Settings) for the Distance from house column */
+  knock?: KnockSettings;
 }) {
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(100);
@@ -124,7 +133,7 @@ export default function ListView({ rows, cols, sort, onSort, onCols, selected, s
                 <td onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label="Select site" checked={selected.has(r.id)} onChange={() => toggleRow(r.id)} />
                 </td>
-                {cols.map((k) => <td key={k} className={COLUMN[k].num ? "r num" : ""} style={{ whiteSpace: k === "address" ? "normal" : "nowrap" }}>{cell(k, r)}</td>)}
+                {cols.map((k) => <td key={k} className={COLUMN[k].num ? "r num" : ""} style={{ whiteSpace: k === "address" ? "normal" : "nowrap" }}>{cell(k, r, knock)}</td>)}
               </tr>))}
           </tbody>
         </table>

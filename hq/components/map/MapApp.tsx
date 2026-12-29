@@ -21,7 +21,8 @@ import HoverCard from "./HoverCard";
 import SitePanel from "./SitePanel";
 import BulkBar from "./BulkBar";
 import type { HeatLayer, MapHandle } from "./LeafletMap";
-import { HEAT_COLOURS, HEAT_NONE, heatBands, SELECTED, TIER_COLOUR } from "./colours";
+import { HEAT_COLOURS, HEAT_NONE, heatBands, SELECTED, STATUS_LEGEND, statusKey, TIER_COLOUR } from "./colours";
+import { knockSettings } from "@/lib/knock";
 import ListView from "@/components/list/ListView";
 import SummaryBar from "@/components/list/SummaryBar";
 import Compare from "@/components/list/Compare";
@@ -44,6 +45,7 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
   const [comparing, setComparing] = useState<string[] | null>(null);
   const [hover, setHover] = useState<{ p: MapPoint; x: number; y: number } | null>(null);
   const [addr, setAddr] = useState<Record<string, string>>({});
+  const [people, setPeople] = useState<{ id: string; name: string | null; email: string | null }[]>([]);
   const handle = useRef<MapHandle | null>(null);
   const byId = useRef(new Map<string, MapPoint>());
   const clicked = useRef<string | null>(null);
@@ -65,6 +67,8 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
   const colsParam = sp.get("cols");
   const cols = useMemo(() => parseCols(colsParam), [colsParam]);
   const heatOn = sp.get("heat") === "1";
+  // Colour by: Tier (default) or Status (latest outcome); the surplus heatmap replaces either while it's on
+  const colourBy: "tier" | "status" = !heatOn && sp.get("colour") === "status" ? "status" : "tier";
   const focused = sp.get("site");
 
   /**
@@ -110,6 +114,10 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
     if (!error) setExtras(parseExtras((data ?? []) as unknown[][]));
   }, [sb]);
   useEffect(() => { loadStats(); }, [loadStats]);
+  // everyone's name (inactive closers too) for "Visited by"
+  useEffect(() => {
+    sb.from("profiles").select("id,name,email").then(({ data }: { data: { id: string; name: string | null; email: string | null }[] | null }) => setPeople(data ?? []));
+  }, [sb]);
   // addresses only when something needs them (list view, the street filter)
   const wantAddresses = view === "list" || needsAddresses(filters);
   const addrLoading = useRef(false);
@@ -134,13 +142,21 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
     };
     const ch = sb.channel("map-live")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "activities" }, (m: { new: unknown }) => {
-        const a = m.new as { site_id: string; type: string; created_at: string; closer_id: string | null };
+        const a = m.new as { site_id: string; type: string; created_at: string; recorded_at: string | null; closer_id: string | null;
+          distance_m: number | null; distance_ref: "house" | "site" | null; gps_accuracy: number | null };
         const p = byId.current.get(a.site_id);
         if (!p) return;
         if (a.type !== "admin_note" && !(a.type === "flyer_delivered" && p.status !== "new")) p.status = a.type;
         if (a.type === "no_hawkers") p.dnk = true;
         p.last = Date.parse(a.created_at) / 1000;
         if (a.closer_id && !["flyer_delivered", "admin_note", "override"].includes(a.type)) p.lastDoor = p.last;
+        // latest visit (same rule as migration 21: a flyer never replaces a door outcome)
+        if (a.closer_id && a.type !== "admin_note" && a.type !== "override") {
+          const at = Date.parse(a.recorded_at ?? a.created_at) / 1000, rank = (t: string) => (t === "flyer_delivered" ? 0 : 1);
+          const cur = p.visit;
+          if (!cur || rank(cur.type) < rank(a.type) || (rank(cur.type) === rank(a.type) && at >= cur.at))
+            p.visit = { type: a.type, at, closer: a.closer_id, m: a.distance_m == null ? null : Math.round(a.distance_m), ref: a.distance_ref, acc: a.gps_accuracy == null ? null : Math.round(a.gps_accuracy) };
+        }
         bump(a.type !== "flyer_delivered" && a.type !== "admin_note");
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "leads" }, (m: { new: unknown }) => {
@@ -155,7 +171,8 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
   // per-site finance + deal score from the live Settings: once per load, not per render
   const metrics = useMemo(() => computeMetrics(points, settings), [points, settings]);
   const territoryCloser = useMemo(() => new Map(territories.map((t) => [t.id, t.closer_id])), [territories]);
-  const ctx = useMemo(() => ({ metrics, extras: extras ?? undefined, addresses: addresses ?? undefined, territoryCloser }), [metrics, extras, addresses, territoryCloser]);
+  const knock = useMemo(() => knockSettings(settings), [settings]);
+  const ctx = useMemo(() => ({ metrics, extras: extras ?? undefined, addresses: addresses ?? undefined, territoryCloser, knock }), [metrics, extras, addresses, territoryCloser, knock]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const visible = useMemo(() => applyFilters(points, filters, ctx), [points, filters, ctx, version]);
   const suburbs = useMemo(() => uniqueSuburbs(points.map((p) => p.suburb)), [points]);
@@ -172,9 +189,18 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
   }, [points, filters, ctx, version, loading]);
   const summary = useMemo(() => summarise(visible, metrics, extras ?? undefined), [visible, metrics, extras]);
   const names = useMemo(() => ({
-    closerName: new Map(closers.map((c) => [c.id, c.name || c.email || c.id])),
+    closerName: new Map([...people, ...closers].map((c) => [c.id, c.name || c.email || c.id])),
     territoryName: new Map(territories.map((t) => [t.id, t.name])),
-  }), [closers, territories]);
+  }), [closers, territories, people]);
+  const nameOf = useCallback((id: string | null) => (id ? names.closerName.get(id) ?? "Closer" : "QR page"), [names]);
+  // sites per legend entry under the current filters (Colour by: Status legend)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const statusCounts = useMemo(() => {
+    if (colourBy !== "status") return null;
+    const c = new Map<string, number>();
+    for (const p of visible) { const k = statusKey(p.status); c.set(k, (c.get(k) ?? 0) + 1); }
+    return c;
+  }, [colourBy, visible, version]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const rows = useMemo(() => (view === "list" ? sortRows(buildRows(visible, { ...ctx, ...names }), sort) : []), [view, visible, ctx, names, sort, version]);
   const heatLo = Number(settings.score_net_lo ?? SCORE_DEFAULTS.score_net_lo), heatHi = Number(settings.score_net_hi ?? SCORE_DEFAULTS.score_net_hi);
@@ -257,6 +283,18 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
           <a className="btn sm" href={campaignHref} title="Make a campaign from the sites this filter shows, in this sort order: split into territories and give each a closer">Create campaign</a>
           {view === "map" && <>
             <button className="btn sm" onClick={() => handle.current?.fitTo(visible)}>Zoom to</button>
+            <div role="group" aria-label="Colour by" className="row" style={{ gap: 0, border: "1px solid var(--line-2)", borderRadius: 99, overflow: "hidden", alignItems: "center" }}>
+              <span className="small muted" style={{ padding: "0 8px 0 12px", fontWeight: 700 }}>Colour by</span>
+              {(["tier", "status"] as const).map((c) => {
+                const on = !heatOn && colourBy === c;
+                return (
+                  <button key={c} type="button" aria-pressed={on} onClick={() => setQuery({ colour: c === "status" ? "status" : null, heat: null })}
+                    title={c === "status" ? "Colour sites by their latest outcome" : "Colour sites by tier"}
+                    style={{ border: 0, height: 32, padding: "0 12px", cursor: "pointer", fontWeight: 700, fontSize: 13, background: on ? "var(--green)" : "var(--white)", color: on ? "var(--ivory)" : "var(--ink)" }}>
+                    {c === "tier" ? "Tier" : "Status"}
+                  </button>);
+              })}
+            </div>
             <button className={`btn sm ${heatOn ? "primary" : ""}`} aria-pressed={heatOn} onClick={() => setQuery({ heat: heatOn ? null : "1" })}
               title="Colour sites by net weekly surplus (after running costs)">Surplus heatmap</button>
           </>}
@@ -295,12 +333,18 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
           {/* kept mounted for a fast switch back, but fully hidden in list view (no zoom buttons or credit over the table) */}
           <div className="map-canvas" hidden={view === "list"}>
             <LeafletMap points={points} visible={visible} selected={selected} focused={focused} territories={territories}
-              lasso={lasso} onLasso={onLasso} onHover={onHover} heat={heat}
+              lasso={lasso} onLasso={onLasso} onHover={onHover} heat={heat} colourBy={colourBy} version={colourBy === "status" ? version : 0}
               onClick={(p) => { clicked.current = p.id; openSite(p.id); }} handleRef={handle} />
           </div>
           {view === "map" && (
-            <div className="map-legend">
-              {heat ? <>
+            <div className="map-legend" style={colourBy === "status" && !heat ? { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(132px, 1fr))", gap: "4px 12px", width: "min(600px, calc(100% - 70px))" } : undefined}>
+              {colourBy === "status" && !heat ? <>
+                {STATUS_LEGEND.map((e) => (
+                  <span key={e.key} title={`${(statusCounts?.get(e.key) ?? 0).toLocaleString()} sites shown`}>
+                    <span className="dot" style={{ background: e.colour }} />{e.label}
+                    <span className="muted num">{(statusCounts?.get(e.key) ?? 0).toLocaleString()}</span>
+                  </span>))}
+              </> : heat ? <>
                 <span><span className="dot" style={{ background: HEAT_COLOURS[0] }} />Under {nzd(bands[0])}</span>
                 {[1, 2, 3].map((i) => <span key={i}><span className="dot" style={{ background: HEAT_COLOURS[i] }} />{nzd(bands[i - 1])}–{nzd(bands[i])}</span>)}
                 <span><span className="dot" style={{ background: HEAT_COLOURS[4] }} />{nzd(bands[3])}+ /wk</span>
@@ -311,7 +355,7 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
               </>}
               <span><span className="dot" style={{ background: SELECTED }} />Selected</span>
             </div>)}
-          {view === "map" && hover && <HoverCard p={hover.p} x={hover.x} y={hover.y} address={addr[hover.p.id] ?? addresses?.get(hover.p.id)} settings={settings} score={metrics.get(hover.p.id)?.score} />}
+          {view === "map" && hover && <HoverCard p={hover.p} x={hover.x} y={hover.y} address={addr[hover.p.id] ?? addresses?.get(hover.p.id)} settings={settings} score={metrics.get(hover.p.id)?.score} name={nameOf} />}
           {view === "list" && (
             <div className="list-pane">
               <div style={{ padding: "8px 16px", background: "var(--white)", borderBottom: "1px solid var(--line)" }}>{actions}</div>
@@ -320,7 +364,7 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
                 <ListView rows={rows} cols={cols} sort={sort} selected={selected} setSelected={setSelected} focused={focused}
                   onSort={(s) => setQuery({ sort: sortToString(s) || null })}
                   onCols={(c: ColKey[]) => setQuery({ cols: colsToString(c) })}
-                  onOpen={(id) => openSite(id)} onExport={exportCsv} exporting={false} />
+                  onOpen={(id) => openSite(id)} onExport={exportCsv} exporting={false} knock={knock} />
               </div>
             </div>)}
         </div>

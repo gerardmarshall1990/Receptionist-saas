@@ -6,11 +6,14 @@ import { dealScore } from "@/lib/score";
 import { ProductCards } from "./HoverCard";
 import { planSvg, type SitePlan } from "@/lib/plan";
 import SiteExtras from "./SiteExtras";
+import KnockBadge from "./KnockBadge";
+import { knockSettings } from "@/lib/knock";
+import SendOffer from "@/components/offer/SendOffer";
 import { whyTier2Text } from "@/lib/listColumns";
 import { shortRentSource } from "@/lib/templates/common";
 import { ACTIVITY_LABEL, STATUS_LABEL, type ActivityType, type Profile, type Settings, type SiteRow, type Territory } from "@/lib/types";
 
-interface Activity { id: number; type: ActivityType; note: string | null; created_at: string; recorded_at: string | null; closer_id: string | null; lat: number | null; lng: number | null; gps_accuracy: number | null }
+interface Activity { id: number; type: ActivityType; note: string | null; created_at: string; recorded_at: string | null; closer_id: string | null; lat: number | null; lng: number | null; gps_accuracy: number | null; distance_m?: number | null; distance_ref?: string | null }
 
 export default function SitePanel({ siteId, settings, closers, territories, meId, onClose, onChanged }: {
   siteId: string; settings: Settings; closers: Profile[]; territories: Territory[]; meId: string;
@@ -129,6 +132,7 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
       </details>
 
       <a className="btn coral lg block" href={`/api/offer/${site.site_id}`} target="_blank" rel="noreferrer">Generate offer (PDF)</a>
+      <SendOffer siteId={site.site_id} address={site.address} className="btn outline-green block" />
       <a className="btn block" href={`/api/agreement?site=${encodeURIComponent(site.site_id)}`} target="_blank" rel="noreferrer">Customer agreement (PDF)</a>
       <button className="btn block" style={{ minHeight: 44, borderRadius: 12, marginTop: -6 }} onClick={() => setAssigning(!assigning)} aria-expanded={assigning}>Assign or reassign closer</button>
       {assigning && (
@@ -168,7 +172,8 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
         {acts.map((a) => (
           <div key={a.id} style={{ color: "#2E3B35" }}>
             {ACTIVITY_LABEL[a.type]} · {fmt(a.recorded_at ?? a.created_at)} · {a.closer_id ? names[a.closer_id] ?? "Closer" : "QR page"}
-            {a.lat != null && <> · <a href={`https://www.google.com/maps?q=${a.lat},${a.lng}`} target="_blank" rel="noreferrer" title={`${a.lat.toFixed(5)}, ${a.lng!.toFixed(5)}${a.gps_accuracy != null ? ` ±${Math.round(a.gps_accuracy)} m` : ""}`}>GPS checked</a></>}
+            {a.lat != null && <> · <a href={`https://www.google.com/maps?q=${a.lat},${a.lng}`} target="_blank" rel="noreferrer" title={`${a.lat.toFixed(5)}, ${a.lng!.toFixed(5)}${a.gps_accuracy != null ? ` ±${Math.round(a.gps_accuracy)} m` : ""}`}>GPS point</a></>}
+            {a.closer_id && a.type !== "admin_note" && <> <KnockBadge m={a.distance_m} acc={a.gps_accuracy} refTo={a.distance_ref} s={knockSettings(settings)} explain /></>}
             {a.note && <div className="muted" style={{ marginTop: 2 }}>{a.note}</div>}
           </div>
         ))}

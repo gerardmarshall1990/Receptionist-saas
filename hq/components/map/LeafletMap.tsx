@@ -12,7 +12,7 @@ import "leaflet.markercluster/dist/MarkerCluster.css";
 import type { MapPoint } from "@/lib/points";
 import type { Territory } from "@/lib/types";
 
-import { heatColour, SELECTED, TIER_COLOUR } from "./colours";
+import { heatColour, SELECTED, statusColour, statusKey, statusPie, TIER_COLOUR } from "./colours";
 export { SELECTED, TIER_COLOUR };
 
 /** Surplus heatmap: colour points (and clusters, by their average) by net weekly surplus. */
@@ -37,6 +37,10 @@ interface Props {
   onClick(p: MapPoint): void;
   handleRef?: React.MutableRefObject<MapHandle | null>;
   heat?: HeatLayer | null;
+  /** "status": colour by each site's latest outcome (the heatmap, when on, wins) */
+  colourBy?: "tier" | "status";
+  /** bumped when statuses change live, to recolour */
+  version?: number;
 }
 
 export default function LeafletMap(props: Props) {
@@ -47,10 +51,12 @@ export default function LeafletMap(props: Props) {
   const terrLayer = useRef<L.LayerGroup | null>(null);
   const cb = useRef(props);
   cb.current = props;
-  /** a marker's resting fill: tier colour, or its surplus band when the heatmap is on */
+  const byId = useRef(new Map<string, MapPoint>());
+  /** a marker's resting fill: tier colour, its status colour (Colour by: Status), or its surplus band (heatmap) */
   const fillOf = (id: string, tier: 1 | 2) => {
     const h = cb.current.heat;
-    return h ? heatColour(h.net.get(id), h.lo, h.hi) : TIER_COLOUR[tier];
+    if (h) return heatColour(h.net.get(id), h.lo, h.hi);
+    return cb.current.colourBy === "status" ? statusColour(byId.current.get(id)?.status) : TIER_COLOUR[tier];
   };
 
   // init once
@@ -70,6 +76,12 @@ export default function LeafletMap(props: Props) {
         const t1 = kids.filter((k) => (k.options as { tier?: number }).tier === 1).length;
         const h = cb.current.heat;
         let bg: string = sel ? SELECTED : t1 >= n / 2 ? TIER_COLOUR[1] : TIER_COLOUR[2];
+        if (!h && !sel && cb.current.colourBy === "status") {
+          // a pie of the cluster's outcomes, in legend order
+          const counts = new Map<string, number>();
+          for (const k of kids) { const key = statusKey(byId.current.get((k.options as { id?: string }).id ?? "")?.status); counts.set(key, (counts.get(key) ?? 0) + 1); }
+          bg = statusPie(counts);
+        }
         if (h && !sel) {
           let sum = 0, cnt = 0;
           for (const k of kids) { const v = h.net.get((k.options as { id?: string }).id ?? ""); if (v != null) { sum += v; cnt++; } }
@@ -77,7 +89,7 @@ export default function LeafletMap(props: Props) {
         }
         const size = n < 10 ? 30 : n < 100 ? 36 : n < 1000 ? 44 : 52;
         return L.divIcon({
-          html: `<div style="background:${bg};width:${size}px;height:${size}px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 12px 'Plus Jakarta Sans',sans-serif;border:3px solid rgba(255,255,255,.85);box-shadow:0 2px 6px rgba(0,0,0,.25)">${n >= 1000 ? (n / 1000).toFixed(1) + "k" : n}</div>`,
+          html: `<div style="background:${bg};width:${size}px;height:${size}px;border-radius:50%;display:grid;place-items:center;color:#fff;text-shadow:0 0 3px rgba(20,35,28,.8);font:800 12px 'Plus Jakarta Sans',sans-serif;border:3px solid rgba(255,255,255,.85);box-shadow:0 2px 6px rgba(0,0,0,.25)">${n >= 1000 ? (n / 1000).toFixed(1) + "k" : n}</div>`,
           className: "", iconSize: [size, size],
         });
       },
@@ -96,6 +108,7 @@ export default function LeafletMap(props: Props) {
   useEffect(() => {
     const ms = markers.current;
     ms.clear();
+    byId.current = new Map(props.points.map((p) => [p.id, p]));
     for (const p of props.points) {
       const mk = L.circleMarker([p.lat, p.lng], {
         radius: p.tier === 1 ? 6 : 5, weight: 1.5, color: "#fff", fillColor: fillOf(p.id, p.tier), fillOpacity: p.tier === 1 ? 0.95 : 0.85,
@@ -112,7 +125,7 @@ export default function LeafletMap(props: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.points]);
 
-  // heatmap on/off or new numbers: recolour every resting marker, then the clusters
+  // heatmap on/off, colour mode or live status changes: recolour every resting marker, then the clusters
   useEffect(() => {
     for (const [id, mk] of markers.current) {
       const o = mk.options as { sel?: boolean; tier?: 1 | 2 };
@@ -120,7 +133,7 @@ export default function LeafletMap(props: Props) {
     }
     cluster.current?.refreshClusters();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.heat]);
+  }, [props.heat, props.colourBy, props.version]);
 
   // swap visible markers
   useEffect(() => {

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { nzd, productLabel, siteNumbers, type Product } from "@/lib/finance";
 import { DEAL_STAGES, DEAL_STAGE_LABEL, SOURCE_LABEL, type Profile, type Settings } from "@/lib/types";
+import CoolingOff, { coolingActive } from "./CoolingOff";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export default function DealEditor({ deal: initial, site, lead, closers, settings }: { deal: any; site: any; lead: any; closers: Profile[]; settings: Settings }) {
@@ -33,11 +34,13 @@ export default function DealEditor({ deal: initial, site, lead, closers, setting
         {msg && <span className={msg.startsWith("Saved") ? "muted" : "err"}>{msg}</span>}
       </div>
 
+      <CoolingOff deal={d} long />
       <div className="card pad" style={{ marginBottom: 14 }}>
         <h3 style={{ marginBottom: 10 }}>Stage</h3>
         <div className="row" style={{ flexWrap: "wrap" }}>
           {DEAL_STAGES.map((s) => (
             <button key={s} className={`btn ${d.stage === s ? (s === "cancelled" ? "" : "primary") : ""}`} style={d.stage === s && s === "cancelled" ? { background: "var(--ink)", color: "#fff" } : undefined}
+              disabled={coolingActive(d) && s !== "signed" && s !== "cancelled"} title={coolingActive(d) && s !== "signed" && s !== "cancelled" ? "Cooling-off: can only be cancelled until it ends" : undefined}
               onClick={() => save({ stage: s })}>
               {DEAL_STAGE_LABEL[s]}<span className="small" style={{ opacity: 0.7 }}>{date(d[`${s}_at`])}</span>
             </button>))}
