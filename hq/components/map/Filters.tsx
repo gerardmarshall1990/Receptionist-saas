@@ -2,7 +2,9 @@
 import { useDeferredValue, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AREAS, LEAD_SOURCES, SITE_STATUSES, SOURCE_LABEL, STATUS_LABEL, type Profile, type Territory } from "@/lib/types";
-import { activeFilterCount, type MapFilters } from "@/lib/points";
+import { activeFilterCount, parseAge, splitMulti, type MapFilters } from "@/lib/points";
+import { T2_LABEL, T2_REASONS } from "@/lib/tier2";
+import { ageText } from "@/lib/campaign";
 import MultiSelect from "@/components/list/MultiSelect";
 import { TIER_COLOUR } from "./colours";
 
@@ -41,6 +43,15 @@ const AREA_OPTS: Opts = AREAS.map((a) => [a, a]);
 const YES_NO = (yes: string, no: string): Opts => [["yes", yes], ["no", no]];
 const STATUS_OPTS: Opts = SITE_STATUSES.map((s) => [s, STATUS_LABEL[s]]);
 const SOURCE_OPTS: Opts = LEAD_SOURCES.map((s) => [s, SOURCE_LABEL[s]]);
+const T2_OPTS: Opts = [...T2_REASONS.map((r) => [r, T2_LABEL[r]] as [string, string]), ["unknown", "Not worked out yet"]];
+const T2_SHORT = (f: MapFilters) => {
+  const rs = splitMulti(f.t2);
+  const what = rs.length === 1 ? (T2_OPTS.find(([v]) => v === rs[0])?.[1] ?? rs[0]) : rs.length ? `${rs.length} reasons` : "";
+  return `Why Tier 2: ${[what, f.t2_max ? `fails ≤ ${f.t2_max}` : ""].filter(Boolean).join(", ")}`;
+};
+const DOOR_SHORT = (f: MapFilters) => f.door_over
+  ? `Last knocked over ${ageText(f.door_over)} ago${f.door_never === "1" ? " or never" : ""}`
+  : "Never knocked (door)";
 
 /** Filter chips across the top of the map/list (Tier, Area, Suburb, Fits 3-bed, Crane, Status) + the "More filters" drawer. */
 export default function Filters({ f, set, suburbs, territories, closers, tags, counts, countFor }: Props) {
@@ -60,7 +71,8 @@ export default function Filters({ f, set, suburbs, territories, closers, tags, c
     );
   };
   const total = activeFilterCount(f);
-  const inChips = (["tier", "area", "suburb", "fits3", "crane", "status", "street"] as const).filter((k) => f[k]).length;
+  const inChips = (["tier", "area", "suburb", "fits3", "crane", "status", "street"] as const).filter((k) => f[k]).length
+    + (f.t2 || f.t2_max ? 1 : 0) + (f.door_over || f.door_never ? 1 : 0);
   const extra = total - inChips;
   const close = () => { setMore(false); moreBtn.current?.focus(); };
   return (
@@ -74,6 +86,8 @@ export default function Filters({ f, set, suburbs, territories, closers, tags, c
       <MultiSelect label="Status" value={f.status} options={STATUS_OPTS} onChange={(v) => put("status", v)} />
       {f.street && <ChipTag label={`Street: ${f.street}`} onClear={() => put("street", undefined)} />}
       {f.lead && <ChipTag label={`Has lead: ${f.lead}`} onClear={() => put("lead", undefined)} />}
+      {(f.door_over || f.door_never) && <ChipTag label={DOOR_SHORT(f)} onClear={() => set({ ...f, door_over: undefined, door_never: undefined })} />}
+      {(f.t2 || f.t2_max) && <ChipTag label={T2_SHORT(f)} onClear={() => set({ ...f, t2: undefined, t2_max: undefined })} />}
       <button ref={moreBtn} type="button" className={`pill ${extra > 0 ? "on" : ""}`} onClick={() => setMore(true)} aria-expanded={more} aria-haspopup="dialog">
         <span className="wide-only">More filters{extra > 0 ? ` · ${extra}` : ""}</span>
         <span className="narrow-only">Filters{total > 0 ? ` · ${total}` : ""}</span>
@@ -102,6 +116,35 @@ function Range({ label, lo, hi, onChange, step = 1, prefix = "" }: {
         <input type="number" step={step} inputMode="numeric" placeholder={`${prefix}max`} aria-label={`${label} maximum`} value={hi ?? ""}
           onChange={(e) => onChange(lo, e.target.value.trim() || undefined)} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * "Last knocked more than [6] [months] ago" (+ "or never knocked"): the last door outcome a closer recorded, not
+ * counting flyer drops or admin notes. Writes door_over = "6m" / "90d" and door_never = "1".
+ */
+function DoorAge({ value, never, onChange }: { value?: string; never: boolean; onChange(over: string | undefined, never: boolean): void }) {
+  const a = parseAge(value);
+  const [n, setN] = useState(a ? String(a.n) : "");
+  const [unit, setUnit] = useState<"m" | "d">(a?.unit ?? "m");
+  // "Clear all" empties the draft: empty the box too
+  useEffect(() => { if (!value && /^\d+$/.test(n)) setN(""); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const emit = (nn: string, u: "m" | "d", nv: boolean) => onChange(/^\d+$/.test(nn) ? `${Number(nn)}${u}` : undefined, nv);
+  return (
+    <div role="group" aria-label="Last knocked" className="field" style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 700, color: "var(--ink-2)" }}>
+      Last knocked more than
+      <div className="range" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.4fr)" }}>
+        <input type="number" min={0} step={1} inputMode="numeric" placeholder="e.g. 6" aria-label="Last knocked more than (number)" value={n}
+          onChange={(e) => { setN(e.target.value); emit(e.target.value, unit, never); }} />
+        <select aria-label="Unit" value={unit} onChange={(e) => { const u = e.target.value as "m" | "d"; setUnit(u); emit(n, u, never); }}>
+          <option value="m">months ago</option><option value="d">days ago</option>
+        </select>
+      </div>
+      <label className="row small" style={{ gap: 6, fontWeight: 600 }}>
+        <input type="checkbox" checked={never} onChange={(e) => emit(n, unit, e.target.checked)} /> {n ? "or never knocked" : "Never knocked (no door outcome yet)"}
+      </label>
+      <span className="small muted" style={{ fontWeight: 400 }}>Door outcomes only: flyer drops and admin notes don&apos;t count.</span>
     </div>
   );
 }
@@ -185,6 +228,11 @@ function FilterDrawer({ initial, onApply, onClose, countFor, suburbs, territorie
               {sel("dnk", "Do not knock", YES_NO("Do not knock", "OK to knock"))}
             </div>
             <Range label="Site m²" lo={d.m2_min} hi={d.m2_max} onChange={range("m2")} />
+            <MultiSelect inline label="Why Tier 2" value={d.t2} options={T2_OPTS} onChange={(v) => put("t2", v)} />
+            <label className="field">Fails at most (Tier 1 rules)
+              <input type="number" min={1} step={1} inputMode="numeric" placeholder="Any number" value={d.t2_max ?? ""} onChange={upd("t2_max")} />
+            </label>
+            <div className="small muted" style={{ marginTop: -4 }}>Why Tier 2 is the first Tier 1 rule the site fails; Tier 1 sites have none.</div>
           </section>
           <section className="fgroup" aria-label="Money">
             <h3>Money</h3>
@@ -206,6 +254,7 @@ function FilterDrawer({ initial, onApply, onClose, countFor, suburbs, territorie
             <label className="row small" style={{ gap: 6, fontWeight: 700 }}>
               <input type="checkbox" checked={d.never === "1"} onChange={(e) => put("never", e.target.checked ? "1" : undefined)} /> Never knocked
             </label>
+            <DoorAge value={d.door_over} never={d.door_never === "1"} onChange={(over, never) => setD((x) => ({ ...x, door_over: over, door_never: never ? "1" : undefined }))} />
           </section>
           <p className="small muted" style={{ margin: "4px 0 0" }}>Filters are in the address bar: copy it, or save the view, to share it.</p>
         </div>

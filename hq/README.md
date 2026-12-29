@@ -16,7 +16,7 @@ Leaflet + marker clustering · headless Chromium for PDFs · deployed on Vercel.
 | Leads / Deals | `/leads`, `/deals`, `/deals/[id]` | Sortable, filterable, inline status and assignment. Deal stages, supplier, lender, fee, commission, paid flags, commission owed per closer. |
 | Team / Settings | `/team`, `/settings` | Invite closers by email (magic link), deactivate, stats and history. Every settings value is editable, and every number recalculates from it. |
 | Downloads | `/downloads` | Offer packs, A5 mailers (walking order, cover sheet per route), route sheets, and CSVs, built as background jobs. |
-| Closer app | `/closer` | Installable PWA: today's route (nearest-neighbour walking order from GPS), door screen with plan, surpluses, outcomes, note and GPS, offline queue, My leads, My visits. |
+| Closer app | `/closer` | Installable PWA: today's route (saved daily: carried over, re-knocks, new; see below), door screen with plan, surpluses, outcomes, note and GPS, offline queue, My leads, My visits. |
 | QR page | `/o/<site_id>` | Public, mobile-first offer page with a call-back form. It creates a lead for the territory's closer and shows on the map and dashboard straight away. |
 
 ## The numbers
@@ -59,6 +59,14 @@ Press "/" anywhere (or tap the box in the closer app). Type 2+ characters: addre
 - Closer list view: Route/List toggle in the closer app. Sorts: Nearest good deals (distance rank + deal score rank, equal weight), Nearest, Best deal. Day routes and printed route sheets pick the best deals by deal score, then walk them nearest-first.
 - Duplicate leads: a new lead (QR page, door, admin) matching an OPEN lead on the same site or the same phone number (NZ formats normalised: +64 / 0064 / 0, spaces, dashes) is merged into it: its details are appended to the open lead's notes, the merge is logged in activity, and the lead's closer gets an in-app notification and a follow-up due now (admins if there's no closer).
 
+## Closer routes, performance and morning briefings
+- **Today's route** is built on the server once per closer per NZ day (on first open of the closer app, or by the morning job) and saved (`routes`, `route_stops`; `lib/routePlan.ts`, `lib/routeServer.ts`). Order: (1) **carried over**: the previous route's stops the closer didn't visit, in their original walking order, while still knockable and nobody has recorded a door outcome there since; (2) **re-knocks** that are due; (3) **new** sites (new / flyer delivered) by deal score, or by the campaign's sort when the closer's territories belong to one campaign built with a sort. Up to the closer's route size; re-knocks and new stops are walked nearest-first from the last carried stop. Every stop shows why it's there ("Carried over from Tue 29 Dec", "Re-knock: no answer, try 2 of 3", "New · deal score 74") and the closer sees "18 carried over from yesterday · 4 re-knocks · 28 new". "Re-plan from here" only reorders the stops on that phone. Offline with nothing saved, the app falls back to a local route.
+- **Re-knocks** (Settings): no answer after 3 days, at most 3 knocks in total (first included; no-answers counted since the last other door outcome); not now after 6 months (calendar months); renting / landlord pack after 30 days. Due dates are NZ calendar days. Never: not interested, no hawkers, do-not-knock. A re-knock goes to the closer who recorded the outcome if they're active and can still see the site, else to the site's current closer.
+- **Visited / doors completed**: any door outcome (anything but a flyer drop or admin note) the closer records on a site that NZ day; "doors completed" counts each site once a day.
+- **Route size**: Settings default (50), or per closer on the Team page (Default / Set / Auto). Auto = average doors completed a day over the closer's last 7 working days (days with at least one door outcome; days off don't count) + 20%, rounded, kept within 30–80; no history yet = the default. The Team page and dashboard show each closer's average doors a day.
+- **Performance** (dashboard → Routes): route completion = stops visited ÷ stops on the route, for yesterday and the last 7 days. A route day counts once the closer records a door that day (a route with no doors at all shows "no doors" and is left out). Flag: under 50% on 3 counted route days in a row. All thresholds in Settings.
+- **Morning briefings**: Supabase pg_cron calls `/api/cron/briefings` every 15 minutes with a shared secret (Vault `hq_cron_secret` = Vercel `CRON_SECRET`). On a working day (Settings, default Mon–Fri) at or after the send time (default 07:00 NZ, DST-safe) it builds every active closer's route, then emails each closer (route stops, carried/re-knock/new counts, first address, follow-ups due, visits booked, link to `/closer`) and each admin (knocks, leads, visits and signings by closer since the previous briefing day, so Monday covers Friday–Sunday, plus overdue leads). On/off per person on the Team page; at most one email per person per day (`briefings` log, `claim_briefing()`). Email goes through the Resend REST API. **Preview mode** (the default): unless `BRIEFINGS_LIVE=1`, `RESEND_API_KEY` and `EMAIL_FROM` are all set, nothing is sent and every email is saved; Settings → Morning briefings shows the last day's emails and "Generate today's previews now".
+
 ## Scripts
 
 ```bash
@@ -88,6 +96,10 @@ street side.
 | `SUPABASE_SERVICE_ROLE_KEY` | Vercel + `.env.local` | Server only: invites, background jobs, import. Never expose it to the browser |
 | `NEXT_PUBLIC_SITE_URL` | Vercel + `.env.local` | e.g. `https://hq.example.co.nz`, used in QR codes and invite links |
 | `JOB_SECRET` | Vercel | Any long random string; lets background jobs call themselves |
+| `CRON_SECRET` | Vercel (+ Supabase Vault `hq_cron_secret`, same value) | Shared secret pg_cron sends to `/api/cron/briefings` |
+| `RESEND_API_KEY` | Vercel | Resend API key for the morning briefings |
+| `EMAIL_FROM` | Vercel | Sender, e.g. `Plus One HQ <hq@yourdomain.co.nz>` (a domain verified in Resend) |
+| `BRIEFINGS_LIVE` | Vercel | `1` to actually send briefings; anything else = preview only |
 | `CHROMIUM_PATH` | `.env.local` only | Local Chrome/Chromium for PDFs (Vercel uses the bundled one) |
 
 ## Known gaps

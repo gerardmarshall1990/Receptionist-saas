@@ -134,12 +134,13 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
     };
     const ch = sb.channel("map-live")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "activities" }, (m: { new: unknown }) => {
-        const a = m.new as { site_id: string; type: string; created_at: string };
+        const a = m.new as { site_id: string; type: string; created_at: string; closer_id: string | null };
         const p = byId.current.get(a.site_id);
         if (!p) return;
         if (a.type !== "admin_note" && !(a.type === "flyer_delivered" && p.status !== "new")) p.status = a.type;
         if (a.type === "no_hawkers") p.dnk = true;
         p.last = Date.parse(a.created_at) / 1000;
+        if (a.closer_id && !["flyer_delivered", "admin_note", "override"].includes(a.type)) p.lastDoor = p.last;
         bump(a.type !== "flyer_delivered" && a.type !== "admin_note");
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "leads" }, (m: { new: unknown }) => {
@@ -236,6 +237,11 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
   }
 
   const target = selected.size ? [...selected] : visible.map((p) => p.id);
+  const campaignHref = useMemo(() => {
+    const p = filtersToParams(filters);
+    if (sortParam) p.set("sort", sortParam);
+    return `/campaigns/new${p.size ? "?" + p : ""}`;
+  }, [filters, sortParam]);
   const canCompare = selected.size >= 2 && selected.size <= 3;
   const actions = (
     <>
@@ -248,6 +254,7 @@ export default function MapApp({ settings, closers, territories, meId }: { setti
           {selected.size > 0 && <button className="btn sm" onClick={() => setSelected(new Set())}>Clear</button>}
           <button className={`btn sm ${canCompare ? "primary" : ""}`} disabled={!canCompare} onClick={() => setComparing([...selected])}
             title="Select 2 or 3 sites to compare them side by side">Compare{selected.size > 0 && selected.size <= 3 ? ` (${selected.size})` : ""}</button>
+          <a className="btn sm" href={campaignHref} title="Make a campaign from the sites this filter shows, in this sort order: split into territories and give each a closer">Create campaign</a>
           {view === "map" && <>
             <button className="btn sm" onClick={() => handle.current?.fitTo(visible)}>Zoom to</button>
             <button className={`btn sm ${heatOn ? "primary" : ""}`} aria-pressed={heatOn} onClick={() => setQuery({ heat: heatOn ? null : "1" })}

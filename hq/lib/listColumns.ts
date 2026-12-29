@@ -5,10 +5,11 @@
 import { toCsv } from "./csv";
 import { effectiveCloser, type FilterContext, type MapPoint } from "./points";
 import { STATUS_LABEL } from "./types";
+import { t2Label } from "./tier2";
 
 export const COL_KEYS = [
   "address", "suburb", "area", "tier", "best", "net", "surplus", "monthly", "rent", "cost", "m2", "crane", "ipa",
-  "score", "status", "closer", "territory", "last",
+  "score", "status", "closer", "territory", "last", "door", "t2",
 ] as const;
 export type ColKey = (typeof COL_KEYS)[number];
 
@@ -17,6 +18,8 @@ export interface ListRow {
   net: number | null; surplus: number | null; monthly: number | null; rent: number | null; cost: number | null;
   m2: number; crane: boolean; ipa: boolean; score: number | null; status: string; closer: string | null;
   territory: string | null; last: number | null;
+  /** last door contact (epoch s); Why Tier 2 code and number of Tier 1 rules failed */
+  door: number | null; t2: string | null; t2fails: number | null;
 }
 
 type Val = string | number | boolean | null;
@@ -30,6 +33,12 @@ export interface Column {
 const round = (v: number | null) => (v == null ? null : Math.round(v));
 const yn = (v: boolean) => (v ? "Yes" : "No");
 const date = (s: number | null) => (s == null ? null : new Date(s * 1000).toISOString().slice(0, 10));
+/** "Coverage over 45% · fails 3" (the count only when more than one rule fails); null when not known */
+export function whyTier2Text(r: { t2: string | null; t2fails: number | null }): string | null {
+  const l = t2Label(r.t2);
+  if (!l) return null;
+  return r.t2fails != null && r.t2fails > 1 ? `${l} · fails ${r.t2fails}` : l;
+}
 
 export const COLUMNS: Column[] = [
   { key: "address", label: "Address", get: (r) => r.address, csv: (r) => r.address },
@@ -50,6 +59,8 @@ export const COLUMNS: Column[] = [
   { key: "closer", label: "Closer", get: (r) => r.closer, csv: (r) => r.closer },
   { key: "territory", label: "Territory", get: (r) => r.territory, csv: (r) => r.territory },
   { key: "last", label: "Last activity", num: true, get: (r) => r.last, csv: (r) => date(r.last) },
+  { key: "door", label: "Last knocked", num: true, get: (r) => r.door, csv: (r) => date(r.door) },
+  { key: "t2", label: "Why Tier 2", get: (r) => whyTier2Text(r), csv: (r) => whyTier2Text(r) },
 ];
 export const COLUMN = Object.fromEntries(COLUMNS.map((c) => [c.key, c])) as Record<ColKey, Column>;
 export const DEFAULT_COLS: ColKey[] = ["address", "suburb", "tier", "best", "net", "monthly", "rent", "cost", "m2", "score", "status", "closer", "last"];
@@ -131,6 +142,7 @@ export function buildRows(points: MapPoint[], ctx: RowContext): ListRow[] {
       rent: m?.rent ?? null, cost: m?.cost ?? null, m2: p.m2, crane: m ? m.crane : p.crane3 || p.crane2, ipa: p.ipa,
       score: m ? m.score : null, status: p.status, closer: c ? ctx.closerName?.get(c) ?? c : null,
       territory: p.territory ? ctx.territoryName?.get(p.territory) ?? null : null, last: p.last,
+      door: p.lastDoor, t2: p.t2, t2fails: p.t2fails,
     };
   });
 }

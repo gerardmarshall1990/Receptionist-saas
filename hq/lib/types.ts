@@ -4,6 +4,8 @@ export type Role = "admin" | "closer";
 export interface Profile {
   id: string; name: string; phone: string | null; email: string | null; role: Role; active: boolean;
   commission_per_sale: number; created_at: string;
+  /** route automation (migration 20): fixed route size (null = Settings default), Auto, morning email on/off */
+  route_size?: number | null; route_auto?: boolean; briefing_enabled?: boolean;
 }
 export interface Settings extends FinanceSettings {
   id: 1; our_fee: number;
@@ -13,9 +15,15 @@ export interface Settings extends FinanceSettings {
   score_w_net: number; score_w_crane: number; score_w_ipa: number; score_w_size: number; score_w_rent: number;
   score_net_lo: number; score_net_hi: number; score_size_lo: number; score_size_hi: number; score_bonds_full: number; contact_phone: string; website: string;
   company_legal_name: string; company_number: string; nzbn: string; gst_number: string; contact_email: string; postal_address: string; overdue_hours: number; closer_route_size: number;
+  /** route automation (migration 20) */
+  reknock_no_answer_days?: number; reknock_no_answer_max?: number; reknock_not_now_months?: number; reknock_renting_days?: number;
+  route_auto_days?: number; route_auto_uplift_pct?: number; route_auto_min?: number; route_auto_max?: number;
+  perf_flag_pct?: number; perf_flag_days?: number; briefing_enabled?: boolean; briefing_time?: string; briefing_days?: number[];
   updated_at: string;
 }
 export interface Campaign { id: string; name: string; tier: string; area: string | null; start_date: string | null; end_date: string | null; target_sales: number }
+/** What a campaign was built from (migration 19): the map/list filter, the sort routes follow, the saved view. */
+export interface CampaignSource { filter: Record<string, string>; sort: string | null; view_id: string | null; view_name: string | null; overlap: "move" | "skip" | null; created_by: string | null; created_at: string }
 export interface Territory { id: string; name: string; polygon: GeoJSONPolygon | null; closer_id: string | null; campaign_id: string | null; colour: string }
 export interface GeoJSONPolygon { type: "Polygon"; coordinates: [number, number][][] }
 
@@ -52,4 +60,5 @@ export interface SiteRow {
   ipa: boolean | null; ipa_area: string | null; ipa_source: string | null; watercare_services: "both" | "water" | "wastewater"; tags: string[];
   territory_id: string | null; status: string; assigned_closer: string | null; last_activity_at: string | null;
   do_not_knock: boolean; has_lead: boolean; geomaps: string | null; satellite: string | null;
+  t2_reason?: string | null; t2_fail_count?: number | null; last_door_at?: string | null;
 }

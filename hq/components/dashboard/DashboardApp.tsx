@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { nzd } from "@/lib/finance";
 import OverdueFollowUps from "./OverdueFollowUps";
+import RoutePerformance from "./RoutePerformance";
 import { ACTIVITY_LABEL, SOURCE_LABEL, type ActivityType, type Campaign, type Profile, type Territory } from "@/lib/types";
 
 interface Dash {
@@ -45,9 +46,9 @@ function campaignClock(c: Campaign | undefined, signed: number) {
   return { week, plan };
 }
 
-export default function DashboardApp({ campaigns, closers, territories = [], overdueHours = null, meId = null }: {
+export default function DashboardApp({ campaigns, closers, territories = [], overdueHours = null, meId = null, routeSettings = null }: {
   campaigns: Campaign[]; closers: Profile[]; territories?: Pick<Territory, "id" | "name" | "closer_id" | "campaign_id">[]; overdueHours?: number | null;
-  meId?: string | null;
+  meId?: string | null; routeSettings?: Parameters<typeof RoutePerformance>[0]["settings"] | null;
 }) {
   const sb = supabaseBrowser();
   const [campaign, setCampaign] = useState(campaigns[0]?.id ?? "");
@@ -188,6 +189,8 @@ export default function DashboardApp({ campaigns, closers, territories = [], ove
             {meId && <OverdueFollowUps meId={meId} closers={closers} />}
           </div>
         </div>
+
+        {routeSettings && <RoutePerformance closers={closers} settings={routeSettings} />}
 
         <div className="card pad">
           <div className="spread"><h2>Live feed</h2><span className="chip soft">● live</span></div>

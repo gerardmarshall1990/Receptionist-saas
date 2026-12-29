@@ -126,7 +126,7 @@ describe("filter URL round-trip", () => {
     expect(f).toEqual({ tier: "1", suburb: "Henderson,Glendene", street: "Gardner Avenue", net_min: "50", never: "1" });
   });
   it("filters -> params -> filters is lossless for every key", () => {
-    const all = Object.fromEntries(FILTER_KEYS.map((k, i) => [k, k === "tier" ? "2" : `v${i}`])) as MapFilters;
+    const all = Object.fromEntries(FILTER_KEYS.map((k, i) => [k, k === "tier" ? "2" : k === "door_over" ? "6m" : `v${i}`])) as MapFilters;
     const back = parseFilters(new URLSearchParams(filtersToParams(all).toString()));
     expect(back).toEqual(all);
   });

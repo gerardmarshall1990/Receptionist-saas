@@ -6,7 +6,7 @@ import { paramsFromState, stateFromParams, viewHref } from "../lib/views";
 
 const row = (o: Partial<ListRow>): ListRow => ({
   id: "x", address: null, suburb: "S", area: "A", tier: 1, best: null, net: null, surplus: null, monthly: null, rent: null, cost: null,
-  m2: 500, crane: false, ipa: false, score: null, status: "new", closer: null, territory: null, last: null, ...o,
+  m2: 500, crane: false, ipa: false, score: null, status: "new", closer: null, territory: null, last: null, door: null, t2: null, t2fails: null, ...o,
 });
 const rows = [
   row({ id: "a", address: "10 Bay Road", suburb: "Henderson", net: 50, score: 40, tier: 2 }),

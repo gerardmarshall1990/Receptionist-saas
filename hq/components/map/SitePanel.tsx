@@ -6,6 +6,7 @@ import { dealScore } from "@/lib/score";
 import { ProductCards } from "./HoverCard";
 import { planSvg, type SitePlan } from "@/lib/plan";
 import SiteExtras from "./SiteExtras";
+import { whyTier2Text } from "@/lib/listColumns";
 import { shortRentSource } from "@/lib/templates/common";
 import { ACTIVITY_LABEL, STATUS_LABEL, type ActivityType, type Profile, type Settings, type SiteRow, type Territory } from "@/lib/types";
 
@@ -113,7 +114,12 @@ export default function SitePanel({ siteId, settings, closers, territories, meId
             <span className="tip-text" tabIndex={0} aria-describedby="rent-src-tip">{rentSrc.short}</span>
             <span className="tip-box" role="tooltip" id="rent-src-tip">{rentSrc.full}</span>
           </div>) : <div>—</div>}
+        {site.tier !== "tier1" && <><div>Why Tier 2</div>
+          <div title="The first Tier 1 rule this site fails, and how many Tier 1 rules it fails in all">
+            {whyTier2Text({ t2: site.t2_reason ?? null, t2fails: site.t2_fail_count ?? null }) ?? <span className="muted" style={{ fontWeight: 400 }}>Not worked out yet</span>}
+          </div></>}
         {site.last_activity_at && <><div>Last activity</div><div style={{ fontWeight: 400 }}>{fmt(site.last_activity_at)}</div></>}
+        <div>Last knocked</div><div style={{ fontWeight: 400 }}>{site.last_door_at ? fmt(site.last_door_at) : "Never"}</div>
       </div>
       <details className="small muted" style={{ marginTop: -6 }}>
         <summary style={{ cursor: "pointer" }}>How all-in is worked out</summary>

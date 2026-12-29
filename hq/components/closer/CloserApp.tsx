@@ -3,7 +3,9 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { dealRoute } from "@/lib/route";
+import { dealRoute, nearestNeighbourRoute } from "@/lib/route";
+import { addDays, dayLabel, nzToday } from "@/lib/calendar";
+import { REASON_LABEL, type StopReason } from "@/lib/routePlan";
 import { dealScore } from "@/lib/score";
 import { onQueueChange, pending } from "@/lib/offline";
 import type { SitePlan } from "@/lib/plan";
@@ -22,7 +24,14 @@ export interface CloserSite {
   bonds_3bed: number | null; bonds_2bed: number | null; tags: string[] | null;
 }
 const FIELDS = "site_id,address,suburb,lat,lon,tier,status,do_not_knock,fits_3bed,fits_2bed,crane_needed_3bed,crane_needed_2bed,rent_3bed_median,rent_2bed_median,rent_3bed_source,rent_2bed_source,site_m2,territory_id,ipa,watercare_services,bonds_3bed,bonds_2bed,tags";
-const today = () => new Date().toLocaleDateString("en-CA");
+const today = () => nzToday();
+/** Today's saved route as /api/route/today returns it (lib/routeServer.ts RouteView). */
+interface RouteInfo {
+  route: { route_date: string; size: number; size_note: string };
+  stops: { site_id: string; position: number; reason: StopReason; reason_detail: string; visited_at: string | null }[];
+  counts: { stops: number; carried: number; reknocks: number; fresh: number; visited: number };
+  carriedFrom: string | null;
+}
 const ls = {
   get<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } },
   set(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full */ } },
@@ -45,12 +54,16 @@ export default function CloserApp({ settings: serverSettings, meId, name = "" }:
   const [counts, setCounts] = useState({ done: 0, leads: 0, visits: 0 });
   const [msg, setMsg] = useState("");
   const [terrNames, setTerrNames] = useState<string[]>([]);
+  const [info, setInfo] = useState<RouteInfo | null>(null);   // the saved route: reasons, carried over, size
+  const [routeSites, setRouteSites] = useState<CloserSite[]>([]);
 
   // settings + sites: network first, cache fallback
   useEffect(() => {
     if (serverSettings) ls.set("hq.settings", serverSettings); else setSettings(ls.get("hq.settings", null));
     setSites(ls.get<CloserSite[]>("hq.sites", []));
     setRoute(ls.get<string[]>(`hq.route.${today()}`, []));
+    setInfo(ls.get<RouteInfo | null>(`hq.routeInfo.${today()}`, null));
+    setRouteSites(ls.get<CloserSite[]>(`hq.routeSites.${today()}`, []));
     setDone(ls.get(`hq.done.${today()}`, {}));
     setPlans(ls.get("hq.plans", {}));
     setTerrNames(ls.get<string[]>("hq.territories", []));
@@ -98,7 +111,8 @@ export default function CloserApp({ settings: serverSettings, meId, name = "" }:
   }), []);
   useEffect(() => { locate(); }, [locate]);
 
-  const byId = useMemo(() => new Map(sites.map((s) => [s.site_id, s])), [sites]);
+  // the patch list wins over the route's copy (it carries the statuses saved on this phone today)
+  const byId = useMemo(() => new Map([...routeSites, ...sites].map((s) => [s.site_id, s])), [routeSites, sites]);
   const candidates = useMemo(() => sites.filter((s) => UNKNOCKED.has(s.status) && !s.do_not_knock), [sites]);
   // deal score (lib/score.ts, weights in Settings) for every site: the default order for routes and the list
   const scores = useMemo(() => {
@@ -108,14 +122,7 @@ export default function CloserApp({ settings: serverSettings, meId, name = "" }:
   }, [sites, settings]);
   const scoreOf = useCallback((s: { site_id: string }) => scores.get(s.site_id) ?? 0, [scores]);
 
-  async function plan(force = false) {
-    if (!force && route.length) return;
-    const pos = me ?? (await locate());
-    const size = settings?.closer_route_size ?? 60;
-    const left = candidates.filter((s) => !done[s.site_id]);
-    // best deals first (deal score), then walked in nearest-neighbour order
-    const r = dealRoute(left, pos, size, settings ? scoreOf : undefined).map((s) => s.site_id);
-    setRoute(r); ls.set(`hq.route.${today()}`, r);
+  async function cachePlans(r: string[]) {
     // cache plans for the route so the door screen works offline
     const missing = r.filter((id) => !plans[id]);
     if (missing.length) {
@@ -126,7 +133,58 @@ export default function CloserApp({ settings: serverSettings, meId, name = "" }:
       }
     }
   }
-  useEffect(() => { if (!route.length && candidates.length) plan(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [candidates.length]);
+  /**
+   * Today's route is built and saved on the server once a day (carried over, re-knocks, new: lib/routePlan.ts).
+   * Offline with nothing saved on the phone, fall back to a local route from the cached sites.
+   */
+  async function load() {
+    const pos = me ?? (await Promise.race([locate(), new Promise<null>((r) => setTimeout(() => r(null), 3000))]));
+    try {
+      const res = await fetch("/api/route/today", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(pos ?? {}) });
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? res.statusText);
+      const { sites: fromServer, ...ri } = (await res.json()) as RouteInfo & { sites: CloserSite[] };
+      setInfo(ri); ls.set(`hq.routeInfo.${today()}`, ri);
+      // a re-plan on this phone keeps its order; stops the server has that the phone doesn't are appended
+      const ids = ri.stops.map((x) => x.site_id);
+      const saved = ls.get<string[]>(`hq.route.${today()}`, []).filter((id) => ids.includes(id));
+      const r = saved.length === ids.length ? saved : ids;
+      setRoute(r); ls.set(`hq.route.${today()}`, r);
+      // the stops' own site rows (a re-knock or carried stop may not be in the patch list loaded on this phone)
+      setRouteSites(fromServer ?? []); ls.set(`hq.routeSites.${today()}`, fromServer ?? []);
+      // stops visited on another phone (or before this one synced) show as done
+      const seen = ri.stops.filter((x) => x.visited_at);
+      if (seen.length) setDone((d) => {
+        const n = { ...d };
+        for (const x of seen) n[x.site_id] = n[x.site_id] ?? "visited";
+        ls.set(`hq.done.${today()}`, n);
+        return n;
+      });
+      cachePlans(r);
+    } catch {
+      if (ls.get<string[]>(`hq.route.${today()}`, []).length) { setMsg("Offline: showing your saved route."); return; }
+      setMsg("Offline: today's route couldn't be loaded, so this one is from the sites saved on your phone.");
+      setLocalFrom(pos ?? { lat: NaN, lon: NaN });
+    }
+  }
+  // offline fallback: best deals from the cached sites, walked nearest-first (not saved on the server)
+  const [localFrom, setLocalFrom] = useState<{ lat: number; lon: number } | null>(null);
+  useEffect(() => {
+    if (!localFrom || route.length || !candidates.length) return;
+    const size = settings?.closer_route_size ?? 50;
+    const pos = Number.isFinite(localFrom.lat) ? localFrom : null;
+    const r = dealRoute(candidates.filter((s) => !done[s.site_id]), pos, size, settings ? scoreOf : undefined).map((s) => s.site_id);
+    setRoute(r); ls.set(`hq.route.${today()}`, r);
+    cachePlans(r);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [localFrom, candidates.length]);
+  /** "Re-plan from here": walk the stops not done yet nearest-first from where the closer is now (this phone only). */
+  async function replan() {
+    const pos = (await locate()) ?? me;
+    const left = route.filter((id) => !done[id]).map((id) => byId.get(id)).filter(Boolean) as CloserSite[];
+    const r = [...route.filter((id) => done[id]), ...nearestNeighbourRoute(left, pos, left.length).map((s) => s.site_id)];
+    setRoute(r); ls.set(`hq.route.${today()}`, r);
+  }
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   const stops = useMemo(() => route.map((id) => byId.get(id)).filter(Boolean) as CloserSite[], [route, byId]);
   const open = openId ? byId.get(openId) : null;
@@ -139,6 +197,7 @@ export default function CloserApp({ settings: serverSettings, meId, name = "" }:
       ls.set("hq.sites", out);
       return out;
     });
+    if (outcome !== "flyer_delivered") setRouteSites((rs) => rs.map((s) => (s.site_id === id ? { ...s, status: outcome } : s)));
   }
   const base = view === "list" ? `${pathname}?view=list` : pathname;
   const goto = (id: string | null) => router.push(id ? `${pathname}?${view === "list" ? "view=list&" : ""}site=${id}` : base);
@@ -189,6 +248,25 @@ export default function CloserApp({ settings: serverSettings, meId, name = "" }:
     if (s.tags?.length) bits.push(s.tags.join(", "));
     return bits.join(" · ");
   };
+  // why each stop is on today's route (lib/routePlan.ts), and the "18 carried over from yesterday" line
+  const why = new Map((info?.stops ?? []).map((x) => [x.site_id, x]));
+  const whyChip = (id: string) => {
+    const w = why.get(id);
+    if (!w) return null;
+    const cls = w.reason === "reknock" ? "chip coral" : w.reason === "carried" ? "chip dark" : "chip soft";
+    return <span className={cls} title={w.reason_detail} style={{ marginRight: 6 }}>{REASON_LABEL[w.reason]}</span>;
+  };
+  const whyText = (id: string) => {
+    const w = why.get(id);
+    // the chip says what kind; the text says the rest ("from Tue 29 Dec", "no answer, try 2 of 3")
+    return w && w.reason !== "new" ? w.reason_detail.replace(/^Carried over /, "").replace(/^Re-knock: /, "") : null;
+  };
+  const fromLabel = (d: string | null) => (!d ? "" : d === addDays(today(), -1) ? "yesterday" : dayLabel(d, { weekday: "long", day: "numeric", month: "short" }));
+  const summary = info && info.route.route_date === today() ? [
+    info.counts.carried ? `${info.counts.carried} carried over from ${fromLabel(info.carriedFrom)}` : null,
+    info.counts.reknocks ? `${info.counts.reknocks} re-knock${info.counts.reknocks === 1 ? "" : "s"}` : null,
+    info.counts.fresh ? `${info.counts.fresh} new` : null,
+  ].filter(Boolean).join(" · ") : "";
   return (
     <div>
       <div className="route-hero bleed">
@@ -199,13 +277,15 @@ export default function CloserApp({ settings: serverSettings, meId, name = "" }:
           <div className="tile"><div className="l">Leads</div><div className="v num">{counts.leads}</div></div>
           <div className="tile coral"><div className="l">Visits today</div><div className="v num">{counts.visits}</div></div>
         </div>
+        {summary && <div className="route-why" role="status">{summary}</div>}
+        {info?.route.size_note && info.route.route_date === today() && <div className="route-size">Route size {info.route.size} · {info.route.size_note}</div>}
       </div>
       <div className="bleed"><RouteMap stops={stops} me={me} doneIds={doneIds} nextId={todo[0]?.site_id ?? null} height={150} /></div>
       {msg && <p className="small muted">{msg}</p>}
       <div style={{ marginTop: 12 }}>{toggle}</div>
       <div className="spread" style={{ margin: "4px 0 10px", alignItems: "baseline" }}>
         <div className="label">Next up</div>
-        <button className="btn ghost sm" style={{ minHeight: 0, padding: 0, color: "var(--green)", whiteSpace: "nowrap" }} onClick={() => plan(true)}>Re-plan from here</button>
+        <button className="btn ghost sm" style={{ minHeight: 0, padding: 0, color: "var(--green)", whiteSpace: "nowrap" }} onClick={() => replan()}>Re-plan from here</button>
       </div>
       {stops.length === 0 && <div className="card empty">{sites.length ? "Nothing left to knock in your patch. Nice work." : "No sites in your territory yet. Ask your admin."}</div>}
       <div className="stops">
@@ -214,6 +294,7 @@ export default function CloserApp({ settings: serverSettings, meId, name = "" }:
             <span className="n">{route.indexOf(s.site_id) + 1}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span className="a">{short(s.address)}</span>
+              <span className="d" style={{ display: "block" }}>{whyChip(s.site_id)}{whyText(s.site_id) ?? ""}</span>
               <span className="d">{detail(s)}</span>
             </span>
             {i === 0 && <span aria-hidden="true" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1 }}>›</span>}

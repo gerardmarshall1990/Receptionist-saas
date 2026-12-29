@@ -13,5 +13,5 @@ export default async function DashboardPage() {
     getSettings(supabase).catch(() => null),
   ]);
   return <DashboardApp campaigns={(camps ?? []) as Campaign[]} closers={(people ?? []) as Profile[]}
-    territories={(terrs ?? []) as Pick<Territory, "id" | "name" | "closer_id" | "campaign_id">[]} overdueHours={settings?.overdue_hours ?? null} meId={profile.id} />;
+    territories={(terrs ?? []) as Pick<Territory, "id" | "name" | "closer_id" | "campaign_id">[]} overdueHours={settings?.overdue_hours ?? null} meId={profile.id} routeSettings={settings} />;
 }

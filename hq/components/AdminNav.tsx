@@ -6,7 +6,7 @@ import { LogoMark } from "@/components/Logo";
 import SavedViewsNav from "@/components/list/SavedViewsNav";
 
 const LINKS = [
-  ["/map", "Map"], ["/dashboard", "Dashboard"], ["/territories", "Territories"], ["/leads", "Leads"], ["/calendar", "Calendar"],
+  ["/map", "Map"], ["/dashboard", "Dashboard"], ["/campaigns", "Campaigns"], ["/territories", "Territories"], ["/leads", "Leads"], ["/calendar", "Calendar"],
   ["/downloads", "Offers and mailers"], ["/deals", "Deals"], ["/team", "Team"], ["/settings", "Settings"],
 ] as const;
 

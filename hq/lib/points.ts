@@ -13,6 +13,10 @@ export interface MapPoint {
   id: string; lat: number; lng: number; tier: 1 | 2; status: string; territory: string | null; closer: string | null;
   area: string; suburb: string; fits3: boolean; crane3: boolean; crane2: boolean; hasLead: boolean; dnk: boolean;
   last: number | null; m2: number; rent3: number | null; rent2: number | null; fits2: boolean; ipa: boolean; services: string; bonds3: number | null; bonds2: number | null; tags: string[];
+  /** Why Tier 2: first Tier 1 rule failed (lib/tier2.ts code) and how many fail; null for Tier 1 or not worked out yet */
+  t2: string | null; t2fails: number | null;
+  /** last door contact by a closer (epoch s): any outcome but a flyer drop, admin note or override; null = never knocked */
+  lastDoor: number | null;
 }
 
 export function parsePoints(raw: unknown[][]): MapPoint[] {
@@ -22,6 +26,7 @@ export function parsePoints(raw: unknown[][]): MapPoint[] {
     fits3: Boolean(p[9]), crane3: Boolean(p[10]), crane2: Boolean(p[11]), hasLead: Boolean(p[12]), dnk: Boolean(p[13]),
     last: p[14] == null ? null : Number(p[14]), m2: Number(p[15]), rent3: p[16] == null ? null : Number(p[16]),
     rent2: p[17] == null ? null : Number(p[17]), fits2: p[18] == null ? true : Boolean(p[18]), ipa: Boolean(p[19]), services: (p[20] as string) ?? "both", bonds3: p[21] == null ? null : Number(p[21]), bonds2: p[22] == null ? null : Number(p[22]), tags: (p[23] as string[]) ?? [],
+    t2: (p[24] as string) ?? null, t2fails: p[25] == null ? null : Number(p[25]), lastDoor: p[26] == null ? null : Number(p[26]),
   }));
 }
 
@@ -92,13 +97,22 @@ export interface MapFilters {
   territory?: string; source?: string; from?: string; to?: string; never?: string; dnk?: string; tags?: string;
   /** older links: has a lead yes|no */
   lead?: string;
+  /** Why Tier 2 reasons (lib/tier2.ts codes, or "unknown" = Tier 2 not worked out yet), comma-separated */
+  t2?: string;
+  /** fails at most this many Tier 1 rules */
+  t2_max?: string;
+  /** last knocked more than this long ago: "<n>d" days or "<n>m" months */
+  door_over?: string;
+  /** "1": with door_over, also never-knocked sites; alone, only never-knocked sites (by last door contact) */
+  door_never?: string;
 }
 /** URL keys, in display order. Multi-value keys are comma-separated. */
 export const FILTER_KEYS: (keyof MapFilters)[] = [
   "area", "suburb", "street", "tier", "best", "fits3", "fits2", "crane", "ipa", "net_min", "net_max", "m2_min", "m2_max",
   "rent_min", "rent_max", "cost_min", "cost_max", "status", "closer", "territory", "source", "from", "to", "never", "dnk", "tags", "lead",
+  "t2", "t2_max", "door_over", "door_never",
 ];
-export const MULTI_KEYS = new Set<keyof MapFilters>(["suburb", "status", "closer", "territory", "source", "tags"]);
+export const MULTI_KEYS = new Set<keyof MapFilters>(["suburb", "status", "closer", "territory", "source", "tags", "t2"]);
 
 /** Filters from the query string (unknown keys ignored, empty values dropped, old "tier1" tier values normalised). */
 export function parseFilters(sp: URLSearchParams | Record<string, string | undefined>): MapFilters {
@@ -108,6 +122,7 @@ export function parseFilters(sp: URLSearchParams | Record<string, string | undef
     let v = get(k)?.trim();
     if (!v) continue;
     if (k === "tier") v = v.replace(/^tier/i, "");
+    if (k === "door_over") v = parseAge(v) ? v.toLowerCase().replace(/\s+/g, "") : "";
     if (MULTI_KEYS.has(k)) v = splitMulti(v).join(",");
     if (v) f[k] = v;
   }
@@ -124,9 +139,23 @@ export function splitMulti(v: string | undefined): string[] {
 /** Number of active filters (a min/max pair counts once). */
 export function activeFilterCount(f: MapFilters): number {
   const seen = new Set<string>();
-  for (const k of FILTER_KEYS) if (f[k]) seen.add(k.replace(/_(min|max)$/, ""));
+  for (const k of FILTER_KEYS) if (f[k]) seen.add(k.startsWith("door_") ? "door" : k.replace(/_(min|max)$/, ""));
   if (f.from || f.to) { seen.delete("from"); seen.delete("to"); seen.add("dates"); }
   return seen.size;
+}
+
+/** "6m" -> { n: 6, unit: "m" } (months), "90d" -> days; anything else null */
+export function parseAge(v: string | undefined): { n: number; unit: "d" | "m" } | null {
+  const m = /^\s*(\d{1,4})\s*([dm])\s*$/i.exec(v ?? "");
+  return m ? { n: Number(m[1]), unit: m[2].toLowerCase() as "d" | "m" } : null;
+}
+/** The moment (epoch s) that "more than <age> ago" is measured from: n calendar months or n days before `now` (ms). */
+export function ageCutoff(v: string | undefined, now: number): number | null {
+  const a = parseAge(v);
+  if (!a) return null;
+  const d = new Date(now);
+  if (a.unit === "m") d.setMonth(d.getMonth() - a.n); else d.setDate(d.getDate() - a.n);
+  return Math.floor(d.getTime() / 1000);
 }
 
 const yes = (v: string) => /^(yes|1|true|y)$/i.test(v);
@@ -138,6 +167,8 @@ export interface FilterContext {
   addresses?: Map<string, string>;
   /** territory id -> its closer, so the closer filter matches the effective closer (direct or via territory) */
   territoryCloser?: Map<string, string | null>;
+  /** "now" in ms for the last-knocked filter (tests); default Date.now() */
+  now?: number;
 }
 /** The site's closer: assigned directly, else its territory's closer. */
 export function effectiveCloser(p: MapPoint, ctx: FilterContext = {}): string | null {
@@ -163,6 +194,10 @@ export function applyFilters(points: MapPoint[], f: MapFilters, ctx: FilterConte
     .map(([k, m]) => ({ m, lo: numOr(f[`${k}_min`]), hi: numOr(f[`${k}_max`]) }))
     .filter((r) => r.lo != null || r.hi != null);
   const m2lo = numOr(f.m2_min), m2hi = numOr(f.m2_max);
+  const t2s = f.t2 ? new Set(splitMulti(f.t2)) : null;
+  const t2max = numOr(f.t2_max);
+  const doorCut = ageCutoff(f.door_over, ctx.now ?? Date.now());
+  const doorNever = Boolean(f.door_never && yes(f.door_never));
   const needMetrics = ranges.length > 0 || f.best || f.crane;
   return points.filter((p) => {
     if (tier && String(p.tier) !== tier) return false;
@@ -185,6 +220,11 @@ export function applyFilters(points: MapPoint[], f: MapFilters, ctx: FilterConte
     if (from != null && (p.last == null || p.last < from)) return false;
     if (to != null && (p.last == null || p.last >= to)) return false;
     if (tags && !p.tags.some((t) => tags.has(t.toLowerCase()))) return false;
+    if (t2s && !(p.t2 ? t2s.has(p.t2) : p.tier === 2 && t2s.has("unknown"))) return false;
+    if (t2max != null && (p.tier !== 2 || p.t2fails == null || p.t2fails > t2max)) return false;
+    if (doorCut != null) {
+      if (p.lastDoor == null ? !doorNever : p.lastDoor >= doorCut) return false;
+    } else if (doorNever && p.lastDoor != null) return false;
     if (sources || f.never) {
       const x = ctx.extras?.get(p.id);
       if (sources && !x?.sources.some((s) => sources.has(s))) return false;

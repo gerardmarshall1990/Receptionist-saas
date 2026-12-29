@@ -64,6 +64,7 @@ export default function SavedViewsNav() {
       {chosen && (
         <div className="row small" style={{ gap: 4, flexWrap: "wrap" }}>
           <button className="btn ghost sm" style={linkBtn} onClick={copy}>Copy link</button>
+          <button className="btn ghost sm" style={linkBtn} onClick={() => router.push(`/campaigns/new?saved=${chosen.id}`)} title="Create a campaign from this view">New campaign</button>
           {chosen.owner === me && <>
             <button className="btn ghost sm" style={linkBtn} onClick={rename}>Rename</button>
             <button className="btn ghost sm" style={linkBtn} onClick={remove}>Delete</button>

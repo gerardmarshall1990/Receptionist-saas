@@ -3,6 +3,8 @@
   "functions": {
     "app/api/offer/[id]/route.ts": { "memory": 2048, "maxDuration": 60 },
     "app/api/agreement/route.ts": { "memory": 2048, "maxDuration": 60 },
-    "app/api/jobs/run/route.ts": { "memory": 2048, "maxDuration": 300 }
+    "app/api/jobs/run/route.ts": { "memory": 2048, "maxDuration": 300 },
+    "app/api/cron/briefings/route.ts": { "maxDuration": 60 },
+    "app/api/route/today/route.ts": { "maxDuration": 60 }
   }
 }

@@ -36,6 +36,6 @@ export async function getSettings(supabase: Awaited<ReturnType<typeof supabaseSe
 export function numeric<T extends Record<string, unknown>>(row: T): T {
   const out: Record<string, unknown> = { ...row };
   for (const k of ["rate", "term_years", "crane_cost", "price_3bed", "site_costs_3bed", "price_2bed", "site_costs_2bed",
-    "our_fee", "overdue_hours", "closer_route_size", "commission_per_sale"]) if (k in out && out[k] != null) out[k] = Number(out[k]);
+    "our_fee", "overdue_hours", "closer_route_size", "commission_per_sale", "route_auto_uplift_pct", "perf_flag_pct"]) if (k in out && out[k] != null) out[k] = Number(out[k]);
   return out as T;
 }

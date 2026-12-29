@@ -51,8 +51,19 @@ const FIELDS: { k: keyof Settings; label: string; hint?: string; type?: string; 
   { k: "website", label: "Website", type: "text" },
   { k: "postal_address", label: "Postal address", type: "text" },
   { k: "overdue_hours", label: "Lead overdue after (hours)" },
-  { k: "closer_route_size", label: "Closer route size (sites a day)" },
+  { k: "closer_route_size", label: "Default route size (stops a day)", group: "Closer routes", hint: "Each closer's Today's route: yesterday's unvisited stops first, then due re-knocks, then new sites, up to this size. Set a size or Auto per closer on the Team page." },
+  { k: "reknock_no_answer_days", label: "No answer: re-knock after (days)" },
+  { k: "reknock_no_answer_max", label: "No answer: most knocks in total (first knock included)" },
+  { k: "reknock_not_now_months", label: "Not now: re-knock after (months)" },
+  { k: "reknock_renting_days", label: "Renting · landlord pack: re-knock after (days)", hint: "Not interested and No hawkers are never re-knocked." },
+  { k: "route_auto_days", label: "Auto size: average over the last (working days)", hint: "Auto = average doors completed a day over the closer's last working days (days with at least one door outcome) + the uplift, kept between the minimum and maximum." },
+  { k: "route_auto_uplift_pct", label: "Auto size: uplift (%)", step: "1" },
+  { k: "route_auto_min", label: "Auto size: minimum (stops)" },
+  { k: "route_auto_max", label: "Auto size: maximum (stops)" },
+  { k: "perf_flag_pct", label: "Flag a closer under this route completion (%)", group: "Performance (dashboard)", step: "1" },
+  { k: "perf_flag_days", label: "...for this many route days running" },
 ];
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export default function SettingsForm({ initial }: { initial: Settings }) {
   const sb = supabaseBrowser();
@@ -66,7 +77,10 @@ export default function SettingsForm({ initial }: { initial: Settings }) {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const patch = Object.fromEntries(FIELDS.map(({ k, type, optional }) => [k, type === "text" ? String(s[k] ?? "") : optional && (s[k] == null || String(s[k]).trim() === "") ? null : Number(s[k])]));
+    const patch: Record<string, unknown> = Object.fromEntries(FIELDS.map(({ k, type, optional }) => [k, type === "text" ? String(s[k] ?? "") : optional && (s[k] == null || String(s[k]).trim() === "") ? null : Number(s[k])]));
+    patch.briefing_enabled = s.briefing_enabled !== false;
+    patch.briefing_time = s.briefing_time ?? "07:00";
+    patch.briefing_days = [...(s.briefing_days ?? [1, 2, 3, 4, 5])].map(Number).sort();
     const { error } = await sb.from("settings").update(patch).eq("id", 1);
     if (error) return setMsg(error.message);
     setMsg("Saved. Every page now uses these numbers."); router.refresh();
@@ -82,6 +96,26 @@ export default function SettingsForm({ initial }: { initial: Settings }) {
               <input type={type ?? "number"} step={step ?? "any"} value={String(s[k] ?? "")} onChange={(e) => setS({ ...s, [k]: e.target.value })} />
               {hint && <span className="muted" style={{ fontWeight: 400 }}>{hint}</span>}
             </label>))}
+          <div className="field">
+            <b style={{ display: "block", marginTop: 8, color: "var(--green)" }}>Morning briefings</b>
+            <label className="row" style={{ gap: 8, fontWeight: 600 }}>
+              <input type="checkbox" checked={s.briefing_enabled !== false} onChange={(e) => setS({ ...s, briefing_enabled: e.target.checked })} />
+              Email closers their day and admins yesterday&apos;s summary
+            </label>
+          </div>
+          <label className="field">Send at (NZ time)
+            <input type="time" value={s.briefing_time ?? "07:00"} onChange={(e) => setS({ ...s, briefing_time: e.target.value })} />
+            <span className="muted" style={{ fontWeight: 400 }}>Checked every 15 minutes, so emails go within 15 minutes of this time.</span>
+          </label>
+          <div className="field">Working days (briefings and the morning routes)
+            <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+              {DAYS.map((d, i) => {
+                const on = (s.briefing_days ?? [1, 2, 3, 4, 5]).map(Number).includes(i + 1);
+                return <button type="button" key={d} className={`pill ${on ? "on" : ""}`} aria-pressed={on} style={{ height: 34 }}
+                  onClick={() => { const cur = (s.briefing_days ?? [1, 2, 3, 4, 5]).map(Number); setS({ ...s, briefing_days: on ? cur.filter((x) => x !== i + 1) : [...cur, i + 1] }); }}>{d}</button>;
+              })}
+            </div>
+          </div>
           <button className="btn primary">Save settings</button>{" "}
           <a className="btn" href="/api/agreement" target="_blank" rel="noreferrer">Customer agreement (PDF)</a>
           {msg && <p className={msg.startsWith("Saved") ? "muted" : "err"}>{msg}</p>}

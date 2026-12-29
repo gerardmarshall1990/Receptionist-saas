@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { nzd, signedNzd } from "@/lib/finance";
 import { clickSort, COLUMN, COLUMNS, DEFAULT_COLS, type ColKey, type ListRow, type SortKey } from "@/lib/listColumns";
+import { t2Label } from "@/lib/tier2";
 import { STATUS_LABEL } from "@/lib/types";
 import { shortAddress } from "@/lib/address";
 import { useFitViewport } from "./useFitViewport";
@@ -28,7 +29,12 @@ function cell(k: ColKey, r: ListRow): React.ReactNode {
     case "status": return STATUS_LABEL[r.status] ?? r.status;
     case "closer": return r.closer ?? <span className="muted">—</span>;
     case "territory": return r.territory ?? <span className="muted">—</span>;
-    case "last": return r.last == null ? <span className="muted">—</span> : new Date(r.last * 1000).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "2-digit" });
+    case "last": case "door": return r[k] == null ? <span className="muted">{k === "door" ? "Never" : "—"}</span> : new Date((r[k] as number) * 1000).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "2-digit" });
+    case "t2": {
+      const l = t2Label(r.t2);
+      if (!l) return <span className="muted" title={r.tier === 2 ? "Not worked out yet" : undefined}>—</span>;
+      return <>{l}{r.t2fails != null && r.t2fails > 1 && <span className="muted"> · fails {r.t2fails}</span>}</>;
+    }
     default: return String(r[k as keyof ListRow] ?? "");
   }
 }
