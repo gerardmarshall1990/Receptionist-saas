@@ -70,6 +70,9 @@ npm run seed:demo      # demo campaign (3 demo closers, Henderson). --remove to 
 ```
 
 Scripts read `hq/.env.local`. To refresh the site plans after a new scan, run `python ../hq/scripts/export_plans.py` from `granny-site-finder/`.
+After loading new sites, record why each Tier 2 site isn't Tier 1: `SUPABASE_ACCESS_TOKEN=... python3 scripts/why_tier2.py
+--ref <project-ref>` from `hq/` (`--dry-run` prints the counts). It reads the scan's figures and `presets.tier1` from
+granny-site-finder, so the thresholds are the scanner's own.
 After loading new plans, add the named street frontages (used to label every street a corner section fronts):
 `SUPABASE_ACCESS_TOKEN=... python3 scripts/road_frontages.py --ref <project-ref>` from `hq/` (LINZ "NZ Addresses: Road
 Sections" via the LINZ query API, needs the LINZ key; responses cached in `granny-site-finder/data/linz_roads/`).

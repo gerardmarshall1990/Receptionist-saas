@@ -245,3 +245,10 @@ Every judgement call made while building the scanner. Values marked *config* liv
   priority funding area may be tagged as normal. Whenuapai (Inner Northwest) has no polygon in that layer.
 - The `3bed_all_in_cost` / `2bed_all_in_cost` columns in the leads CSVs are unit price + site costs only.
   HQ computes the full all-in cost, including council and Watercare charges, from its own Settings.
+
+## Why Tier 2 (29 Dec 2026)
+- `hq/scripts/why_tier2.py` checks each Tier 2 site against `presets.tier1` in this order: spare room (clearance),
+  coverage, section size, mean slope, hazard distance, rear yard, road access. A missing figure counts as a fail,
+  as in `tiers.py meets()`. Each product that fits is checked; the product with the fewest fails is reported
+  (tie: 3-bed). Stored in HQ as `sites.t2_reason` (first failed rule) and `sites.t2_fail_count`.
+- Check: every Tier 1 site fails 0 rules and every Tier 2 site fails at least 1 (both hold on the 43,819 sites).
