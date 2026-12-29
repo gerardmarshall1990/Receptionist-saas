@@ -6,20 +6,24 @@ import { LogoMark } from "@/components/Logo";
 import SavedViewsNav from "@/components/list/SavedViewsNav";
 
 const LINKS = [
-  ["/map", "Map"], ["/dashboard", "Dashboard"], ["/campaigns", "Campaigns"], ["/territories", "Territories"], ["/leads", "Leads"], ["/calendar", "Calendar"],
-  ["/downloads", "Offers and mailers"], ["/deals", "Deals"], ["/team", "Team"], ["/settings", "Settings"],
+  ["/today", "Today"], ["/map", "Map"], ["/dashboard", "Dashboard"], ["/campaigns", "Campaigns"], ["/territories", "Territories"], ["/leads", "Leads"], ["/calendar", "Calendar"],
+  ["/downloads", "Offers and mailers"], ["/deals", "Deals"], ["/deals/pipeline", "Pipeline"], ["/commissions", "Commissions"], ["/forecast", "Forecast"],
+  ["/team", "Team"], ["/settings", "Settings"],
 ] as const;
+/** The link for this page: the longest matching path (so /deals/pipeline lights Pipeline, not Deals). */
+const current = (path: string) => LINKS.map(([h]) => h as string).filter((h) => path === h || path.startsWith(h + "/")).sort((a, b) => b.length - a.length)[0];
 
 export default function AdminNav({ name }: { name: string }) {
   const path = usePathname();
+  const on = current(path ?? "");
   return (
     <nav className="side" aria-label="Main">
-      <Link href="/map" className="brand" aria-label="Plus One Homes">
+      <Link href="/today" className="brand" aria-label="Plus One Homes">
         <LogoMark stroke="#F7F4EE" width={36} />
         <span className="word">Plus One Homes</span>
       </Link>
       {LINKS.map(([href, label]) => (
-        <Link key={href} href={href} className={`nav ${path.startsWith(href) ? "on" : ""}`}>{label}</Link>
+        <Link key={href} href={href} className={`nav ${on === href ? "on" : ""}`}>{label}</Link>
       ))}
       <div className="sep" />
       <SavedViewsNav />

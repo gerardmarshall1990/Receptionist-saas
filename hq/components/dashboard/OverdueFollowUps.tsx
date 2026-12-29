@@ -8,7 +8,7 @@ interface Row {
   id: string; title: string; due_at: string; assigned_to: string; site_id: string | null; lead_id: string | null; kind: string;
   sites: { address: string; suburb: string } | null; leads: { name: string | null; phone: string | null; site_id: string | null } | null;
 }
-interface Note { id: string; title: string; body: string | null; site_id: string | null; created_at: string }
+interface Note { id: string; title: string; body: string | null; site_id: string | null; deal_id?: string | null; created_at: string }
 const short = (a?: string | null) => (a ?? "").replace(/,? Auckland \d{4}$/, "");
 const late = (iso: string) => {
   const h = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 3600e3));
@@ -27,7 +27,7 @@ export default function OverdueFollowUps({ meId, closers }: { meId: string; clos
     const [f, n] = await Promise.all([
       sb.from("follow_ups").select("id,title,due_at,assigned_to,site_id,lead_id,kind,sites(address,suburb),leads(name,phone,site_id)")
         .is("done_at", null).lt("due_at", new Date().toISOString()).order("due_at").limit(100),
-      sb.from("notifications").select("id,title,body,site_id,created_at").eq("user_id", meId).is("read_at", null).order("created_at", { ascending: false }).limit(20),
+      sb.from("notifications").select("id,title,body,site_id,deal_id,created_at").eq("user_id", meId).is("read_at", null).order("created_at", { ascending: false }).limit(20),
     ]);
     if (f.error) setErr(f.error.message); else { setErr(""); setRows((f.data ?? []) as unknown as Row[]); }
     setNotes((n.data ?? []) as Note[]);
@@ -58,7 +58,7 @@ export default function OverdueFollowUps({ meId, closers }: { meId: string; clos
             <button className="btn ghost sm" style={{ minHeight: 0, padding: 0, color: "var(--coral-dark)" }} onClick={() => read(notes.map((n) => n.id))}>Mark all read</button></div>
           {notes.map((n) => (
             <div key={n.id}>
-              {n.site_id ? <a href={`/map?site=${n.site_id}`} style={{ fontWeight: 700, color: "var(--ink)" }}>{n.title}</a> : <b>{n.title}</b>}
+              {n.deal_id ? <a href={`/deals/${n.deal_id}`} style={{ fontWeight: 700, color: "var(--ink)" }}>{n.title}</a> : n.site_id ? <a href={`/map?site=${n.site_id}`} style={{ fontWeight: 700, color: "var(--ink)" }}>{n.title}</a> : <b>{n.title}</b>}
               {n.body && <div className="muted" style={{ overflowWrap: "anywhere" }}>{n.body}</div>}
             </div>))}
         </div>)}

@@ -9,7 +9,9 @@
 export type Env = Record<string, string | undefined>;
 export interface SendResult { ok: boolean; id?: string; error?: string }
 export interface SmsProvider { name: string; ready(env: Env): string[]; send(to: string, body: string, ref: string, env: Env, f?: typeof fetch): Promise<SendResult> }
-export interface EmailMessage { to: string; subject: string; html: string; text: string; idempotencyKey?: string; replyTo?: string }
+/** An email attachment: Resend takes the file as base64 `content` with its `filename` (40 MB per email, after encoding). */
+export interface EmailAttachment { filename: string; content: Uint8Array | Buffer }
+export interface EmailMessage { to: string; subject: string; html: string; text: string; idempotencyKey?: string; replyTo?: string; attachments?: EmailAttachment[] }
 
 /** "021 123 4567" / "+64 21 123 4567" → "+64211234567" (NZ numbers; anything already international is kept). */
 export function e164(phone: string): string | null {
@@ -56,6 +58,7 @@ export async function sendEmail(m: EmailMessage, env: Env = process.env, f: type
   if (m.idempotencyKey) headers["idempotency-key"] = m.idempotencyKey;
   const body: Record<string, unknown> = { from: env.EMAIL_FROM, to: [m.to], subject: m.subject, html: m.html, text: m.text };
   if (m.replyTo) body.reply_to = m.replyTo;
+  if (m.attachments?.length) body.attachments = m.attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.content).toString("base64") }));
   const r = await f("https://api.resend.com/emails", { method: "POST", headers, body: JSON.stringify(body) });
   const j = (await r.json().catch(() => ({}))) as { id?: string; message?: string; name?: string };
   if (!r.ok || !j.id) return { ok: false, error: `Resend ${r.status}: ${j.message ?? j.name ?? "no id returned"}`.slice(0, 500) };

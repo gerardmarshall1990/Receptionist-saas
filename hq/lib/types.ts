@@ -27,6 +27,14 @@ export interface Settings extends FinanceSettings {
   tpl_offer_sms?: string; tpl_offer_email_subject?: string; tpl_offer_email?: string;
   /** knock checks (migration 21): amber / red distance lines and the worst acceptable GPS accuracy, metres (lib/knock.ts) */
   knock_amber_m?: number; knock_red_m?: number; knock_max_accuracy_m?: number;
+  /** deal flow (migrations 24 and 26): blank = not set. Commission ledger + forecast (lib/commissions.ts, lib/forecast.ts) */
+  default_commission?: number | null; supplier_fee_default?: number | null; lender_fee_default?: number | null;
+  commission_bonus_tiers?: { min_funded_in_month: number; bonus_per_deal: number }[];
+  stage_prob_signed?: number | null; stage_prob_site_check?: number | null; stage_prob_finance_submitted?: number | null;
+  stage_prob_approved?: number | null; stage_prob_funded?: number | null;
+  /** pipeline (migrations 24 and 25): stuck-deal alert lines (days) and the lender pack email template */
+  deal_alert_site_check_days?: number; deal_alert_finance_days?: number; deal_alert_approved_days?: number;
+  tpl_lender_pack_email_subject?: string; tpl_lender_pack_email?: string;
   updated_at: string;
 }
 export interface Campaign { id: string; name: string; tier: string; area: string | null; start_date: string | null; end_date: string | null; target_sales: number }

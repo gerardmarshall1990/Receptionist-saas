@@ -56,7 +56,7 @@ export default function CloserShell({ children, name, isAdmin, meId }: { childre
         <div style={{ flex: "1 0 100%", minWidth: 0 }}><CloserSearch /></div>
       </header>
       <div className="cbody">{children}</div>
-      <nav className="cnav">{tab("/closer", "Route")}{tab("/closer/today", "Today", badge)}{tab("/closer/leads", "My leads")}{tab("/closer/visits", "Visits")}</nav>
+      <nav className="cnav">{tab("/closer", "Route")}{tab("/closer/today", "Today", badge)}{tab("/closer/leads", "My leads")}{tab("/closer/visits", "Visits")}{tab("/closer/earnings", "Earnings")}</nav>
     </div>
   );
 }

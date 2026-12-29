@@ -7,10 +7,11 @@
  * if the template has no {sender}, the sender line is added at the end. Emails are built from the same text:
  * every value is HTML-escaped and links are made clickable.
  */
-export const MESSAGE_KINDS = ["lead_alert", "visit_confirm", "visit_reminder", "offer", "webhook"] as const;
+export const MESSAGE_KINDS = ["lead_alert", "visit_confirm", "visit_reminder", "offer", "webhook", "lender_pack", "deal_stuck"] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 export const KIND_LABEL: Record<string, string> = {
   lead_alert: "New lead alert", visit_confirm: "Visit confirmation", visit_reminder: "Visit reminder", offer: "Offer", webhook: "AlphaCall webhook",
+  lender_pack: "Lender pack", deal_stuck: "Deal stuck alert",
 };
 
 /** Settings columns holding each template (migration 22), with the defaults the migration seeds. */
@@ -34,11 +35,13 @@ export const DEFAULT_TEMPLATES: Record<string, string> = {
   tpl_visit_reminder_email: "Hi {name},\n\nA reminder that {closer_first} is visiting you on {date} at {time} at {address}.\n\nNeed to change the time? Call or text {closer_first} on {closer_mobile}.\n\n{sender}",
   tpl_offer_sms: "Hi {name}, here's your granny flat offer for {address}: {qr_link} PDF: {offer_link} Questions? {closer_first} {closer_mobile}. {sender}. Reply STOP to opt out",
   tpl_offer_email_subject: "Your granny flat offer for {address}",
+  tpl_lender_pack_email_subject: "Lender pack: {address} ({product})",
+  tpl_lender_pack_email: "Hi {lender_contact},\n\nPlease find attached the lender pack for {customer} at {address}: {product} from {supplier}.\n\nIt includes the site plan, the cost breakdown, the customer's contact details as they gave them to us, and the signed agreement.\n\nAny questions, reply to this email or call us.\n\n{sender}",
   tpl_offer_email: "Hi {name},\n\nAs promised, here's your granny flat offer for {address}.\n\nSee it online: {qr_link}\nDownload the PDF: {offer_link} (link works for {link_days} days)\n\nAny questions, call or text {closer_first} on {closer_mobile}.\n\n{sender}\n\nDon't want emails from us? Reply STOP and we won't email you again.",
 };
 
 export const PLACEHOLDERS = ["name", "address", "phone", "email", "best_time", "source", "link", "date", "time", "closer_first", "closer_mobile",
-  "company", "sender", "qr_link", "offer_link", "link_days"] as const;
+  "company", "sender", "qr_link", "offer_link", "link_days", "lender", "lender_contact", "customer", "product", "supplier"] as const;
 export type Vars = Partial<Record<(typeof PLACEHOLDERS)[number], string | number | null | undefined>>;
 
 export interface SenderSettings { company_legal_name?: string | null; contact_phone?: string | null; contact_email?: string | null; website?: string | null }

@@ -11,14 +11,16 @@ import { supabaseService } from "./supabase/server";
 import { getSettings } from "./session";
 import { companyLine } from "./templates/common";
 import { signOfferLink } from "./offerLink";
-import { clickSend, isEmail, isNzMobile, messagesMode, postWebhook, sendEmail, type Env, type SendResult } from "./providers";
+import { clickSend, isEmail, isNzMobile, messagesMode, postWebhook, sendEmail, type EmailAttachment, type Env, type SendResult } from "./providers";
+import { AGREEMENT_BUCKET } from "./lenderPack";
+import { DEAL_STAGE_LABEL } from "./types";
 import { emailHtml, firstName, render, renderHomeowner, senderComplete, shortAddr, TEMPLATE_FIELDS, visitWhen, type TemplateKind, type Vars } from "./messages";
 import { SOURCE_LABEL, type Settings } from "./types";
 
 export interface MessageRow {
   id: string; event_key: string; kind: string; channel: "sms" | "email" | "webhook"; recipient_type: string; recipient_id: string | null;
   to_address: string | null; template: string | null; status: string; attempts: number; lead_id: string | null; visit_id: string | null;
-  site_id: string | null; closer_id: string | null; meta: Record<string, unknown>; created_at: string;
+  site_id: string | null; closer_id: string | null; meta: Record<string, unknown>; created_at: string; deal_id?: string | null;
 }
 export interface OutboxResult { claimed: number; sent: number; preview: number; failed: number; retry: number; cancelled: number; mode: string }
 type Rendered = { to: string | null; subject?: string; body: string; html?: string; webhook?: unknown; warn?: string };
@@ -51,7 +53,7 @@ export async function runOutbox(opts: { ids?: string[]; limit?: number; origin?:
       if (!r.to) throw new Stop("failed", m.channel === "email" ? "No email address on file" : "No mobile number on file");
       let res: SendResult;
       if (m.channel === "sms") res = await clickSend.send(r.to, r.body, m.id, env);
-      else if (m.channel === "email") res = await sendEmail({ to: r.to, subject: r.subject ?? "", html: r.html ?? "", text: r.body, idempotencyKey: `hq-msg-${m.id}` }, env);
+      else if (m.channel === "email") res = await sendEmail({ to: r.to, subject: r.subject ?? "", html: r.html ?? "", text: r.body, idempotencyKey: `hq-msg-${m.id}`, attachments: await attachmentsFor(svc, m) }, env);
       else res = await postWebhook(r.to, r.webhook, env);
       const provider = m.channel === "sms" ? clickSend.name : m.channel === "email" ? "resend" : "webhook";
       if (res.ok) { await done({ ...fields, status: "sent", provider, provider_id: res.id ?? null, sent_at: new Date().toISOString(), error: null }); out.sent++; continue; }
@@ -68,6 +70,15 @@ export async function runOutbox(opts: { ids?: string[]; limit?: number; origin?:
     }
   }
   return out;
+}
+
+/** The file a message carries (lender pack: meta.attachment_path in the deal-docs bucket, saved when it was queued). */
+async function attachmentsFor(svc: SupabaseClient, m: MessageRow): Promise<EmailAttachment[] | undefined> {
+  const path = typeof m.meta?.attachment_path === "string" ? m.meta.attachment_path : null;
+  if (!path) return undefined;
+  const { data, error } = await svc.storage.from(AGREEMENT_BUCKET).download(path);
+  if (error || !data) throw new Stop("failed", `Attachment missing: ${error?.message ?? path}`);
+  return [{ filename: String(m.meta.attachment_name ?? path.split("/").pop()), content: new Uint8Array(await data.arrayBuffer()) }];
 }
 
 async function one<T>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T | null> {
@@ -87,6 +98,29 @@ type Person = { id: string; name: string | null; phone: string | null; email: st
 /** Render one message from the current templates and data. Throws Stop to cancel / fail it with a reason. */
 export async function build(svc: SupabaseClient, m: MessageRow, s: Settings, site: string, env: Env): Promise<Rendered> {
   const S = s as unknown as Record<string, string>;
+  if (m.kind === "lender_pack") {
+    // subject and text as the admin edited them in the "Email to lender" dialog (meta), sent to the lender's address
+    const subject = String(m.meta?.subject ?? "").trim(), body = String(m.meta?.body ?? "").trim();
+    if (!subject || !body) throw new Stop("failed", "No subject or message saved with this send");
+    if (!isEmail(m.to_address)) throw new Stop("failed", `${m.to_address ?? "(blank)"} isn't an email address`);
+    return { to: m.to_address!.trim(), subject, body, html: emailHtml(subject, body, companyLine(s) || "Plus One Homes") };
+  }
+  if (m.kind === "deal_stuck") {
+    const id = m.deal_id ?? null;
+    const deal = id ? await one<{ id: string; stage: string; stage_entered_at: string | null; sites: { address: string | null } | null }>(
+      svc.from("deals").select("id,stage,stage_entered_at,sites(address)").eq("id", id).maybeSingle()) : null;
+    if (!deal) throw new Stop("cancelled", "Deal no longer exists");
+    const stage = String(m.meta?.stage ?? "");
+    if (deal.stage !== stage) throw new Stop("cancelled", `Deal has moved on to ${DEAL_STAGE_LABEL[deal.stage] ?? deal.stage}`);
+    const where = shortAddr(deal.sites?.address ?? "") || "A deal";
+    const label = DEAL_STAGE_LABEL[stage] ?? stage;
+    const subject = `Deal stuck: ${where} (${label}, ${m.meta?.days} days)`;
+    const body = `${where} has been in ${label} for ${m.meta?.days} days. The alert line for ${label} is ${m.meta?.limit_days} days (Settings → Deal alerts).\n\nOpen the deal: ${site}/deals/${deal.id}\nPipeline board: ${site}/deals/pipeline`;
+    const to = await staffEmail(svc, m.recipient_id, m.to_address);
+    if (!to) throw new Stop("failed", "No email address for this admin");
+    return { to, subject, body, html: emailHtml(subject, body, "Sent by Plus One HQ.") };
+  }
+
   const lead = m.lead_id ? await one<Lead>(svc.from("leads").select("id,name,phone,email,best_time,source,created_at,site_id,sites(address)").eq("id", m.lead_id).maybeSingle()) : null;
   const closer = m.closer_id ? await one<Person>(svc.from("profiles").select("id,name,phone,email").eq("id", m.closer_id).maybeSingle()) : null;
   const siteRow = !lead?.sites && m.site_id ? await one<{ address: string | null }>(svc.from("sites").select("address").eq("site_id", m.site_id).maybeSingle()) : null;

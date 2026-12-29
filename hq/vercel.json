@@ -8,6 +8,8 @@
     "app/api/route/today/route.ts": { "maxDuration": 60 },
     "app/api/public/offer/[token]/route.ts": { "memory": 2048, "maxDuration": 60 },
     "app/api/offer/send/route.ts": { "maxDuration": 60 },
-    "app/api/notify/run/route.ts": { "maxDuration": 60 }
+    "app/api/notify/run/route.ts": { "maxDuration": 60 },
+    "app/api/lender-pack/[dealId]/route.ts": { "memory": 2048, "maxDuration": 60 },
+    "app/api/lender-pack/[dealId]/send/route.ts": { "memory": 2048, "maxDuration": 60 }
   }
 }

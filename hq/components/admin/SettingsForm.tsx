@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { allInCost, costBreakdown, flatRent, monthly, nzd, paidDownAt, productLabel, runningCosts, weeklyRepayment } from "@/lib/finance";
 import type { Settings } from "@/lib/types";
+import BonusTiersEditor from "@/components/commissions/BonusTiersEditor";
+import { cleanTiers } from "@/lib/commissions";
 
 const FIELDS: { k: keyof Settings; label: string; hint?: string; type?: string; step?: string; optional?: boolean; group?: string; rows?: number }[] = [
   { k: "rate", label: "Interest rate (% a year)", step: "0.01" },
@@ -81,7 +83,23 @@ const FIELDS: { k: keyof Settings; label: string; hint?: string; type?: string; 
   { k: "tpl_offer_email_subject", label: "Send my offer · email subject", type: "text" },
   { k: "tpl_offer_email", label: "Send my offer · email", type: "text", rows: 7 },
   { k: "offer_link_days", label: "Offer PDF link works for (days)" },
-  { k: "cooling_off_working_days", label: "Cooling-off after signing (NZ working days)", group: "Cooling-off", hint: "Counted from the day after signing; weekends and Auckland public holidays don't count. Until it ends a signed deal can only be cancelled, not moved on to finance." },
+  { k: "cooling_off_working_days", label: "Cooling-off after signing (NZ working days)", group: "Cooling-off", hint: "Counted from the day after signing; weekends and Auckland public holidays don't count. Until it ends a signed deal can have its site check or be cancelled, but not move on to finance." },
+  // pipeline (migrations 24 and 25): stuck-deal alert lines and the lender pack email (lenders list: Settings page, below)
+  { k: "deal_alert_site_check_days", label: "Site check: alert after (days)", group: "Deal alerts", hint: "A deal in a stage this many days or more shows red on the Pipeline board, and every active admin gets an email and a notification, once each time it enters the stage. Signed, Funded, Delivered and Cancelled have no alert line." },
+  { k: "deal_alert_finance_days", label: "Finance submitted: alert after (days)" },
+  { k: "deal_alert_approved_days", label: "Approved (waiting to fund): alert after (days)" },
+  { k: "tpl_lender_pack_email_subject", label: "Lender pack · email subject", type: "text", group: "Lenders", hint: "Placeholders: {lender} {lender_contact} {customer} {address} {product} {supplier} {company} {sender}. Filled in when you press Email to lender on a deal, where you can still edit it before sending. The lenders themselves are listed below the settings." },
+  { k: "tpl_lender_pack_email", label: "Lender pack · email", type: "text", rows: 8 },
+  // commission ledger and forecast (migration 26, lib/commissions.ts, lib/forecast.ts): blank = not set, never assumed
+  { k: "default_commission", label: "Default commission per funded deal ($)", optional: true, group: "Commission and fees", hint: "Used when a closer has no commission on the Team page ($0 counts as none). Blank = not set: the closer's ledger row waits for you to set the amount." },
+  { k: "commission_bonus_tiers", label: "Bonus tiers" },
+  { k: "supplier_fee_default", label: "Supplier fee default per funded deal ($)", optional: true, hint: "What a supplier pays us when a deal funds, unless the deal has its own. Blank = not set." },
+  { k: "lender_fee_default", label: "Lender referral fee default per funded deal ($)", optional: true, hint: "Used when neither the deal nor its lender has a referral fee. Blank = not set." },
+  { k: "stage_prob_signed", label: "Chance a Signed deal funds (%)", optional: true, step: "1", group: "Forecast", hint: "Forecast weights each open deal's fees by its stage's chance. Blank = that stage is shown unweighted only." },
+  { k: "stage_prob_site_check", label: "Chance a Site check deal funds (%)", optional: true, step: "1" },
+  { k: "stage_prob_finance_submitted", label: "Chance a Finance submitted deal funds (%)", optional: true, step: "1" },
+  { k: "stage_prob_approved", label: "Chance an Approved deal funds (%)", optional: true, step: "1" },
+  { k: "stage_prob_funded", label: "Chance a Funded deal's fees arrive (%)", optional: true, step: "1", hint: "Also used for Delivered deals with fees still to come." },
 ];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -97,7 +115,7 @@ export default function SettingsForm({ initial }: { initial: Settings }) {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const patch: Record<string, unknown> = Object.fromEntries(FIELDS.map(({ k, type, optional }) => [k, type === "text" ? String(s[k] ?? "") : optional && (s[k] == null || String(s[k]).trim() === "") ? null : Number(s[k])]));
+    const patch: Record<string, unknown> = Object.fromEntries(FIELDS.map(({ k, type, optional }) => [k, k === "commission_bonus_tiers" ? cleanTiers(s[k]) : type === "text" ? String(s[k] ?? "") : optional && (s[k] == null || String(s[k]).trim() === "") ? null : Number(s[k])]));
     patch.briefing_enabled = s.briefing_enabled !== false;
     patch.briefing_time = s.briefing_time ?? "07:00";
     patch.briefing_days = [...(s.briefing_days ?? [1, 2, 3, 4, 5])].map(Number).sort();
@@ -111,8 +129,9 @@ export default function SettingsForm({ initial }: { initial: Settings }) {
       <div className="pagehead"><div><div className="eyebrow">Every price, rate and size the app uses</div><h1>Settings</h1></div></div>
       <form onSubmit={save} className="grid" style={{ gridTemplateColumns: "1fr 1fr", alignItems: "start" }}>
         <div className="card pad grid">
-          {FIELDS.map(({ k, label, hint, type, step, group, rows }) => (
-            <label key={k} className="field">{group && <b style={{ display: "block", marginTop: 8, color: "var(--green)" }}>{group}</b>}{label}
+          {FIELDS.map(({ k, label, hint, type, step, group, rows }) => k === "commission_bonus_tiers"
+            ? <BonusTiersEditor key={k} value={s[k]} rate={s.default_commission == null || String(s.default_commission) === "" ? null : Number(s.default_commission)} onChange={(v) => setS({ ...s, [k]: v })} /> : (
+            <label key={k} className="field" id={group ? group.toLowerCase().replace(/[^a-z]+/g, "-") : undefined}>{group && <b style={{ display: "block", marginTop: 8, color: "var(--green)" }}>{group}</b>}{label}
               {rows ? <textarea rows={rows} value={String(s[k] ?? "")} onChange={(e) => setS({ ...s, [k]: e.target.value })} style={{ resize: "vertical", fontFamily: "inherit" }} />
                 : <input type={type ?? "number"} step={step ?? "any"} value={String(s[k] ?? "")} onChange={(e) => setS({ ...s, [k]: e.target.value })} />}
               {hint && <span className="muted" style={{ fontWeight: 400 }}>{hint}</span>}
