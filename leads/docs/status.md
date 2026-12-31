@@ -1,14 +1,14 @@
 # Leads engine status (GCP VM `alphacall-leads`)
 
-Updated 2026-12-31 06:01 UTC, hourly by `deploy/gcp/status.sh`. Counts only: no contact data.
+Updated 2026-12-31 07:01 UTC, hourly by `deploy/gcp/status.sh`. Counts only: no contact data.
 
 - **Phase now:** `max-us-w3-crawl`
 - **Phases done:** phase-1-us-load, phase-2-us-crawl, phase-3-ca-fix, phase-4-tier2-load, phase-5-tier2-crawl, phase-6-au-load, phase-7-au-crawl, max-us-w1-load, max-us-w1-crawl, max-us-w2-load, max-us-w2-crawl, max-us-w3-load
-- **Sites left to crawl (pending):** 283,439
-- **Crawl queue:** blocked 251,301, done 1,825,078, error 903,867, offsite 169,930, parked 5,666, pending 283,439, robots_disallowed 214,841, running 314
+- **Sites left to crawl (pending):** 252,663
+- **Crawl queue:** blocked 253,039, done 1,839,659, error 914,315, offsite 171,431, parked 5,776, pending 252,663, robots_disallowed 217,288, running 265
 - **Businesses loaded:** US 5,940,941, AU 77,490, CA 19,902
-- **Disk free:** 61 GB
-- **Refresh running:** yes (incremental), step `export` since 2026-12-31 05:42 UTC (21 min); refresh started 2026-12-31 03:50 UTC (2 h 13 min ago)
+- **Disk free:** 60 GB
+- **Refresh running:** yes (incremental), step `extract` since 2026-12-31 06:24 UTC (37 min); refresh started 2026-12-31 06:24 UTC (37 min ago)
 - **Last refresh:** incremental, took 7 h 17 min, finished 2026-12-30 09:19 UTC (extract 3 h 23 min, prune-pages 1 min, score 22 min, export 3 h 24 min, prune 5 min)
 - **Last export:** 2026-12-30 06:53 UTC (incremental)
 - **Last boot check:** PASS (boot 2026-12-30 02:00:29 UTC)
