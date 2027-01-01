@@ -1,11 +1,11 @@
 # Leads engine status (GCP VM `alphacall-leads`)
 
-Updated 2027-01-01 10:00 UTC, hourly by `deploy/gcp/status.sh`. Counts only: no contact data.
+Updated 2027-01-01 11:01 UTC, hourly by `deploy/gcp/status.sh`. Counts only: no contact data.
 
 - **Phase now:** `max-us-w3-crawl`
 - **Phases done:** phase-1-us-load, phase-2-us-crawl, phase-3-ca-fix, phase-4-tier2-load, phase-5-tier2-crawl, phase-6-au-load, phase-7-au-crawl, max-us-w1-load, max-us-w1-crawl, max-us-w2-load, max-us-w2-crawl, max-us-w3-load
-- **Sites left to crawl (pending):** 61,787
-- **Crawl queue:** blocked 279,779, done 2,024,931, error 854,734, offsite 191,730, parked 6,533, pending 61,787, robots_disallowed 234,782, running 160
+- **Sites left to crawl (pending):** 47,354
+- **Crawl queue:** blocked 280,155, done 2,030,720, error 862,059, offsite 192,360, parked 6,572, pending 47,354, robots_disallowed 235,046, running 170
 - **Businesses loaded:** US 5,940,941, AU 77,490, CA 19,902
 - **Disk free:** 56 GB
 - **Refresh running:** no (crawling; next refresh within 20 min)
