@@ -200,6 +200,34 @@ STRONG_SPLIT = (
 )
 
 
+def email_counts(ex: Path) -> list[str]:
+    """Leads with an email (emails.json, written with emails.csv.gz after each export)."""
+    f = ex / "emails.json"
+    if not f.exists():
+        head = f"## Leads with an email (export `{ex.name}`)"
+        return [head, "", "Email file not written yet.", ""]
+    c: dict[str, int] = json.loads(f.read_text())["counts"]
+    got = {tuple(k.split(":", 2)[1:]): v for k, v in c.items() if k.startswith("email:")}
+    countries = sorted({k[0] for k in got})
+    subs = ["1-hiring-fresh", *(label for label, _ in STRONG_SPLIT), "1-strong: other", "1-hours"]
+    rows = [("Band 1", "band1"), *((f"- {sb}", sb) for sb in subs if sb != "1-strong: other"
+            or any(k[1] == sb for k in got)), ("Band 2", "band2"), ("Band 3", "band3")]  # fmt: skip
+    lines = [
+        f"## Leads with an email (export `{ex.name}`)",
+        "",
+        "Gate-passing leads whose own site publishes an email, suppressed emails removed"
+        f" ({c.get('suppressed', 0):,} removed). File: `emails.csv.gz` in the export folder"
+        " (VM only).",
+        "",
+        "| Band | " + " | ".join(countries) + " | All |",
+        "|---|" + "---:|" * (len(countries) + 1),
+    ]
+    for label, key in rows:
+        vals = [got.get((cc, key), 0) for cc in countries]
+        lines.append(f"| {label} | " + " | ".join(f"{v:,}" for v in vals) + f" | {sum(vals):,} |")
+    return [*lines, ""]
+
+
 def band1_subbands(ex: Path, con: duckdb.DuckDBPyConnection) -> list[str]:
     f = ex / "leads.parquet"
     if not f.exists():
@@ -347,6 +375,7 @@ def main() -> None:
             "",
         ]
         lines += band1_subbands(ex, con)
+        lines += email_counts(ex)
     else:
         lines += ["No export yet.", ""]
     (ROOT / "docs" / "status.md").write_text("\n".join(lines), encoding="utf-8")

@@ -156,6 +156,33 @@ def _export_run(args: argparse.Namespace) -> int:
         print(f"  {k:<45} {v:>8,}")
     if res.path:
         print(f"files: {res.path}")
+    if res.path and whole:
+        _emails_after_export(res.path, s.database_url)
+    return 0
+
+
+def _emails_after_export(path: Path, url: str) -> None:
+    """The email file for AlphaCall, next to every whole-universe export. A failure here never
+    fails the export (the export is already committed)."""
+    from leads_engine.compliance.emails import write_email_file
+
+    try:
+        got = write_email_file(path, url)
+    except Exception as e:
+        print(f"emails: FAILED ({type(e).__name__}: {e})")
+        return
+    n = sum(v for k, v in got["counts"].items() if k.startswith("email:") and k.endswith(
+        ("band1", "band2", "band3")))  # fmt: skip
+    print(f"emails: {n:,} rows -> {path / 'emails.csv.gz'}")
+
+
+def _export_emails(args: argparse.Namespace) -> int:
+    from leads_engine.compliance.export import newest_cli_export
+
+    path = Path(args.export) if args.export else newest_cli_export(get_settings().data_dir)
+    if path is None:
+        raise SystemExit("no export found")
+    _emails_after_export(path, get_settings().database_url)
     return 0
 
 
@@ -205,6 +232,7 @@ COMMANDS: dict[tuple[str, str], Callable[[argparse.Namespace], int]] = {
     ("export", "run"): _export_run,
     ("export", "list"): _export_list,
     ("export", "prune"): _export_prune,
+    ("export", "emails"): _export_emails,
     ("export", "merge"): _export_merge,
     ("suppress", "add"): _suppress_add,
     ("suppress", "import"): _suppress_import,
@@ -240,6 +268,8 @@ def add_parser(groups: Any) -> None:
         help="full export that rebuilds data/exports/.cache (end-of-wave full pass)",
     )
     ep.add_parser("list", help="recent exports")
+    em = ep.add_parser("emails", help="email file (emails.csv.gz) for an export (default newest)")
+    em.add_argument("--export", help="export folder (default: the newest whole-universe export)")
     pr = ep.add_parser("prune", help="drop items and files of old CLI exports (headers kept)")
     pr.add_argument("--keep", type=int, default=3, help="newest CLI exports to keep whole")
     mg = ep.add_parser("merge", help="base export rows as-is + a niche batch's gated rows")

@@ -1219,6 +1219,7 @@ def prune_exports(url: str, keep: int) -> dict[str, int]:
                 "leads.csv",
                 *BAND2_FILES,
                 BAND3_FILE,
+                "emails.csv.gz",
             ):
                 f = Path(path) / name if path else None
                 if f and f.exists():
@@ -1227,13 +1228,23 @@ def prune_exports(url: str, keep: int) -> dict[str, int]:
             conn.execute("update exports set pruned_at = now() where id = %s", (export_id,))
     # Band 3 spool files and export folders left behind by an export that failed half-way.
     for root in {Path(path).parent for _, path in old if path}:
-        for pattern in (".band3-*.parquet", ".changed-*.parquet"):
+        for pattern in (".band3-*.parquet", ".band2-*.parquet", ".changed-*.parquet"):
             for spool in root.glob(pattern):
                 spool.unlink(missing_ok=True)
         for partial in root.glob(f"{PARTIAL}*"):
             if partial.stat().st_mtime < datetime.now(UTC).timestamp() - 86_400:
                 shutil.rmtree(partial, ignore_errors=True)
     return {"exports": len(old), "items": items, "files": files}
+
+
+def newest_cli_export(data_dir: Path) -> Path | None:
+    """The newest complete export folder with all three band files."""
+    root = data_dir / "exports"
+    done = sorted(
+        d for d in root.glob("2*")
+        if d.is_dir() and (d / "leads.parquet").exists() and (d / BAND3_FILE).exists()
+    )  # fmt: skip
+    return done[-1] if done else None
 
 
 # ---------------------------------------------------------------- merge
