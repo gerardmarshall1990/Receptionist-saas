@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 from collections.abc import Callable
 from pathlib import Path
@@ -114,6 +115,7 @@ def export_where(categories: list[str], states: list[str]) -> tuple[Any, list[An
 
 
 def _export_run(args: argparse.Namespace) -> int:
+    from leads_engine import memwatch
     from leads_engine.compliance.export import run_export
     from leads_engine.runs import recorded_run
 
@@ -128,7 +130,13 @@ def _export_run(args: argparse.Namespace) -> int:
         raise SystemExit(
             "--incremental/--store-status/--rebuild-cache: whole-universe exports only"
         )
-    with recorded_run(
+    mode_label = "full" if args.rebuild_cache or not args.incremental else "incremental"
+    mem = (
+        memwatch.watch(s.data_dir / ".export-mem.json", mode_label)
+        if whole
+        else contextlib.nullcontext()
+    )
+    with mem, recorded_run(
         s.database_url, "stage5.export", cfg.config_hash,
         dry_run=args.dry_run, budget_usd=s.run_budget_usd, params=request,
     ) as run:  # fmt: skip

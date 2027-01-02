@@ -32,6 +32,7 @@ from leads_engine.compliance.dedupe import (
     Member,
     add_locations,
     find_duplicates,
+    key_hash,
     list_keys,
     member,
     merge_locations,
@@ -414,13 +415,22 @@ def tiers_at_or_above(min_tier: str) -> list[str]:
     return [t for t, r in TIER_RANK.items() if r >= TIER_RANK[min_tier]]
 
 
+def _csv_writer(f: Any) -> csv.DictWriter[str]:
+    w = csv.DictWriter(f, fieldnames=list(CONTRACT_FIELDS), lineterminator="\n")
+    w.writeheader()
+    return w
+
+
+def _csv_row(r: dict[str, Any]) -> dict[str, Any]:
+    return {k: json.dumps(v) if k in JSON_FIELDS else v for k, v in r.items()}
+
+
 def write_csv(records: Iterable[dict[str, Any]], path: Path) -> None:
     """Like `to_csv`, streamed to `path` (a full export's CSVs run to hundreds of MB)."""
     with path.open("w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(CONTRACT_FIELDS), lineterminator="\n")
-        w.writeheader()
+        w = _csv_writer(f)
         for r in records:
-            w.writerow({k: json.dumps(v) if k in JSON_FIELDS else v for k, v in r.items()})
+            w.writerow(_csv_row(r))
 
 
 def to_csv(records: list[dict[str, Any]]) -> str:
@@ -432,11 +442,13 @@ def to_csv(records: list[dict[str, Any]]) -> str:
     return buf.getvalue()
 
 
-@dataclass
+@dataclass(slots=True)
 class _Cand:
     """One business on the gate's candidate list (a Band 1 pass, a blocked or pending tier >= B
     candidate, or Band 2), with everything the dedupe and the write step need. Cached between
-    exports, so an incremental export re-gates only the businesses that changed."""
+    exports, so an incremental export re-gates only the businesses that changed. A Band 2 cand
+    carries no record or probe: its record is spooled to disk (`_Band2Spool`), as Band 2 runs to
+    over a million rows (2026-12-31: the export was OOM-killed holding them all in memory)."""
 
     bid: str
     hf: bool
@@ -446,13 +458,13 @@ class _Cand:
     blocks: tuple[str, ...]
     warnings: tuple[str, ...]
     rec: dict[str, Any] | None
-    probe: dict[str, Any]
+    probe: dict[str, Any] | None
     member: Member | None
     datasets: tuple[str, ...]
 
     def inp(self) -> GateInput:
-        """The fields the write-time suppression check reads."""
-        p = self.probe
+        """The fields the write-time suppression check reads (items only)."""
+        p = self.probe or {}
         return GateInput(
             business_id=self.bid, country=p["country"], tier=p["tier"], dead_reason=None,
             phone_e164=p["phone_e164"], phone_status=p["phone_status"], phone_flags=(),
@@ -468,6 +480,8 @@ _CAND_SCHEMA = pa.schema(
      ("datasets", pa.list_(pa.string()))]
 )  # fmt: skip
 CACHE_DIR = ".cache"  # under the exports folder: the previous export's gate results
+# 2: Band 2 records in band2.parquet, list keys as key_hash ints, audit hashes as ints.
+CACHE_VERSION = 2
 
 
 def _cand_row(c: _Cand) -> dict[str, Any]:
@@ -476,7 +490,7 @@ def _cand_row(c: _Cand) -> dict[str, Any]:
         "bid": c.bid, "hf": c.hf, "total": c.total, "kind": c.kind, "status": c.status,
         "blocks": list(c.blocks), "warnings": list(c.warnings),
         "rec": json.dumps(c.rec, default=str) if c.rec is not None else None,
-        "probe": json.dumps(c.probe),
+        "probe": json.dumps(c.probe) if c.probe is not None else None,
         "member": json.dumps([m.business_id, m.keys, m.rank, m.location]) if m else None,
         "datasets": list(c.datasets),
     }  # fmt: skip
@@ -486,11 +500,11 @@ def _cand_from(r: dict[str, Any]) -> _Cand:
     m = None
     if r["member"]:
         bid, keys, rank, loc = json.loads(r["member"])
-        m = Member(bid, tuple(tuple(k) for k in keys), tuple(rank), loc)
+        m = Member(bid, tuple(keys), tuple(rank), loc)
     return _Cand(
         r["bid"], r["hf"], r["total"], r["kind"], r["status"], tuple(r["blocks"] or ()),
         tuple(r["warnings"] or ()), json.loads(r["rec"]) if r["rec"] else None,
-        json.loads(r["probe"]), m, tuple(r["datasets"] or ()),
+        json.loads(r["probe"]) if r["probe"] else None, m, tuple(r["datasets"] or ()),
     )  # fmt: skip
 
 
@@ -508,10 +522,11 @@ class _Collected:
 
 def _collect(
     rows: Iterable[dict[str, Any]], cfg: AppConfig, supp: dict[str, set[str]], tiers: list[str],
-    b3: _Band3Spool | None, keep_gate: bool,
+    b3: _Band3Spool | None, keep_gate: bool, b2: _Band2Spool,
 ) -> _Collected:  # fmt: skip
-    """Gate each candidate row: Band 1 / tier >= B candidates and Band 2 are kept in memory,
-    Band 3 is streamed to `b3` (None: dry run, counted only)."""
+    """Gate each candidate row: Band 1 / tier >= B candidates are kept in memory, Band 2 keeps a
+    slim cand in memory and its record goes to `b2`, Band 3 is streamed to `b3` (None: dry run,
+    counted only)."""
     out = _Collected()
     for row in rows:
         inp = gate_input(row, supp)
@@ -532,15 +547,14 @@ def _collect(
             continue
         band = lower_band(res, inp)
         if band == "2":
-            rec = band_record(row, cfg, "2")
+            b2.add({**band_record(row, cfg, "2"), "_hf": hf, "_total": float(row["total"])})
             out.cands.append(_Cand(bid, hf, float(row["total"]), "band2", res.status, res.blocks,
-                                   res.warnings, rec, {**probe, "phone_status": rec["phone_status"]},
-                                   member(row, "band2"), datasets))  # fmt: skip
+                                   res.warnings, None, None, member(row, "band2"), datasets))  # fmt: skip
             out.attributions.update(datasets)
         elif band == "3":
             out.band3 += 1
             if b3 is not None:
-                keys = [json.dumps(k) for k in list_keys(row)]
+                keys = [key_hash(k) for k in list_keys(row)]
                 b3.add({**band_record(row, cfg, "3"), "_keys": keys, "_domain": row["domain"],
                         "_postcode": row["postcode"], "_address": row["address"], "_hf": hf,
                         "_datasets": list(datasets)})  # fmt: skip
@@ -557,18 +571,20 @@ class _Audit:
     A business's band at any moment is its newest audit row with a record (outcome stamping
     already reads it that way)."""
 
-    def __init__(self, export_id: str, prev: dict[str, str] | None) -> None:
+    def __init__(self, export_id: str, prev: dict[str, int] | None) -> None:
         self.export_id = export_id
         self.prev = prev
-        self.now: dict[str, str] = {}
+        self.now: dict[str, int] = {}
         self.written = 0
 
     def write(self, cp: Any, bid: str, status: str, blocks: Iterable[str],
               warnings: Iterable[str], row: str | None) -> None:  # fmt: skip
         blocks, warnings = list(blocks), list(warnings)
-        h = hashlib.blake2b(
-            f"{status}|{blocks}|{warnings}|{row}".encode(), digest_size=8
-        ).hexdigest()
+        h = int.from_bytes(
+            hashlib.blake2b(f"{status}|{blocks}|{warnings}|{row}".encode(), digest_size=8).digest(),
+            "big",
+            signed=True,
+        )
         self.now[bid] = h
         if self.prev is None or self.prev.get(bid) != h:
             cp.write_row([self.export_id, bid, status, blocks, warnings, row])
@@ -587,8 +603,10 @@ class _Cache:
 
     @property
     def ok(self) -> bool:
-        return all((self.root / f).exists()
-                   for f in ("state.json", "cands.parquet", "band3.parquet", "audit.parquet"))  # fmt: skip
+        files = ("state.json", "cands.parquet", "band2.parquet", "band3.parquet", "audit.parquet")
+        return all((self.root / f).exists() for f in files) and (
+            self.state().get("cache_version") == CACHE_VERSION
+        )
 
     def state(self) -> dict[str, Any]:
         return dict(json.loads((self.root / "state.json").read_text()))
@@ -597,12 +615,12 @@ class _Cache:
         f = pq.ParquetFile(self.root / "cands.parquet")
         return [_cand_from(r) for b in f.iter_batches(batch_size=20_000) for r in b.to_pylist()]
 
-    def audit(self) -> dict[str, str]:
+    def audit(self) -> dict[str, int]:
         t = pq.read_table(self.root / "audit.parquet")
         return dict(zip(t.column("bid").to_pylist(), t.column("h").to_pylist(), strict=True))
 
-    def save(self, state: dict[str, Any], cands: list[_Cand], band3: Path,
-             audit: dict[str, str]) -> None:  # fmt: skip
+    def save(self, state: dict[str, Any], cands: list[_Cand], band2: Path, band3: Path,
+             audit: dict[str, int]) -> None:  # fmt: skip
         """Written to a fresh folder, then swapped in, so a crash never leaves a mixed cache."""
         new = self.root.with_name(self.root.name + ".new")
         if new.exists():
@@ -612,11 +630,14 @@ class _Cache:
             for i in range(0, len(cands), 20_000):
                 w.write_table(pa.Table.from_pylist([_cand_row(c) for c in cands[i : i + 20_000]],
                                                    schema=_CAND_SCHEMA))  # fmt: skip
-        if band3.exists():
-            shutil.copyfile(band3, new / "band3.parquet")
-        else:
-            pq.write_table(_BAND3_SPOOL_SCHEMA.empty_table(), new / "band3.parquet")
-        pq.write_table(pa.table({"bid": list(audit), "h": list(audit.values())}),
+        for spool, name, schema in ((band2, "band2.parquet", _BAND2_SPOOL_SCHEMA),
+                                    (band3, "band3.parquet", _BAND3_SPOOL_SCHEMA)):  # fmt: skip
+            if spool.exists():
+                shutil.copyfile(spool, new / name)
+            else:
+                pq.write_table(schema.empty_table(), new / name)
+        pq.write_table(pa.table({"bid": pa.array(list(audit), pa.string()),
+                                 "h": pa.array(list(audit.values()), pa.int64())}),
                        new / "audit.parquet")  # fmt: skip
         (new / "state.json").write_text(json.dumps(state, default=str))
         old = self.root.with_name(self.root.name + ".old")
@@ -629,9 +650,9 @@ class _Cache:
             shutil.rmtree(old)
 
 
-def _merge_band3(cache: Path, fresh: Path, changed: Path, out: Path) -> None:
-    """The cached Band 3 rows minus the changed businesses, plus the changed businesses' new
-    Band 3 rows, in the stream's order (hiring_fresh first, then score, then id)."""
+def _merge_spool(cache: Path, fresh: Path, changed: Path, out: Path, score: str) -> None:
+    """The cached Band 2 or 3 rows minus the changed businesses, plus the changed businesses' new
+    rows, in the stream's order (hiring_fresh first, then score, then id)."""
     import duckdb
 
     parts = ["select * from read_parquet($cache) where business_id not in"
@@ -644,7 +665,7 @@ def _merge_band3(cache: Path, fresh: Path, changed: Path, out: Path) -> None:
     con = duckdb.connect()
     con.execute("set preserve_insertion_order = false")
     con.execute(
-        f"copy (select * from ({q}) order by _hf desc, score desc, business_id)"  # noqa: S608
+        f"copy (select * from ({q}) order by _hf desc, {score} desc, business_id)"  # noqa: S608
         f" to '{out}' (format parquet)",
         params,
     )
@@ -694,6 +715,7 @@ def run_export(
     warned: Counter[str] = Counter()
     out_root.mkdir(parents=True, exist_ok=True)
     b3 = _Band3Spool(out_root / f".band3-{export_id}.parquet")
+    b2 = _Band2Spool(out_root / f".band2-{export_id}.parquet")
     cache = _Cache(out_root / CACHE_DIR)
     use_cache = incremental and not rebuild_cache and not dry_run and limit is None and cache.ok
     if use_cache and cache.state().get("config_hash") != cfg.config_hash:
@@ -722,17 +744,18 @@ def run_export(
             )
             changed = {str(r[0]) for r in rconn.execute("select id from export_changed")}
             fresh_b3 = _Band3Spool(out_root / f".band3-{export_id}-changed.parquet")
+            fresh_b2 = _Band2Spool(out_root / f".band2-{export_id}-changed.parquet")
             cur = _stream(rconn, sql.SQL("b.id in (select id from export_changed)"), [], tail)
-            got = _collect(cur, cfg, supp, tiers, fresh_b3, store_status)
+            got = _collect(cur, cfg, supp, tiers, fresh_b3, store_status, fresh_b2)
             cur.close()
-            fresh_b3._flush()
-            if fresh_b3.writer is not None:
-                fresh_b3.writer.close()
-                fresh_b3.writer = None
+            fresh_b3.close()
+            fresh_b2.close()
             ids_file = out_root / f".changed-{export_id}.parquet"
             pq.write_table(pa.table({"bid": pa.array(sorted(changed), pa.string())}), ids_file)
-            _merge_band3(cache.root / "band3.parquet", fresh_b3.tmp, ids_file, b3.tmp)
+            _merge_spool(cache.root / "band3.parquet", fresh_b3.tmp, ids_file, b3.tmp, "score")
+            _merge_spool(cache.root / "band2.parquet", fresh_b2.tmp, ids_file, b2.tmp, "_total")
             fresh_b3.discard()
+            fresh_b2.discard()
             ids_file.unlink(missing_ok=True)
             kept_old = [c for c in cache.cands() if c.bid not in changed]
             cands = sorted(kept_old + got.cands, key=_cand_order)
@@ -746,20 +769,23 @@ def run_export(
                     "select distinct unnest(_datasets) from read_parquet(?)", [str(b3.tmp)]
                 ).fetchall() if r[0]
             )  # fmt: skip
-            got.attributions.update(d for c in cands if c.rec is not None for d in c.datasets)
+            got.attributions.update(
+                d for c in cands if c.rec is not None or c.kind == "band2" for d in c.datasets
+            )
             counts["changed"] = len(changed)
         else:
             cur = _stream(rconn, full_where, qparams, tail)
-            got = _collect(cur, cfg, supp, tiers, None if dry_run else b3, store_status)
+            got = _collect(cur, cfg, supp, tiers, None if dry_run else b3, store_status, b2)
             cur.close()
+            b2.close()
             cands = got.cands
         attributions = got.attributions
         counts["band3_candidates"] = got.band3
 
         items = [(c.inp(), GateResult(c.status, c.blocks, c.warnings), c.rec)
                  for c in cands if c.kind == "item"]  # fmt: skip
-        band2 = {c.bid: c.rec for c in cands if c.kind == "band2" and c.rec is not None}
-        counts["band2_candidates"] = len(band2)
+        band2_ids = {c.bid for c in cands if c.kind == "band2"}
+        counts["band2_candidates"] = len(band2_ids)
         members = [c.member for c in cands if c.member is not None]
 
         # One row per business on the list (name/postcode, phone, domain+city, domain+name).
@@ -771,37 +797,35 @@ def run_export(
             (inp, dup_block, None) if inp.business_id in dup_of else (inp, res, rec)
             for inp, res, rec in items
         ]
-        for bid in [b for b in band2 if b in dup_of]:
-            del band2[bid]
-            counts["band2_candidates"] -= 1
+        band2_ids -= dup_of.keys()
+        counts["band2_candidates"] = len(band2_ids)
         # Band 3, best score first: a row whose phone, name+postcode or domain is already on the
         # list (any band) is a duplicate listing; it counts as another location of the kept lead.
-        owner = {
-            json.dumps(k): m.business_id
-            for m in members
-            if m.business_id not in dup_of
-            for k in m.keys
-        }
+        owner = {k: m.business_id for m in members if m.business_id not in dup_of for k in m.keys}
         b3_dups, b3_locs = b3.resolve(owner)
-        del owner  # one key per Band 3 listing: millions of strings
+        del owner  # one key per Band 3 listing: millions of entries
         counts["band3_duplicates"] = len(b3_dups)
         # Only records that gain locations are copied (the cache keeps the undeduped originals);
-        # nothing else mutates a record, so the rest are shared with the cache.
+        # nothing else mutates a record, so the rest are shared with the cache. Band 2 records are
+        # on disk: their new locations are collected here (`b2_locs`) and applied as they stream.
         touched = set(dup_of.values()) | set(b3_locs)
         kept = {
             inp.business_id: dict(rec) if inp.business_id in touched else rec
             for inp, _, rec in items
             if rec is not None
-        } | {b: dict(r) if b in touched else r for b, r in band2.items()}
-        band2 = {b: kept[b] for b in band2}
+        }
+        b2_locs: dict[str, dict[str, Any]] = {b: {} for b in touched & band2_ids}
         items = [(inp, res, kept.get(inp.business_id) if rec is not None else None)
                  for inp, res, rec in items]  # fmt: skip
         by_id = {m.business_id: m for m in members}
-        add_locations(kept, dup_of, by_id)
+        add_locations({**kept, **b2_locs}, dup_of, by_id)
+        b2_b3locs: dict[str, list[dict[str, Any]]] = {}
         for bid, locs in list(b3_locs.items()):
             if bid in kept:
                 merge_locations(kept[bid], by_id[bid].location, locs)
                 del b3_locs[bid]
+            elif bid in band2_ids:
+                b2_b3locs[bid] = b3_locs.pop(bid)
         counts["multi_location_leads"] = sum(1 for r in kept.values() if r["locations"] > 1)
 
         audit = _Audit(export_id, prev_audit)
@@ -825,20 +849,13 @@ def run_export(
                 if rec is not None:
                     warned.update(res.warnings)
             records = [rec for _, _, rec in final if rec is not None]
-            # Band 2 is dialled too (test arm): suppression wins there as well.
-            band2_final: list[tuple[str, dict[str, Any]]] = []
-            for bid, b2 in band2.items():
-                probe = GateInput(
-                    business_id=bid, country=b2["country"], tier=b2["tier"], dead_reason=None,
-                    phone_e164=b2["phone_e164"], phone_status=b2["phone_status"], phone_flags=(),
-                    line_type=None, business_flags=(), source=b2["source"], licenses=(),
-                    n_reasons=0, email=b2["email"], suppression=fresh,
-                )  # fmt: skip
-                if not suppression_hits(probe):
-                    band2_final.append((bid, b2))
-            counts["band2"] = len(band2_final)
+            # Band 2 is dialled too (test arm): suppression wins there as well. Streamed from the
+            # spool: records, audit rows and both files are written one batch at a time.
+            b2_pass = _Band2Pass(b2, dup_of, b2_locs, b2_b3locs, by_id, fresh, counts)
             path: Path | None = None
-            if not dry_run:
+            if dry_run:
+                b2_pass.run()
+            else:
                 path = _write_files(
                     out_root,
                     export_id,
@@ -850,9 +867,6 @@ def run_export(
                     attributions,
                     request or {},
                 )
-                b2_rows = [r for _, r in band2_final]
-                pq.write_table(pa.Table.from_pylist(b2_rows, schema=SCHEMA), path / BAND2_FILES[0])
-                write_csv(b2_rows, path / BAND2_FILES[1])
                 params_json = {**(request or {}), "mode": mode}
                 if use_cache:
                     params_json["base_export"] = prev_state.get("export_id")
@@ -869,8 +883,7 @@ def run_export(
                     for bid, res, rec in final:
                         audit.write(cp, bid, res.status, res.blocks, res.warnings,
                                     json.dumps(rec) if rec else None)  # fmt: skip
-                    for bid, b2 in band2_final:
-                        audit.write(cp, bid, "band2", [], [], json.dumps(b2))
+                    b2_pass.run(path, cp, audit)
                 # Band 3 is audited like bands 1 and 2, so every call outcome records its band. The
                 # audit row is compact (who was handed out, under which band): Band 3 runs to
                 # millions of rows and the full record is in band3_no_signal.parquet.
@@ -904,9 +917,10 @@ def run_export(
                 path = path.rename(_final(path))
         if keep_cache and path is not None:
             state = {"config_hash": cfg.config_hash, "export_id": export_id, "as_of": as_of,
-                     "dups": sorted(dup_of)}  # fmt: skip
-            cache.save(state, cands, b3.tmp, audit.now)
+                     "dups": sorted(dup_of), "cache_version": CACHE_VERSION}  # fmt: skip
+            cache.save(state, cands, b2.tmp, b3.tmp, audit.now)
     b3.discard()
+    b2.discard()
     counts.update({f"warning:{k}": v for k, v in warned.items()})
     return ExportResult(export_id, dict(counts), dict(blocked_by), path, records)
 
@@ -947,7 +961,7 @@ def _store_status(
 
 
 _BAND3_SPOOL_SCHEMA = pa.schema(
-    [*SCHEMA, pa.field("_keys", pa.list_(pa.string())), pa.field("_domain", pa.string()),
+    [*SCHEMA, pa.field("_keys", pa.list_(pa.int64())), pa.field("_domain", pa.string()),
      pa.field("_postcode", pa.string()), pa.field("_address", pa.string()),
      pa.field("_hf", pa.bool_()), pa.field("_datasets", pa.list_(pa.string()))]
 )  # fmt: skip
@@ -968,6 +982,8 @@ class _Band3Spool:
     multi-million-row band never sits in memory; `finish` dedupes and suppresses them into the
     export folder."""
 
+    schema: pa.Schema = _BAND3_SPOOL_SCHEMA
+
     def __init__(self, tmp: Path) -> None:
         self.tmp = tmp
         self.buf: list[dict[str, Any]] = []
@@ -982,8 +998,8 @@ class _Band3Spool:
         if not self.buf:
             return
         if self.writer is None:
-            self.writer = pq.ParquetWriter(self.tmp, _BAND3_SPOOL_SCHEMA)
-        self.writer.write_table(pa.Table.from_pylist(self.buf, schema=_BAND3_SPOOL_SCHEMA))
+            self.writer = pq.ParquetWriter(self.tmp, self.schema)
+        self.writer.write_table(pa.Table.from_pylist(self.buf, schema=self.schema))
         self.buf = []
 
     def _batches(self) -> Iterator[list[dict[str, Any]]]:
@@ -1049,11 +1065,87 @@ class _Band3Spool:
                 audit(keep)
         return counts
 
+    def close(self) -> None:
+        self._flush()
+        if self.writer is not None:
+            self.writer.close()
+            self.writer = None
+
     def discard(self) -> None:
         if self.writer is not None:
             self.writer.close()
             self.writer = None
         self.tmp.unlink(missing_ok=True)
+
+
+_BAND2_SPOOL_SCHEMA = pa.schema(
+    [*SCHEMA, pa.field("_hf", pa.bool_()), pa.field("_total", pa.float64())]
+)
+
+
+class _Band2Spool(_Band3Spool):
+    """Band 2 records, spooled in the stream's order (the cands' order), with the sort keys."""
+
+    schema = _BAND2_SPOOL_SCHEMA
+
+
+@dataclass
+class _Band2Pass:
+    """Write-time pass over the spooled Band 2 records: drop list duplicates, add locations, drop
+    suppressed rows, then write Parquet + CSV + audit rows one batch at a time."""
+
+    spool: _Band2Spool
+    dup_of: dict[str, str]
+    locs: dict[str, dict[str, Any]]  # add_locations result per kept Band 2 lead (may be empty)
+    b3_locs: dict[str, list[dict[str, Any]]]  # Band 3 duplicates' locations per Band 2 lead
+    members: dict[str, Member]
+    suppression: dict[str, set[str]]
+    counts: Counter[str]
+
+    def _kept(self) -> Iterator[list[dict[str, Any]]]:
+        for rows in self.spool._batches():
+            keep: list[dict[str, Any]] = []
+            for r in rows:
+                bid = r["business_id"]
+                if bid in self.dup_of:
+                    continue
+                del r["_hf"], r["_total"]
+                if self.locs.get(bid):
+                    r.update(self.locs[bid])
+                if bid in self.b3_locs:
+                    merge_locations(r, self.members[bid].location, self.b3_locs[bid])
+                probe = GateInput(
+                    business_id=bid, country=r["country"], tier=r["tier"], dead_reason=None,
+                    phone_e164=r["phone_e164"], phone_status=r["phone_status"], phone_flags=(),
+                    line_type=None, business_flags=(), source=r["source"], licenses=(),
+                    n_reasons=0, email=r["email"], suppression=self.suppression,
+                )  # fmt: skip
+                if suppression_hits(probe):
+                    continue
+                keep.append(r)
+            yield keep
+
+    def run(self, path: Path | None = None, cp: Any = None, audit: _Audit | None = None) -> None:
+        n = multi = 0
+        if path is None:
+            for keep in self._kept():
+                n += len(keep)
+                multi += sum(1 for r in keep if r["locations"] > 1)
+        elif audit is not None:
+            with (
+                pq.ParquetWriter(path / BAND2_FILES[0], SCHEMA) as w,
+                (path / BAND2_FILES[1]).open("w", encoding="utf-8", newline="") as f,
+            ):
+                cw = _csv_writer(f)
+                for keep in self._kept():
+                    n += len(keep)
+                    multi += sum(1 for r in keep if r["locations"] > 1)
+                    w.write_table(pa.Table.from_pylist(keep, schema=SCHEMA))
+                    for r in keep:
+                        cw.writerow(_csv_row(r))
+                        audit.write(cp, r["business_id"], "band2", [], [], json.dumps(r))
+        self.counts["band2"] = n
+        self.counts["multi_location_leads"] += multi
 
 
 PARTIAL = ".partial-"  # an export folder being written; renamed when the export commits

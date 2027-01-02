@@ -17,6 +17,7 @@ Each linked group keeps one row: the best list status, then tier, score, reasons
 
 from __future__ import annotations
 
+import hashlib
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -26,12 +27,27 @@ from leads_engine.config_loader import TIER_RANK
 from leads_engine.universe import normalize as nz
 
 DUPLICATE_BLOCK = "duplicate_listing"
+KEY_KINDS = ("phone", "name_postcode", "domain_city", "domain_name")
 
 
-@dataclass(frozen=True)
+def key_hash(key: tuple[str, ...]) -> int:
+    """A list key as a signed 64-bit int, its kind in the low 2 bits. An export holds millions of
+    keys; tuples of strings cost ~10x the memory. Two different keys share a hash with odds of
+    about 1 in 10^6 per export at 6M keys (such a pair would be linked as duplicates)."""
+    h = int.from_bytes(
+        hashlib.blake2b("\x1f".join(key).encode(), digest_size=8).digest(), "big", signed=True
+    )
+    return (h & ~3) | KEY_KINDS.index(key[0])
+
+
+def key_kind(key: int | tuple[str, ...]) -> str:
+    return KEY_KINDS[key & 3] if isinstance(key, int) else key[0]
+
+
+@dataclass(frozen=True, slots=True)
 class Member:
     business_id: str
-    keys: tuple[tuple[str, ...], ...]
+    keys: tuple[Any, ...]  # key_hash ints (tuples of strings also work)
     rank: tuple[Any, ...]
     location: dict[str, str | None] = field(default_factory=dict)
 
@@ -71,7 +87,7 @@ def member(row: Mapping[str, Any], list_status: str) -> Member:
         "address": row.get("address"),
         "phone_e164": row.get("e164"),
     }
-    return Member(str(row["id"]), list_keys(row), rank, location)
+    return Member(str(row["id"]), tuple(key_hash(k) for k in list_keys(row)), rank, location)
 
 
 def _place(loc: Mapping[str, Any]) -> tuple[str, str]:
@@ -114,7 +130,7 @@ def find_duplicates(members: Iterable[Member]) -> tuple[dict[str, str], Counter[
         return i
 
     by_kind: Counter[str] = Counter()
-    first: dict[tuple[str, ...], int] = {}
+    first: dict[Any, int] = {}
     for i, m in enumerate(ms):
         for k in m.keys:
             j = first.setdefault(k, i)
@@ -122,7 +138,7 @@ def find_duplicates(members: Iterable[Member]) -> tuple[dict[str, str], Counter[
                 ri, rj = find(i), find(j)
                 if ri != rj:
                     parent[max(ri, rj)] = min(ri, rj)
-                    by_kind[k[0]] += 1
+                    by_kind[key_kind(k)] += 1
     groups: dict[int, list[int]] = {}
     for i in range(len(ms)):
         groups.setdefault(find(i), []).append(i)

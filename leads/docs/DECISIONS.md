@@ -297,3 +297,18 @@ User chose the recommended option on all four ("best, most efficient and purpose
   run_max.sh's markers: the running run_max.sh can't take a new phase without a restart). Report:
   `docs/reports/error-retry.md` (counts only); new Band 1 = Band 1 in the export after the retry,
   on recovered sites, minus those already Band 1 when pass 1 was queued.
+
+## 2027-01-02: Export memory, round 2 (Band 2 spooled, hashed list keys)
+
+- **Why:** from 2026-12-30 16:52 to 2026-12-31 18:10 every export was OOM-killed (11 kills, 14.4-15.5 GB
+  anon RSS), which also took down the whole pipeline service each time; no export landed after
+  2026-12-30 06:53. Measured on the export cache: a Band 2 candidate cost ~8.5 KB in memory (record,
+  probe, list keys as tuples of strings), x 1.44M Band 2 rows = ~12 GB.
+- **Fix:** Band 2 records are spooled to Parquet as they stream past (like Band 3) and written one batch
+  at a time (dedupe, locations, suppression, files, audit); only a slim candidate (~1.4 KB) stays in
+  memory. Dedupe keys are 64-bit hashes (kind in the low 2 bits; collision odds ~1 in 10^6 per export).
+  Audit hashes are ints. Export cache format v2 (adds band2.parquet): the first export after the change
+  is a full one.
+- **Monitoring:** every whole-universe export writes its peak RSS/swap to `data/.export-mem.json`
+  (sampled every 30 s, so an OOM-killed run leaves its last size); status.md shows it and alerts when
+  the last export is over 24 h old.
