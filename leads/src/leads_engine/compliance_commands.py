@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import csv
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -136,7 +136,7 @@ def _export_run(args: argparse.Namespace) -> int:
         if whole
         else contextlib.nullcontext()
     )
-    with mem, recorded_run(
+    with _export_lock(s.data_dir, whole), mem, recorded_run(
         s.database_url, "stage5.export", cfg.config_hash,
         dry_run=args.dry_run, budget_usd=s.run_budget_usd, params=request,
     ) as run:  # fmt: skip
@@ -159,6 +159,25 @@ def _export_run(args: argparse.Namespace) -> int:
     if res.path and whole:
         _emails_after_export(res.path, s.database_url)
     return 0
+
+
+@contextlib.contextmanager
+def _export_lock(data_dir: Path, whole: bool) -> Iterator[None]:
+    """One whole-universe export at a time: two at once would double the memory (the VM has
+    16 GB). A second one waits for the first."""
+    if not whole:
+        yield
+        return
+    import fcntl
+
+    data_dir.mkdir(parents=True, exist_ok=True)
+    with (data_dir / ".export.lock").open("w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("export: another export is running; waiting for it", flush=True)
+            fcntl.flock(f, fcntl.LOCK_EX)
+        yield
 
 
 def _emails_after_export(path: Path, url: str) -> None:
