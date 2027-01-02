@@ -108,7 +108,11 @@ def refresh_lines(exports: list[Path]) -> list[str]:
             f" ({_dur(now - pstart)})"
         )
     else:
-        out.append("- **Refresh running:** no (crawling; next refresh within 20 min)")
+        crawling = any(DATA.glob(".crawling-*"))
+        out.append(
+            "- **Refresh running:** no"
+            + (" (crawl running; a refresh starts 20 min after the last one)" if crawling else "")
+        )
     last = DATA / ".refresh-last"
     if last.exists() and len(parts := last.read_text().strip().split("|")) == 4:
         started, finished, mode, times = parts
@@ -125,7 +129,112 @@ def refresh_lines(exports: list[Path]) -> list[str]:
         made = json.loads((exports[-1] / "manifest.json").read_text()).get("created_at", "?")
         mode = json.loads((exports[-1] / "manifest.json").read_text()).get("mode", "full")
         out.append(f"- **Last export:** {str(made)[:16].replace('T', ' ')} UTC ({mode})")
+    out.append(f"- **Export memory:** {export_memory(DATA / '.export-mem.json')}")
+    if restarts := service_restarts():
+        out.append(f"- **Pipeline service:** {restarts}")
     return out
+
+
+STALE_EXPORT_H = 24
+
+
+def export_alert(exports: list[Path]) -> list[str]:
+    """A loud line when no export has landed for STALE_EXPORT_H hours (2026-12-30: 3 days of
+    OOM-killed exports went unnoticed)."""
+    if not exports:
+        return ["> **ALERT: no export yet.**", ""]
+    made = json.loads((exports[-1] / "manifest.json").read_text()).get("created_at")
+    try:
+        age_h = (datetime.now(UTC) - datetime.fromisoformat(str(made))).total_seconds() / 3600
+    except ValueError:
+        return []
+    if age_h <= STALE_EXPORT_H:
+        return []
+    return [
+        f"> **ALERT: the last export is {age_h:.0f} h old** (over {STALE_EXPORT_H} h)."
+        " See Export memory and Pipeline service below.",
+        "",
+    ]
+
+
+def export_memory(f: Path) -> str:
+    """Peak memory of the newest export run (data/.export-mem.json, written by `leads export run`
+    every 30 s). A run still marked running whose process is gone was killed."""
+    if not f.exists():
+        return "not recorded yet"
+    try:
+        m = json.loads(f.read_text())
+    except ValueError:
+        return "unreadable"
+    gb = f"peak {m['peak_rss_kb'] / 2**20:.1f} GB RAM + {m['peak_swap_kb'] / 2**20:.1f} GB swap"
+    when = _hm(str(int(m["updated"])))
+    state = m["state"]
+    if state == "running" and not Path(f"/proc/{m['pid']}").exists():
+        return f"**last {m['label']} export was KILLED** (likely out of memory), {gb}, at {when}"
+    if state == "running":
+        return f"{m['label']} export running, {gb} so far ({when})"
+    return f"{gb} (last {m['label']} export, {state} {when}; VM has 16 GB RAM + 8 GB swap)"
+
+
+def service_restarts() -> str:
+    """Automatic restarts of the pipeline (an OOM kill stops the whole unit; systemd restarts)."""
+    out = subprocess.run(
+        ["/usr/bin/systemctl", "show", "alphacall-pipeline", "-p", "NRestarts", "-p", "Result"],
+        capture_output=True, text=True, check=False,
+    ).stdout  # fmt: skip
+    kv = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+    n = int(kv.get("NRestarts") or 0)
+    if not n:
+        return ""
+    res = kv.get("Result")
+    return f"restarted automatically {n} times since the last boot (last result: {res})"
+
+
+# Band 1 sub-bands. A 1-strong lead counts once, under its strongest signal by scoring weight
+# (the rule the opener uses): leave-a-message 10, hiring receptionist 8 (careers page or job
+# board), phone-only booking 6.
+STRONG_SPLIT = (
+    ("1-strong: leave-a-message", ("leave_message_text",)),
+    ("1-strong: hiring receptionist", ("hiring_receptionist", "hiring_job_post")),
+    ("1-strong: phone-only booking", ("phone_only_booking",)),
+)
+
+
+def band1_subbands(ex: Path, con: duckdb.DuckDBPyConnection) -> list[str]:
+    f = ex / "leads.parquet"
+    if not f.exists():
+        return []
+    case = " ".join(
+        f"when list_has_any(signals, {list(sig)}) then '{label}'" for label, sig in STRONG_SPLIT
+    )
+    q = (
+        "select country, case when dial_band = '1-strong' then case "  # noqa: S608
+        + case
+        + " else '1-strong: other' end else dial_band end as sub, count(*)"
+        " from read_parquet(?) where compliance_status = 'pass' group by all"
+    )
+    got = {(c, sb): n for c, sb, n in con.execute(q, [str(f)]).fetchall()}
+    subs = ["1-hiring-fresh", *(label for label, _ in STRONG_SPLIT), "1-strong: other", "1-hours"]
+    subs = [sb for sb in subs if sb != "1-strong: other" or any(k[1] == sb for k in got)]
+    countries = sorted({c for c, _ in got})
+    lines = [
+        f"## Band 1 by sub-band (export `{ex.name}`)",
+        "",
+        "A 1-strong lead counts once, under its strongest signal: leave-a-message, then hiring"
+        " receptionist, then phone-only booking.",
+        "",
+        "| Sub-band | " + " | ".join(countries) + " | All |",
+        "|---|" + "---:|" * (len(countries) + 1),
+    ]
+    for sb in subs:
+        vals = [got.get((c, sb), 0) for c in countries]
+        lines.append(f"| {sb} | " + " | ".join(f"{v:,}" for v in vals) + f" | {sum(vals):,} |")
+    tot = [sum(n for (c2, _), n in got.items() if c2 == c) for c in countries]
+    lines += [
+        "| **Band 1** | " + " | ".join(f"**{v:,}**" for v in tot) + f" | **{sum(tot):,}** |",
+        "",
+    ]
+    return lines
 
 
 def boot_check(log: Path) -> str:
@@ -181,6 +290,7 @@ def main() -> None:
         "",
         f"Updated {now}, hourly by `deploy/gcp/status.sh`. Counts only: no contact data.",
         "",
+        *export_alert(exports),
         f"- **Phase now:** `{current.lstrip('.')}`"
         + (" (**DISK STOP: waiting for the owner**)" if stop else ""),
         f"- **Phases done:** {', '.join(p.lstrip('.') for p in done) or 'none'}",
@@ -236,6 +346,7 @@ def main() -> None:
             + " |",
             "",
         ]
+        lines += band1_subbands(ex, con)
     else:
         lines += ["No export yet.", ""]
     (ROOT / "docs" / "status.md").write_text("\n".join(lines), encoding="utf-8")
